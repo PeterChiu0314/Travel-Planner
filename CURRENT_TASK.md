@@ -1,6 +1,14 @@
 # CURRENT_TASK.md
 
-Updated 2026-11-10. This is the live handoff: current work, protected behavior, rollout evidence and next step. Detailed implementation/QA belongs in linked documents; completed checkpoint logs belong in docs/archive/.
+Updated 2026-11-29. This is the live handoff: current work, protected behavior, rollout evidence and next step. Detailed implementation/QA belongs in linked documents; completed checkpoint logs belong in docs/archive/.
+
+## 2026-11-29 — Issue #29 member invite links
+
+The implementation is on `codex/issue29` at `e2f44fb`. Each trip has one active invite link with a seven-day lifetime. Owners can read and copy the existing link or rotate it to revoke the previous link. Existing members and pending applications retain their status.
+
+Build, 12 targeted Chromium cases and the PGlite invite lifecycle test passed. Staging migration `20261126120241` revoked all three legacy links. Two independent Staging database connections verified concurrent create and rotation, and the test records were removed. The [branch Preview](https://travel-planner-git-codex-issue29-peter-chiu-s-projects.vercel.app) is on the Staging OAuth redirect allowlist. Edge returned to the Preview and showed the signed-in workspace after Google sign-in.
+
+The user confirmed Issue #29 acceptance on 2026-11-29. See the [Staging hand test](docs/issue-29-member-invites.md).
 
 ## 2026-11-10 — Issue #28 Mini Dayboard for expense links
 
