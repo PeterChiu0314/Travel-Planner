@@ -1,17 +1,23 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { Bookmark, CalendarCheck, ChevronsDown, ChevronsUp, List, Plus } from "lucide-react";
 import {
   requestActiveEditorDiscard,
   requestActiveEditorGuardResolution,
   requestActiveEditorHandoff,
   useActiveEditorGuard,
 } from "../app/activeEditorGuard.jsx";
-import { todayInput } from "../lib/displayFormat.js";
+import StayDetailCard, { AlternateStayCard } from "./workspace/StayDetailCard.jsx";
+import StayEditorDialog, { StaySwapDialog } from "./workspace/StayEditorDialog.jsx";
+import StaySchedule from "./workspace/StaySchedule.jsx";
+import { WorkspaceSearch } from "./workspace/TravelWorkspace.jsx";
+import "./workspace/stay-workspace.css";
 import { clearDraft, loadLatestDraftForEntity, useDraftAutosave } from "../lib/draftAutosave.js";
 import { acquireEditLock, isLockedByAnotherUser, releaseEditLock } from "../lib/editLocks.js";
-import { expenseModels } from "../lib/expenseSnapshot.js";
+import { money, originalMoney } from "../lib/budgetFinance.js";
+import { expenseTimelineCosts } from "../lib/expenseSnapshot.js";
+import { stayDateLabel } from "../features/stays/stayReferences.js";
 import { supabase } from "../lib/supabase.js";
-import ConflictNotice from "./ConflictNotice.jsx";
-import { WorkspaceActions, WorkspaceHeading, WorkspaceSearch, WorkspaceSummary } from "./workspace/TravelWorkspace.jsx";
+import { notify } from "../lib/notifications.js";
 
 const emptyAccommodationForm = {
   name: "",
@@ -23,57 +29,47 @@ const emptyAccommodationForm = {
   map_url: "",
   booking_code: "",
   payment_status: "unpaid",
-  expense_id: "",
   custom_notes: "",
 };
 
-function AttachmentList({ attachments, canEdit, targetId, targetType, onDelete, onOpen, onUpload,onReplace }) {
-  async function handleUpload(event) {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    await onUpload(targetType, targetId, file);
-    event.target.value = "";
-  }
+const stayFilters = [
+  { value: "all", label: "全部", icon: List },
+  { value: "formal", label: "已排定", icon: CalendarCheck },
+  { value: "alternate", label: "備選", icon: Bookmark },
+];
 
-  return (
-    <div className="attachment-list">
-      <div className="attachment-heading">
-        <strong>附件</strong>
-        <label className={`attachment-upload${!canEdit ? " disabled" : ""}`}>
-          上傳
-          <input
-            accept="image/jpeg,image/png,image/webp,application/pdf"
-            disabled={!canEdit}
-            type="file"
-            onChange={handleUpload}
-          />
-        </label>
-      </div>
-      {attachments.length ? (
-        attachments.map((attachment) => (
-          <div className="attachment-row" key={attachment.id}>
-            <button type="button" onClick={() => onOpen(attachment)}>
-              {attachment.file_name}
-            </button>
-            <span>{attachment.file_size ? `${Math.round(attachment.file_size / 1024)} KB` : ""}</span>
-            {onReplace?<label className={`attachment-upload${!canEdit?' disabled':''}`}>替換<input aria-label={`替換 ${attachment.file_name}`} disabled={!canEdit} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={event=>{const file=event.target.files?.[0];if(file)void onReplace(attachment,file);event.target.value='';}}/></label>:null}
-            <button className="mini-button" disabled={!canEdit} type="button" onClick={() => onDelete(attachment)}>
-              X
-            </button>
-          </div>
-        ))
-      ) : (
-        <span className="muted-text">尚未上傳附件</span>
-      )}
-    </div>
+const stayPalette = [
+  { fill: "#C9DED3", ink: "#31574A" },
+  { fill: "#E5EBD7", ink: "#4D5D34" },
+];
+
+function compareStayArrival(a, b) {
+  return (a.check_in_date || "9999-12-31").localeCompare(b.check_in_date || "9999-12-31");
+}
+
+const stayHighlightId = "stay-card-highlight";
+
+function stopStayHighlight(card) {
+  card?.getAnimations().find(animation => animation.id === stayHighlightId)?.cancel();
+}
+
+function highlightStayCard(card, reducedMotion) {
+  if (!card || reducedMotion) return;
+  stopStayHighlight(card);
+  const animation = card.animate(
+    [{ backgroundColor: "var(--stay-highlight-fill)" }, { backgroundColor: "transparent" }],
+    { duration: 600, easing: "ease-out" },
   );
+  animation.id = stayHighlightId;
 }
 
 export default function AccommodationPanel({
   activeTrip,
+  items = [], days = [], stayTarget, onViewCard,
   accommodations,
   attachments,
   expenseGraph,
+  expenseGraphEditable = false,
   canEdit,
   currentUserId,
   trip,
@@ -81,17 +77,125 @@ export default function AccommodationPanel({
   onDeleteAttachment,
   onOpenAttachment,
   onSave,
-  onUploadAttachment,
+  onSwap,
   restoreDrafts = true,
   disableDraftAutosave = false,
   useEditLocks = true,
   enableAttachments = true,
+  enableStayPreview = false,
 }) {
-  const [search, setSearch] = useState("");
-  const visibleAccommodations = accommodations.filter((item) => [item.name, item.address, item.booking_code].filter(Boolean).join(" ").toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
+  const tripId = activeTrip?.id || trip?.id;
+  const expensesById = useMemo(() => {
+    if (!expenseGraph || expenseGraph.tripId !== tripId) return new Map();
+    const costs = new Map(expenseTimelineCosts(expenseGraph).map((cost) => [cost.id, cost]));
+    return new Map(expenseGraph.items.map((expense) => {
+      const cost = costs.get(expense.id);
+      const hasAmount = cost?.twd_amount != null && cost.twd_amount !== "" && Number.isFinite(Number(cost.twd_amount));
+      const price = hasAmount ? {
+        label: cost.expenseScope === "paid" ? "實付總額" : "預算總額",
+        total: `NT$ ${money(cost.twd_amount)}`,
+        original: cost.currency && cost.currency !== "TWD" ? `${cost.currency} ${originalMoney(cost.amount)}` : "",
+      } : null;
+      return [expense.id, { id: expense.id, title: expense.title || "未命名項目", category: expense.category, price }];
+    }));
+  }, [expenseGraph, tripId]);
+  const canLinkExpenses = expenseGraphEditable && expenseGraph?.tripId === tripId;
+  const orderedAccommodations = [...accommodations].sort(compareStayArrival);
+  const isAlternate = (stay) => enableStayPreview && stay?.stay_type === "alternate";
+  const formalStays = orderedAccommodations.filter((stay) => !isAlternate(stay));
+  const alternateStays = orderedAccommodations.filter(isAlternate);
+  const stayColors = new Map(formalStays.map((stay, index) => [stay.id, stayPalette[index % stayPalette.length]]));
+  const [stayFilter, setStayFilter] = useState(null);
+  const filter = enableStayPreview && stayFilter?.tripId === tripId ? stayFilter?.value ?? "all" : "all";
+  const showFormal = filter !== "alternate";
+  const showAlternate = enableStayPreview && filter !== "formal";
+  const [staySearch, setStaySearch] = useState(null);
+  const search = staySearch?.tripId === tripId ? staySearch?.value ?? "" : "";
+  const query = search.trim().toLocaleLowerCase();
+  const matchesSearch = (stay) => [stay.name, stay.address, stay.booking_code]
+    .filter(Boolean).join(" ").toLocaleLowerCase().includes(query);
+  const visibleFormalStays = showFormal ? formalStays.filter(matchesSearch) : [];
+  const visibleAlternateStays = showAlternate ? alternateStays.filter(matchesSearch) : [];
+  const swapOptions = onSwap ? alternateStays.map(stay => ({
+    value: stay.id, label: `${stay.name} · ${stayDateLabel(stay)}`,
+  })) : [];
   const [isOpen, setIsOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
+  const formRef = useRef(null);
   const [editingId, setEditingId] = useState(null);
-  const [selectedId, setSelectedId] = useState(accommodations[0]?.id || null);
+  const editedStay = accommodations.find((stay) => stay.id === editingId);
+  const linkedExpenseId = isAlternate(editedStay) ? "" : editedStay?.expense_id || "";
+  const [disclosure, setDisclosure] = useState(null);
+  const [cardJump, setCardJump] = useState(null);
+  const [swapRequest, setSwapRequest] = useState(null);
+  const swapFormal = swapRequest?.tripId === tripId && formalStays.find(stay => stay.id === swapRequest.formalId);
+  const swapAlternate = swapRequest?.tripId === tripId && alternateStays.find(stay => stay.id === swapRequest.alternateId);
+  const stayCardPrefix = useId();
+  const stayCardId = (id) => `${stayCardPrefix}-stay-${id}`;
+  const initialExpandedIds = formalStays.slice(0, 1).map((stay) => stay.id);
+  const currentDisclosure = disclosure?.tripId === tripId ? disclosure : null;
+  const expandedIds = currentDisclosure?.expandedIds ?? initialExpandedIds;
+  const hasExpandedStays = formalStays.some((stay) => expandedIds.includes(stay.id));
+  const StayDisclosureIcon = hasExpandedStays ? ChevronsUp : ChevronsDown;
+  const selectedId = currentDisclosure?.selectedId;
+  const jumpStay = cardJump && cardJump.tripId === tripId && accommodations.find((stay) => stay.id === cardJump.id);
+  const canJumpToCard = Boolean(jumpStay);
+  const jumpOutsideFilter = canJumpToCard && (isAlternate(jumpStay) ? !showAlternate : !showFormal);
+  const isAlternateTarget = enableStayPreview && Boolean(stayTarget?.id) &&
+    accommodations.some((stay) => stay.id === stayTarget.id && stay.stay_type === "alternate");
+
+  const selectStay = useCallback((id) => {
+    setDisclosure({ tripId, expandedIds: [id], selectedId: id });
+    setCardJump({ tripId, id });
+  }, [tripId]);
+
+  useEffect(() => {
+    if (!stayTarget?.id || stayTarget.tripId !== tripId) return;
+    if (isAlternateTarget) setCardJump({ tripId, id: stayTarget.id });
+    else selectStay(stayTarget.id);
+  }, [stayTarget, isAlternateTarget, selectStay, tripId]);
+
+  useEffect(() => {
+    if (!cardJump || !canJumpToCard) return;
+    const card = document.getElementById(`${stayCardPrefix}-stay-${cardJump.id}`);
+    if (!card) {
+      if (jumpOutsideFilter) setStayFilter(null);
+      else if (query) setStaySearch(null);
+      return;
+    }
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    card.focus({ preventScroll: true });
+    card.scrollIntoView({ block: "start", behavior: reducedMotion ? "instant" : "smooth" });
+    highlightStayCard(card, reducedMotion);
+    setCardJump(null);
+  }, [canJumpToCard, cardJump, jumpOutsideFilter, query, stayCardPrefix]);
+
+  function toggleAllStays() {
+    expandedIds.forEach((id) => stopStayHighlight(document.getElementById(stayCardId(id))));
+    setDisclosure({
+      tripId,
+      expandedIds: hasExpandedStays ? [] : formalStays.map((stay) => stay.id),
+      selectedId: null,
+    });
+  }
+
+  function toggleStay(id) {
+    const card = document.getElementById(stayCardId(id));
+    if (expandedIds.includes(id)) stopStayHighlight(card);
+    else highlightStayCard(card, window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    setDisclosure((current) => {
+      const scoped = current?.tripId === tripId ? current : null;
+      const open = scoped?.expandedIds ?? initialExpandedIds;
+      const isExpanded = open.includes(id);
+      return {
+        tripId,
+        expandedIds: isExpanded ? open.filter((item) => item !== id) : [...open, id],
+        selectedId: isExpanded ? (scoped?.selectedId === id ? null : scoped?.selectedId) : id,
+      };
+    });
+  }
+
   const [formSeed, setFormSeed] = useState(emptyAccommodationForm);
   const [baseUpdatedAt, setBaseUpdatedAt] = useState(null);
   const [editorTripId, setEditorTripId] = useState(null);
@@ -108,7 +212,6 @@ export default function AccommodationPanel({
     tripId: activeTrip?.id || trip?.id,
     userId: currentUserId,
   });
-  const selected = accommodations.find((item) => item.id === selectedId) || accommodations[0] || null;
   const hasUnsavedChanges = disableDraftAutosave ? JSON.stringify(form) !== JSON.stringify(formSeed) : autosaveHasUnsavedChanges;
   const activeEditorGuardId = `accommodation:${activeTrip?.id || trip?.id || "no-trip"}`;
   const activeEditorGuard = useMemo(
@@ -119,7 +222,7 @@ export default function AccommodationPanel({
       needsHandoff: true,
       save: () => saveCurrentAccommodation(),
     }),
-    [form, hasUnsavedChanges, isOpen, editingId, baseUpdatedAt, draftKey],
+    [form, hasUnsavedChanges, isOpen, editingId, baseUpdatedAt, draftKey, canLinkExpenses, expensesById, linkedExpenseId, editedStay],
   );
 
   useActiveEditorGuard(activeEditorGuardId, { tripId: editorTripId || activeTrip?.id || trip?.id, workspace: "accommodation" }, activeEditorGuard);
@@ -159,7 +262,8 @@ export default function AccommodationPanel({
     setIsOpen(true);
   }, [accommodations, activeTrip?.id, currentUserId, isOpen, restoreDrafts, trip?.id]);
 
-  async function openNewAccommodation() {
+  async function openNewAccommodation(stayType = "formal") {
+    if (!canEdit) return;
     const canOpenEditor = await requestActiveEditorHandoff({
       workspace: "accommodation",
       excludeId: activeEditorGuardId,
@@ -173,8 +277,7 @@ export default function AccommodationPanel({
     }
     const nextForm = {
       ...emptyAccommodationForm,
-      check_in_date: trip.start_date || todayInput(),
-      check_out_date: trip.start_date || todayInput(),
+      ...(enableStayPreview && { stay_type: stayType, booking_status: "unbooked", booking_url: "", amenities: [] }),
     };
     flushDraft();
     replaceForm(nextForm);
@@ -205,16 +308,22 @@ export default function AccommodationPanel({
     const lockedItem = lockResult.data || item;
     const nextForm = {
       name: item.name || "",
-      check_in_date: item.check_in_date || trip.start_date || todayInput(),
-      check_out_date: item.check_out_date || item.check_in_date || trip.start_date || todayInput(),
+      check_in_date: item.check_in_date || "",
+      check_out_date: item.check_out_date || "",
       check_in_time: item.check_in_time || "",
       check_out_time: item.check_out_time || "",
       address: item.address || "",
       map_url: item.map_url || "",
       booking_code: item.booking_code || "",
       payment_status: item.payment_status || "unpaid",
-      expense_id: item.expense_id || "",
       custom_notes: item.custom_notes || "",
+      ...(enableStayPreview && {
+        stay_type: item.stay_type || "formal",
+        booking_status: item.booking_status || "unbooked",
+        booking_url: item.booking_url || "",
+        amenities: item.amenities || [],
+        alternate_estimate_twd: item.alternate_estimate_twd ?? "",
+      }),
     };
     flushDraft();
     replaceForm(nextForm);
@@ -228,10 +337,42 @@ export default function AccommodationPanel({
   }
 
   async function saveCurrentAccommodation() {
-    const result = await onSave(form, editingId, { baseUpdatedAt, tripId: editorTripId });
+    if (!canEdit || savingRef.current || !formRef.current?.reportValidity()) return false;
+    if (!form.name.trim()) { notify.warning("請輸入住宿名稱"); return false; }
+    const { expense_id: expenseId, alternate_estimate_twd: estimate, ...stayFields } = form;
+    const savingAlternate = isAlternate(form);
+    const linkChanged = !savingAlternate && expenseId !== undefined && (expenseId || "") !== linkedExpenseId;
+    if (linkChanged && expenseId && (!canLinkExpenses || !expensesById.has(expenseId))) {
+      notify.warning("無法確認關聯支出，請待預算同步後重新選取。");
+      return false;
+    }
+    if (savingAlternate) {
+      stayFields.alternate_estimate_twd = estimate === "" || estimate == null ? null : Number(estimate);
+      stayFields.expense_id = null;
+    } else if (linkChanged) {
+      stayFields.expense_id = expenseId;
+    } else if (isAlternate(editedStay) && editedStay.expense_id) {
+      stayFields.expense_id = null;
+    }
+    savingRef.current = true;
+    setSaving(true);
+    let result;
+    try {
+      result = await onSave(stayFields, editingId, { baseUpdatedAt, tripId: editorTripId });
+    } catch (error) {
+      notify.error(error);
+      return false;
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
     if (!result?.ok) {
       if (result?.conflict) setConflict(true);
       return false;
+    }
+    if (result.id && (!editingId || form.stay_type !== formSeed.stay_type)) {
+      if (enableStayPreview && form.stay_type === "alternate") setCardJump({ tripId, id: result.id });
+      else selectStay(result.id);
     }
     if (!disableDraftAutosave) clearDraft(draftKey);
     resetDraft(emptyAccommodationForm);
@@ -251,6 +392,7 @@ export default function AccommodationPanel({
   }
 
   async function closeAccommodationForm(force = false) {
+    if (savingRef.current) return false;
     if (!force && hasUnsavedChanges) {
       await requestActiveEditorDiscard({ tripId: editorTripId, onlyId: activeEditorGuardId });
       return;
@@ -267,215 +409,96 @@ export default function AccommodationPanel({
     setRestoredDraftKey(null);
   }
 
-  return (
-    <section className="panel accommodation-panel travel-workspace">
-      <WorkspaceHeading title="住宿資訊" description="每一晚的落腳處，都安排妥當。" action={{ label: "新增住宿", disabled: !canEdit, onClick: openNewAccommodation }} />
-      <WorkspaceSummary items={[
-        { label: "住宿安排", value: `${accommodations.length} 間` },
-        { label: "已付款", value: `${accommodations.filter((item) => item.payment_status === "paid").length} 間` },
-        { label: "待確認付款", value: `${accommodations.filter((item) => item.payment_status !== "paid").length} 間` },
-      ]} />
+  async function openStaySwap(formalId, alternateId) {
+    if (!canEdit || !onSwap || !await requestActiveEditorHandoff({ tripId, workspace: "accommodation" })) return;
+    setSwapRequest({ tripId, formalId, alternateId });
+  }
 
-      {isOpen ? (
-        <form autoComplete="off" className="item-form accommodation-form" onSubmit={submit}>
-          {conflict ? (
-            <ConflictNotice onKeep={() => setConflict(false)} onLatest={() => closeAccommodationForm(true)} />
-          ) : null}
-          <div className="field-group form-grid wide">
-            <label>
-              住宿名稱
-              <input autoComplete="off" required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} />
-            </label>
-            <label>
-              預約代碼
-              <input
-                autoComplete="off"
-                value={form.booking_code}
-                onChange={(event) => setForm({ ...form, booking_code: event.target.value })}
-              />
-            </label>
-          </div>
-          <div className="field-group form-grid">
-            <label>
-              入住日期
-              <input
-                required
-                type="date"
-                value={form.check_in_date}
-                onChange={(event) => setForm({ ...form, check_in_date: event.target.value })}
-              />
-            </label>
-            <label>
-              退房日期
-              <input
-                required
-                type="date"
-                value={form.check_out_date}
-                onChange={(event) => setForm({ ...form, check_out_date: event.target.value })}
-              />
-            </label>
-            <label>
-              入住時間
-              <input
-                type="time"
-                value={form.check_in_time}
-                onChange={(event) => setForm({ ...form, check_in_time: event.target.value })}
-              />
-            </label>
-            <label>
-              退房時間
-              <input
-                type="time"
-                value={form.check_out_time}
-                onChange={(event) => setForm({ ...form, check_out_time: event.target.value })}
-              />
-            </label>
-          </div>
-          <div className="field-group form-grid wide">
-            <label>
-              地址
-              <input autoComplete="off" value={form.address} onChange={(event) => setForm({ ...form, address: event.target.value })} />
-            </label>
-            <label>
-              Map URL
-              <input autoComplete="off" value={form.map_url} onChange={(event) => setForm({ ...form, map_url: event.target.value })} />
-            </label>
-          </div>
-          <div className="field-group form-grid wide">
-            <label>
-              付款狀態
-              <select
-                aria-label="付款狀態"
-                value={form.payment_status}
-                onChange={(event) => setForm({ ...form, payment_status: event.target.value })}
-              >
-                <option value="unpaid">未付款</option>
-                <option value="partial">部分付款</option>
-                <option value="paid">已付款</option>
-              </select>
-            </label>
-            <label>
-              關聯支出
-              <select aria-label="關聯支出" disabled={!expenseGraph} value={form.expense_id || ""}
-                onChange={(event) => setForm({ ...form, expense_id: event.target.value })}>
-                <option value="">未連動</option>
-                {!expenseGraph && form.expense_id ? <option value={form.expense_id}>已關聯支出</option> : null}
-                {(expenseGraph ? expenseModels(expenseGraph) : []).map((item) => <option key={item.id} value={item.id}>{item.title || "未命名項目"}</option>)}
-              </select>
-            </label>
-          </div>
-          <label className="full-label">
-            自訂備註
-            <textarea
-              aria-label="自訂備註"
-              autoComplete="off"
-              rows="3"
-              value={form.custom_notes}
-              onChange={(event) => setForm({ ...form, custom_notes: event.target.value })}
-            />
-          </label>
-          <div className="form-actions">
-            <button className="ghost-button" type="button" onClick={() => closeAccommodationForm()}>
-              取消
-            </button>
-            <button className="primary-button compact" type="submit">
-              儲存
-            </button>
-          </div>
-        </form>
-      ) : null}
+  function confirmStaySwap(keepFormalDates) {
+    if (!canEdit || !swapFormal || !swapAlternate) return;
+    const result = onSwap({ ...swapRequest, keepFormalDates });
+    setSwapRequest(null);
+    if (!result?.ok) {
+      notify.warning("住宿資料已更新，請重新選擇要切換的備選住宿。");
+      return;
+    }
+    selectStay(swapAlternate.id);
+  }
+
+  const cardProps = { items, days, onViewCard, canEdit, onEdit: openEditAccommodation, onDelete };
+  const detailProps = {
+    ...cardProps,
+    attachments, enableAttachments, onDeleteAttachment, onOpenAttachment, enableStayPreview,
+    onToggle: toggleStay, swapOptions, onSwap: openStaySwap,
+  };
+
+  function renderStayCard(stay) {
+    return <StayDetailCard key={stay.id} id={stayCardId(stay.id)} stay={stay}
+      linkedExpense={expensesById.get(stay.expense_id)} colors={stayColors.get(stay.id)}
+      expanded={expandedIds.includes(stay.id)} selected={selectedId === stay.id} {...detailProps} />;
+  }
+
+  return (
+    <section className="accommodation-panel travel-workspace">
+      {isOpen && <StayEditorDialog form={form} setForm={setForm} formRef={formRef} editing={Boolean(editingId)}
+        expensesById={expensesById} canLinkExpenses={canLinkExpenses} linkedExpenseId={linkedExpenseId}
+        enableStayPreview={enableStayPreview} saving={saving} conflict={conflict}
+        onKeep={() => setConflict(false)} onLatest={() => closeAccommodationForm(true)}
+        onClose={() => closeAccommodationForm()} onSubmit={submit} />}
+      {swapFormal && swapAlternate && <StaySwapDialog key={swapAlternate.id} formal={swapFormal} alternate={swapAlternate}
+        formalStays={formalStays} days={days} onClose={() => setSwapRequest(null)} onConfirm={confirmStaySwap} />}
 
       <div className="accommodation-layout">
-        <div className="accommodation-list">
-          <h4>住宿安排</h4>
-          <WorkspaceSearch label="搜尋住宿" placeholder="搜尋住宿、地址或預約代碼" value={search} onChange={setSearch} />
-          {visibleAccommodations.length ? (
-            visibleAccommodations.map((item) => (
-              <button
-                className={`accommodation-list-item${selected?.id === item.id ? " active" : ""}`}
-                key={item.id}
-                type="button"
-                aria-pressed={selected?.id === item.id}
-                onClick={() => setSelectedId(item.id)}
-              >
-                <strong>{item.name}</strong>
-                <span>
-                  {item.check_in_date} → {item.check_out_date}
-                </span>
-                <span>{item.payment_status === "paid" ? "已付款" : item.payment_status === "partial" ? "部分付款" : "未付款"}</span>
-              </button>
-            ))
-          ) : (
-            <div className="timeline-empty">{search ? "沒有符合條件的住宿" : "尚未建立住宿"}</div>
-          )}
+        <div className="stay-overview">
+          <div className="stay-toolbar">
+            <div className="stay-toolbar-controls">
+              <WorkspaceSearch label="搜尋住宿" value={search} onChange={(value) => setStaySearch({ tripId, value })} />
+              {enableStayPreview && <div className="stay-filter-buttons" role="group" aria-label="篩選住宿">
+                {stayFilters.map(({ value, label, icon: Icon }) => (
+                  <button key={value} type="button" aria-pressed={filter === value}
+                    onClick={() => setStayFilter({ tripId, value })}>
+                    <Icon size={14} aria-hidden="true" />
+                    {label}
+                  </button>
+                ))}
+              </div>}
+            </div>
+            {(showFormal || canEdit) && <div className="stay-toolbar-actions">
+              {showFormal && <button className="stay-toggle-all" type="button"
+                disabled={formalStays.length === 0} onClick={toggleAllStays}>
+                <StayDisclosureIcon size={15} aria-hidden="true" />
+                {hasExpandedStays ? "全部收合" : "全部展開"}
+              </button>}
+              {canEdit && <button className="primary-button compact" type="button"
+                aria-haspopup="dialog" onClick={() => openNewAccommodation(showFormal ? "formal" : "alternate")}>
+                <Plus size={15} aria-hidden="true" />
+                {showFormal ? "新增住宿" : "新增備選住宿"}
+              </button>}
+            </div>}
+          </div>
+          {showFormal && <StaySchedule days={days} stayColors={stayColors} visibleStays={visibleFormalStays} selectedId={selectedId}
+            stayCardId={stayCardId} onSelect={selectStay} enableStayPreview={enableStayPreview}
+            emptyMessage={query ? "沒有符合條件的正式住宿" : "沒有正式住宿"} />}
         </div>
-
-        <div className="accommodation-detail">
-          {selected ? (
-            <>
-              <div className="panel-heading tight">
-                <div>
-                  <p className="eyebrow">Stay</p>
-                  <h3>{selected.name}</h3>
-                </div>
-                <WorkspaceActions name={selected.name} disabled={!canEdit} onEdit={() => openEditAccommodation(selected)} onDelete={() => onDelete(selected.id)} />
-              </div>
-              <div className="accommodation-facts">
-                <div>
-                  <span>入住</span>
-                  <strong>
-                    {selected.check_in_date} {selected.check_in_time || ""}
-                  </strong>
-                </div>
-                <div>
-                  <span>退房</span>
-                  <strong>
-                    {selected.check_out_date} {selected.check_out_time || ""}
-                  </strong>
-                </div>
-                <div>
-                  <span>付款狀態</span>
-                  <strong>
-                    {selected.payment_status === "paid"
-                      ? "已付款"
-                      : selected.payment_status === "partial"
-                        ? "部分付款"
-                        : "未付款"}
-                  </strong>
-                </div>
-                <div>
-                  <span>預約代碼</span>
-                  <strong>{selected.booking_code || "未填寫"}</strong>
-                </div>
-              </div>
-              <div className="accommodation-notes">
-                {selected.address ? <p>地址：{selected.address}</p> : null}
-                {selected.map_url ? (
-                  <a href={selected.map_url} rel="noreferrer" target="_blank">
-                    開啟地圖
-                  </a>
-                ) : null}
-                <p>{selected.expense_id
-                  ? `關聯支出：${expenseGraph ? expenseModels(expenseGraph).find(item => item.id === selected.expense_id)?.title || "已移除的支出" : "支出資料讀取中"}`
-                  : "尚未關聯支出"}</p>
-                {selected.custom_notes ? <p>{selected.custom_notes}</p> : null}
-                {enableAttachments ? <AttachmentList
-                  attachments={attachments.filter(
-                    (attachment) => attachment.target_type === "accommodation" && attachment.target_id === selected.id,
-                  )}
-                  canEdit={canEdit}
-                  targetId={selected.id}
-                  targetType="accommodation"
-                  onDelete={onDeleteAttachment}
-                  onOpen={onOpenAttachment}
-                  onUpload={onUploadAttachment}
-                /> : <div className="timeline-empty">附件與憑證可於正式旅程上傳；本地預覽不會儲存檔案。</div>}
-              </div>
-            </>
-          ) : (
-            <div className="timeline-empty">選擇一筆住宿查看詳細資料</div>
-          )}
-        </div>
+        {visibleFormalStays.length > 0 && <div className="stay-detail-stack">
+          {visibleFormalStays.map(renderStayCard)}
+        </div>}
+        {showAlternate && (canEdit || visibleAlternateStays.length > 0) && <section className="stay-alternates"
+          aria-label="備選住宿" data-separated={showFormal || undefined}>
+          <div className="stay-toolbar">
+            <h3>備選住宿</h3>
+            {showFormal && canEdit && <button className="primary-button compact" type="button"
+              aria-haspopup="dialog" onClick={() => openNewAccommodation("alternate")}>
+              <Plus size={15} aria-hidden="true" />
+              新增備選住宿
+            </button>}
+          </div>
+          {visibleAlternateStays.length > 0 && <div className="stay-detail-stack stay-alternate-grid">
+            {visibleAlternateStays.map((stay) => (
+              <AlternateStayCard key={stay.id} id={stayCardId(stay.id)} stay={stay} {...cardProps} />
+            ))}
+          </div>}
+        </section>}
       </div>
     </section>
   );

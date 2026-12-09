@@ -8,7 +8,7 @@ import {expenseCategories,insertExpenseOrder,orderedExpenseRows} from '../lib/ex
 const groups=['title','note','category','payer','links','budget','paid','payment','lifecycle'];
 const copy=value=>structuredClone(value);
 const fail=(message,code='22023')=>{throw Object.assign(new Error(message),{code});};
-export function createDemoExpenseService({trip,members,getItems}){
+export function createDemoExpenseService({trip,members,getItems,hasStayLink}){
  const leases=new Map(),receipts=new Map();let rateRevision=0,rates=copy(demoBudgetQuote),rateHeld=null;
  const drags=new Map(),positions={};
  let categories=[...expenseCategories],categoryRevision=0;
@@ -24,6 +24,13 @@ export function createDemoExpenseService({trip,members,getItems}){
  const dragKey=r=>JSON.stringify([r.p_kind,r.p_id]);
  const ownsDrag=(r,held)=>held&&held.session===r.p_session_id&&held.token===r.p_token;
  const service={instanceId:crypto.randomUUID(),authorized:async()=>true,quote:async()=>copy(demoBudgetQuote),snapshot:()=>snapshot('demo-session'),read:result((_,session)=>snapshot(session)),
+  moveItineraryLinks(mapping) {
+    for (const model of models) {
+      if (!model.links?.some(id => mapping.has(id) && mapping.get(id) !== id)) continue;
+      model.links = model.links.map(id => mapping.has(id) ? mapping.get(id) : id).filter(Boolean);
+      model.revisions.links++;
+    }
+  },
   dragLease:result(r=>{
    const key=dragKey(r),held=drags.get(key);
    if(r.p_action==='release'){
@@ -108,7 +115,11 @@ export function createDemoExpenseService({trip,members,getItems}){
     const eligible=members.filter(m=>m.status==='approved').map(m=>m.user_id).sort();if(JSON.stringify(v.members)!==JSON.stringify(eligible))fail('Members changed','PT409');if(v.form.participantIds.some(id=>!eligible.includes(id)))fail('Invalid participant');
     next=priceExpense(item,r.p_group,v.form,r.p_base,{wholeOriginal:r.p_group==='budget'&&v.planning});next.decisions[r.p_group]=Object.fromEntries(eligible.map(id=>[id,v.form.participantIds.includes(id)]));
    }else if(r.p_group==='payment')next=v.action==='unpaid'?cancelExpensePayment(item,r.p_base):confirmExpensePayment(item,{paidAt:v.paid_at,payerId:item.payer_id,basePayment:r.p_base,baseBudget:v.budget_revision,basePaid:v.paid_revision});
-   else if(r.p_group==='lifecycle'){if(v.action!=='delete')fail('Invalid action');models.splice(index,1);delete positions[item.id];}
+   else if(r.p_group==='lifecycle'){
+    if(v.action!=='delete')fail('Invalid action');
+    if(hasStayLink?.(item.id))fail('請先解除住宿的支出關聯','55000');
+    models.splice(index,1);delete positions[item.id];
+   }
    else if(r.p_group==='links'){
     const itinerary=new Map(getItems().map(stop=>[stop.id,stop]));
     if(v.ids.some(id=>!itinerary.has(id)||itinerary.get(id).updated_at!==v.itinerary_versions?.[id])){

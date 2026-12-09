@@ -30,21 +30,6 @@
   .travel-workspace .pill { background: #f1f3ee; color: #68706b; border: 0; border-radius: 4px; font-size: 11px; padding: 4px 7px; }
   .travel-workspace a { color: #325248; font-size: 13px; text-underline-offset: 4px; }
   .travel-workspace :is(strong,p,span,a) { overflow-wrap: anywhere; }
-  .travel-workspace .accommodation-layout { display: grid; grid-template-columns: 290px minmax(0,1fr); gap: 20px; }
-  .travel-workspace .accommodation-list { background: white; border: 1px solid #e1e2db; border-radius: 8px; padding: 20px 15px; display: block; }
-  .travel-workspace .accommodation-list > h4 { font-size: 14px; margin: 0 0 16px; }
-  .travel-workspace .accommodation-list-item { width: 100%; padding: 17px 14px; margin-top: 10px; border: 1px solid #e1e2db; border-radius: 7px; background: white; display: grid; text-align: left; gap: 8px; }
-  .travel-workspace .accommodation-list-item.active { border-color: #537563; box-shadow: inset 3px 0 #325248; background: #f1f5ef; }
-  .travel-workspace .accommodation-list-item strong { font-size: 14px; }
-  .travel-workspace .accommodation-list-item span { font-size: 11px; font-weight: 400; color: #68706b; line-height: 1.5; }
-  .travel-workspace .accommodation-detail { padding: 25px; border: 1px solid #e1e2db; border-radius: 8px; background: white; min-width: 0; }
-  .travel-workspace .accommodation-detail h3 { font-size: 20px; }
-  .travel-workspace .accommodation-facts { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin: 0 0 24px; }
-  .travel-workspace .accommodation-facts > div { background: #f6f7f3; border: 0; border-radius: 6px; padding: 16px; display: grid; gap: 7px; }
-  .travel-workspace .accommodation-facts span { color: #68706b; font-size: 12px; }
-  .travel-workspace .accommodation-facts strong { font-size: 14px; font-weight: 550; }
-  .travel-workspace .accommodation-notes { gap: 15px; font-size: 13px; line-height: 1.8; }
-  .travel-workspace .accommodation-notes p { white-space: pre-wrap; margin: 0; font-weight: 400; }
   .travel-workspace .attachment-list { border-top: 1px solid #e1e2db; padding-top: 20px; margin-top: 8px; }
   .travel-workspace .todo-guide-layout { display: grid; grid-template-columns: minmax(0,1.3fr) minmax(0,1fr); gap: 20px; }
   .travel-workspace :is(.todo-panel,.guide-panel,.luggage-column) { display: block; padding: 22px; background: white; border: 1px solid #e1e2db; border-radius: 8px; min-width: 0; height: 100%; }

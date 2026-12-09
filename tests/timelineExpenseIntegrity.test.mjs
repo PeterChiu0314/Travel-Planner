@@ -41,6 +41,39 @@ async function reorder(slots, sources, ordered) {
   return (await query(`select public.apply_timeline_schedule_operation_link_safe($1,0,null,null,$2,$3,$4,null,null,$5,$6) as result`,
     [trip, { type: "reorder", orderedVisitIds: ordered || expected.ids }, expected.ids, expected.versions, slots, sources])).rows[0].result;
 }
+test("stay links preserve optional dates and destination identity across editors, reorder and deletion", async () => {
+  await clean();
+  const { ids } = await sample();
+  const link = async (id, expected, stay, draft) => (await query(
+    "select public.set_itinerary_stay($1,id,$3,updated_at,$4,$5) as stay from public.itinerary_items where id=$2",
+    [trip, id, expected, stay, draft])).rows[0].stay;
+  await asActor();
+  const stay = await link(ids[0], null, null, { name: "Hotel" });
+  await asActor(uuid());
+  assert.equal((await query("select * from public.itinerary_stay_links")).rows.length, 0);
+  await assert.rejects(() => query("select public.set_itinerary_stay($1,$2,null,null,$3,null)", [trip, ids[0], stay]), error => error.code === "42501");
+  await admin();
+  const other = uuid(), foreignStay = uuid();
+  await query("insert into public.trips(id,title,name,destination,owner_id,start_date,end_date) values($1,'Other','Other','Kyoto',$2,current_date,current_date+2)", [other,A]);
+  await query("insert into public.accommodations(id,trip_id,name) values($1,$2,'Other hotel')", [foreignStay,other]);
+  await asActor(A);
+  await assert.rejects(() => link(ids[3], null, foreignStay, null), error => error.code === "23503");
+  await asActor(B);
+  assert.equal((await query("select check_in_date,check_out_date from public.accommodations where id=$1",[stay])).rows[0].check_in_date, null);
+  await link(ids[2], null, stay, null);
+  await assert.rejects(() => link(ids[0], null, null, {name:"Stale"}), error => error.code === "PT409");
+  await assert.rejects(() => link(ids[3], null, uuid(), null), error => error.code === "23503");
+  await assert.rejects(() => link(ids[3], null, null, {name:"Invalid",check_in_date:"2090-02-02",check_out_date:"2090-02-01"}));
+  assert.equal((await query("select count(*)::int as count from public.accommodations where trip_id=$1",[trip])).rows[0].count,1);
+  await reorder(ids.slice(0,3), [ids[1],ids[0],ids[2]]);
+  assert.deepEqual((await query("select itinerary_item_id from public.itinerary_stay_links where accommodation_id=$1",[stay])).rows.map(row=>row.itinerary_item_id).sort(),[ids[1],ids[2]].sort());
+  await admin();
+  await query("delete from public.itinerary_items where id=$1",[ids[2]]);
+  assert.equal((await query("select count(*)::int as count from public.itinerary_stay_links where accommodation_id=$1",[stay])).rows[0].count,1);
+  await query("delete from public.accommodations where id=$1",[stay]);
+  assert.equal((await query("select count(*)::int as count from public.itinerary_stay_links where accommodation_id=$1",[stay])).rows[0].count,0);
+  assert.equal((await query("select count(*)::int as count from public.itinerary_items where id=$1",[ids[1]])).rows[0].count,1);
+});
 async function links() {
   await admin();
   return (await query(`select l.expense_id,i.title from expense_stage_b.expense_itinerary_links l

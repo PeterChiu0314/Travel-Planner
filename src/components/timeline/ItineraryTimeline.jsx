@@ -130,7 +130,11 @@ function ExpandedBudgetRow({ budgets = [], emptyLabel = "尚未連動預算" }) 
   );
 }
 
+import StayLinkControl from "./StayLinkControl.jsx";
+import { linkedStay } from "../../features/stays/stayReferences.js";
+
 export function ItineraryTimeline({
+  accommodations = [], stayDate, onSetStay, onViewStay, jumpToCard,
   activeDay = 0,
   activeTrip,
   alternativesByItem,
@@ -209,6 +213,25 @@ export function ItineraryTimeline({
       ? foreignCardSelection
       : null;
   const canMutateThisDay = canEdit && !foreignSameDayDragActive;
+  function renderStayControl(itemId, placement, draft, editor) {
+    const item = dayItems.find(row => row.id === itemId);
+    if (!item || !onSetStay) return null;
+    const stay = linkedStay(accommodations, itemId);
+    const prominent = Boolean(stay || (draft?.type || item.type) === "hotel");
+    if (prominent !== (placement !== "more")) return null;
+    async function saveLink(...args) {
+      const result = await onSetStay(...args);
+      if (result?.ok && editor && !editor.dirty) {
+        await editor.close(true);
+        onFocusItem(item.id);
+        setExpandedId(item.id);
+      }
+      return result;
+    }
+    return <StayLinkControl key={item.id} item={draft ? { ...item, updated_at: editor.version || item.updated_at, location_name: draft.location_name, address: draft.address } : item}
+      placement={placement} stay={stay} stays={accommodations} date={stayDate} onView={onViewStay} onSave={saveLink}
+      disabled={!canMutateThisDay || isEffectiveFixedVisit(item) || isLockedByAnotherUser(item, currentUserId)} />;
+  }
   const foreignDragReadOnlyMessage = foreignSameDayDragActive
     ? `${foreignDragUserName} 正在拖曳，暫時鎖定此日編輯。`
     : "";
@@ -237,6 +260,7 @@ export function ItineraryTimeline({
     renderTransportEditorForm,
     renderVisitEditorForm,
   } = useTimelineEditor({
+    renderStayControl,
     onStartMapSearchReplace,
     alternativeErrorByItem,
     canMutateThisDay,
@@ -277,6 +301,7 @@ export function ItineraryTimeline({
   useEffect(() => {
     setExpandedId((current) => (current && current !== focusedItemId ? null : current));
   }, [focusedItemId]);
+  useEffect(() => { if (jumpToCard?.id) setExpandedId(jumpToCard.id); }, [jumpToCard]);
 
   const hasBlockingTimelineEditor = isOpen;
 
@@ -975,6 +1000,7 @@ export function ItineraryTimeline({
                     <span className="pill">備案</span>
                   ) : null}
                 </div>
+                {!isExpanded && linkedStay(accommodations, item.id) && renderStayControl(item.id, "collapsed")}
                 {lockedByOther ? <div className="lock-note">{memberName(locker)} 正在編輯這筆資料</div> : null}
               </div>
               <div className="item-actions">
@@ -1047,6 +1073,7 @@ export function ItineraryTimeline({
                     ) : null}
                     {displayItem.address ? <p>地址：{displayItem.address}</p> : null}
                     {displayItem.transportation_note ? <p>交通：{displayItem.transportation_note}</p> : null}
+                    {renderStayControl(item.id, "primary")}
                     <ExpandedBudgetRow budgets={budgetsByItem[item.id] || []} />
                   </div>
                   {renderAlternativeSummary(item, alternative, isAlternativeFace)}

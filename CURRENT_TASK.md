@@ -1,6 +1,24 @@
 # CURRENT_TASK.md
 
-Updated 2026-11-29. This is the live handoff: current work, protected behavior, rollout evidence and next step. Detailed implementation/QA belongs in linked documents; completed checkpoint logs belong in docs/archive/.
+Updated 2026-12-06. This is the live handoff: current work, protected behavior, rollout evidence and next step. Detailed implementation/QA belongs in linked documents; completed checkpoint logs belong in docs/archive/.
+
+## 2026-12-06 — Accommodation UI preview and stay switching
+
+The shared local workspace now uses the full-width date matrix, compact detail header, two-column details and sectioned create/edit dialog. Demo supports stay type, booking status, a booking URL, amenities and an optional TWD quote for alternate stays in local in-memory data. Formal uses the shared layout and existing edit guards. Confirmed stays use the shared menu to link a same-trip Native Expense and show its budget or paid total. Alternate stays show their separate reference total and stay outside the date matrix and budget totals. Moving a stay to alternate clears its expense link and preserves the expense itself. The preview fields have no migration.
+
+In Demo, an expanded formal stay can switch with a same-trip alternate from the shared menu. The confirmation compares both ranges. Different dates default to the alternate's dates and can explicitly use the former formal dates. The dialog flags uncovered nights created by the switch. One state update exchanges the types and clears both stays' expense links, reference quotes and itinerary links. The expense items and Timeline cards retain their own data. The date matrix reorders and focuses the new formal stay. See [Issue #74](https://github.com/PeterChiu0314/Travel-Planner/issues/74).
+
+Formal stays alternate pine and pale moss green in the date matrix, collapsed card icons and expanded arrival/departure bands. On wide cards the collapsed summary aligns the name, dates, nights and booking status on one row, with long names truncated visually and available in full on hover. Narrow cards place the dates on a second row. The expanded card aligns the arrival/departure band with booking and payment in the right column and includes an icon-only stay switch. The card displays the first three itinerary references with a passive overflow marker. A future editor update will show the full reference list. Notes show up to two rendered lines and open the full text in a read-only dialog when clipped.
+
+The accommodation toolbar combines text search with inline All, Scheduled and Alternate filters in Demo. One button collapses all formal stay cards or expands them again. The Alternate filter moves Add alternate stay into the primary toolbar and hides the expand/collapse control and the divider above the alternate heading. The Timeline accommodation picker retains its own search.
+
+Latest card verification passed the build and 12 targeted Chromium tests. Desktop Demo verified the card against the selected design and exercised note overflow and focus restoration, itinerary overflow, stay switching, date choices, cancellation and budget preservation. The earlier switch verification also passed three Formal stay unit tests.
+
+## 2026-12-01 — Timeline and accommodation links
+
+[Issue #74](https://github.com/PeterChiu0314/Travel-Planner/issues/74) is implemented locally on `codex/accommodation-todo-optimization`. Destination cards manage the link. Accommodation details reference the current Timeline record. Quick creation requires only a name. Accommodation file upload is disabled. The corrected UI follows the selected preview with a date matrix and detail pane, an inline association row, and explicit selection in the stay picker.
+
+Build, 49 targeted Playwright cases and 11 isolated PostgreSQL tests passed. The two-account Formal test uses the SQL migration and simulated committed change events. Migration `20261201134637` must precede the frontend rollout. Hosted Staging migration and WebSocket acceptance are pending.
 
 ## 2026-11-29 — Issue #29 member invite links
 

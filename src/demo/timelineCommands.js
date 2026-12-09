@@ -23,6 +23,7 @@ import {
 import { demoId, demoSortOrderForNewTimelineItem } from "./timelineFixtures.js";
 
 export function createDemoTimelineCommands({
+  moveDemoReferences,
   activeDay,
   demoActiveTrip,
   timelineItems,
@@ -142,7 +143,7 @@ export function createDemoTimelineCommands({
       applyTimelineSchedulePlanToItems({ items: packagePlan.items, plan: mappedSchedulePlan, updatedAt }),
     );
     setTimelineAlternatives(packagePlan.alternatives);
-    setItineraryBudgetLinks(packagePlan.itineraryBudgetLinks);
+    moveDemoReferences(sourceToSlotIds);
     return { ok: true, data: { packagePlan, schedulePlan: mappedSchedulePlan } };
   }
 
@@ -243,7 +244,7 @@ export function createDemoTimelineCommands({
       });
     }
     setTimelineItems((current) => current.filter((item) => !deletedIds.has(item.id)));
-    setItineraryBudgetLinks((current) => current.filter((link) => !deletedIds.has(link.itinerary_item_id)));
+    moveDemoReferences(new Map([...deletedIds].map(id => [id, null])));
   }
 
   function toggleTimelineItemFixed(item) {

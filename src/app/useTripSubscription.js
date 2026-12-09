@@ -77,12 +77,21 @@ export function useTripSubscription({
           loadTripData(activeTripId);
         },
       );
+    const refreshStayLinks = () => {
+      if (subscriptionActive && requestGuard.sameContext(tripDataContext)) loadTripData(activeTripId);
+    };
+    for (const event of ["INSERT", "UPDATE", "DELETE"]) {
+      channel.on("postgres_changes", {
+        event, schema: "public", table: "itinerary_stay_links",
+        ...(event === "DELETE" ? {} : { filter: `trip_id=eq.${activeTripId}` }),
+      }, refreshStayLinks);
+    }
     channel.on("postgres_changes", { event: "*", schema: "public", table: "expense_signals", filter: `trip_id=eq.${activeTripId}` }, invalidateBudget);
     subscribeSharedLuggage(channel, activeTripId, luggageRefreshRef.current);
     // JOIN can succeed before Postgres Changes is live. Re-read through the
     // existing guarded/coalesced path when CDC becomes ready, including rejoin.
     onPostgresChangesReady(channel, () => {
-      if (subscriptionActive && requestGuard.sameContext(tripDataContext)) invalidateBudget();
+      if (subscriptionActive && requestGuard.sameContext(tripDataContext)) { invalidateBudget(); refreshStayLinks(); }
     });
     channel.subscribe(status => {
       if (!subscriptionActive || !requestGuard.sameContext(tripDataContext)) return;

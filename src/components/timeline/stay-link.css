@@ -1,0 +1,68 @@
+.stay-link-control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 11px;
+  min-width: 0;
+  padding: 7px 4px;
+  font-size: 13px;
+}
+.item-form .stay-link-control[data-placement="primary"] { border-top: 1px solid var(--line); }
+.stay-link-control[data-placement="more"] { padding: 7px 10px; background: #f4f6f2; border: 1px solid var(--line); border-radius: 8px; }
+.stay-link-control[data-placement="collapsed"] { padding: 3px 0 0; font-size: 12px; }
+.stay-link-control[data-placement="collapsed"] .stay-link-label { display: none; }
+.stay-link-label, .stay-link-action { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.stay-link-label { font-weight: 650; }
+.stay-link-name { overflow-wrap: anywhere; }
+.stay-link-action { margin-left: auto; border: 0; background: transparent; color: var(--mint-dark); padding: 5px 0; font-weight: 700; }
+.stay-link-action:hover { text-decoration: underline; }
+.stay-link-menu { position: relative; }
+.stay-link-menu summary { display: grid; place-items: center; list-style: none; cursor: pointer; }
+.stay-link-menu summary::-webkit-details-marker { display: none; }
+.stay-link-menu > div {
+  position: absolute; z-index: 12; right: 0; top: calc(100% + 4px);
+  display: grid; width: max-content; background: #fdfcf9; padding: 4px;
+  border: 1px solid var(--line); border-radius: 7px; box-shadow: 0 5px 15px #28383120;
+}
+.stay-link-menu button { border: 0; padding: 7px 12px; background: transparent; text-align: left; border-radius: 5px; }
+.stay-link-menu button:hover, .stay-link-menu button:focus-visible { background: #edf2ed; }
+
+.stay-picker {
+  width: min(535px, calc(100vw - 28px)); max-height: calc(100dvh - 28px); margin: auto;
+  border: 1px solid var(--line); border-radius: 14px; padding: 23px 26px;
+  color: var(--ink); background: #fcfbf8; box-shadow: 0 12px 40px #20251e32;
+}
+.stay-picker::backdrop { background: #22282355; }
+.stay-picker header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 17px; }
+.stay-picker h3 { margin: 0; font-size: 21px; }
+.stay-picker header button { display: grid; place-items: center; }
+.stay-picker .travel-workspace-search {
+  display: flex; align-items: center; gap: 8px; border: 1px solid var(--line);
+  border-radius: 8px; padding: 0 10px; color: var(--muted);
+}
+.stay-picker .travel-workspace-search input { width: 100%; border: 0; background: transparent; padding: 9px 0; }
+.stay-picker .travel-workspace-search svg { width: 17px; flex: 0 0 auto; }
+.stay-picker-list { max-height: 34vh; overflow: auto; margin-top: 12px; }
+.stay-picker-list label {
+  display: grid; grid-template-columns: 22px minmax(0,1fr); align-items: center; gap: 11px;
+  padding: 10px 13px; cursor: pointer; border: 1px solid transparent; border-bottom-color: var(--line);
+}
+.stay-picker-list label:has(:checked) { border-color: #d7dfd5; border-radius: 8px; background: #eaf0e8; }
+.stay-picker-list input { margin: 0; width: 17px; height: 17px; accent-color: #325248; }
+.stay-picker-list label > span { display: grid; gap: 3px; }
+.stay-picker-list small, .stay-picker-fields small, .stay-picker-note { color: var(--muted); }
+.stay-picker-list .stay-match { width: max-content; color: #28533f; background: #dbe9dc; border-radius: 10px; padding: 2px 7px; }
+.stay-picker-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.stay-picker-fields label { min-width: 0; font-size: 14px; font-weight: 650; }
+.stay-picker-fields label:nth-child(-n+2) { grid-column: 1 / -1; }
+.stay-picker-fields input { display: block; width: 100%; min-width: 0; margin-top: 5px; }
+.stay-required { color: #aa402d; }
+.stay-picker-note { font-size: 13px; border-top: 1px solid var(--line); padding-top: 12px; margin: 14px 0 0; }
+.stay-picker footer { display: flex; justify-content: end; flex-wrap: wrap; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px; margin-top: 13px; }
+.stay-picker form footer { border: 0; }
+.stay-picker footer .stay-add { margin-right: auto; }
+
+@media (max-width: 470px) {
+  .stay-picker { padding: 16px; }
+  .stay-picker footer .stay-add { flex-basis: 100%; }
+}

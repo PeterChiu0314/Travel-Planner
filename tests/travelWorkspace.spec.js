@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { backend, boot } from "./helpers/formalBudgetMock.js";
 import { dragLuggage } from "./helpers/luggageDrag.js";
 
 test.use({ viewport: { width: 1440, height: 1000 } });
@@ -8,6 +9,12 @@ test.beforeEach(async ({ page }) => {
   await page.clock.install({ time: new Date("2026-10-22T12:00:00+08:00") });
 });
 const navigate = (page, name) => page.getByRole("navigation", { name: "Demo 導覽", exact: true }).getByRole("button", { name, exact: true }).click();
+const stayCard = (page, name) => page.getByRole("article", { name, exact: true });
+const stayToggle = (card) => card.locator(".stay-disclosure");
+async function chooseStayExpense(page, name) {
+  await page.getByRole("combobox", { name: "關聯支出", exact: true }).click();
+  await page.getByRole("listbox", { name: "關聯支出選項" }).getByRole("option", { name, exact: true }).click();
+}
 
 test("company budget workspace remains authoritative alongside all four enabled pages", async ({ page }) => {
   await page.goto("/demo/budget");
@@ -23,40 +30,508 @@ test("company budget workspace remains authoritative alongside all four enabled 
   }
 });
 
-test("accommodation search, detail selection and CRUD preserve booking fields", async ({ page }) => {
-  await page.goto("/demo/accommodation");
-  const list = page.locator(".accommodation-list");
+test("Timeline quick create preserves empty dates and opens both referenced records", async ({ page }) => {
+  await page.goto("/demo/timeline");
+  const hotel = page.locator('article.timeline-item[data-timing="untimed"]').filter({ has: page.getByRole("heading", { name: "京都山科山樂酒店", exact: true }) });
+  await hotel.click();
+  await hotel.click();
+  await hotel.getByRole("button", { name: "選擇住宿", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "新增住宿並關聯" }).click();
+  await expect(dialog.getByLabel("住宿名稱", { exact: false })).toHaveValue("京都山科山樂酒店");
+  await dialog.getByLabel("住宿名稱", { exact: false }).fill("測試旅館");
+  await dialog.getByRole("button", { name: "儲存並關聯" }).click();
+  await hotel.getByRole("button", { name: "查看住宿" }).click();
+  const detail = stayCard(page, "測試旅館");
+  await expect(detail).toBeFocused();
+  await expect(detail).toContainText("日期待定");
+  const reference = detail.locator(".stay-references").getByRole("button", { name: /京都山科山樂酒店/ });
+  await expect(reference).toContainText("時間待定");
+  await expect(reference).not.toContainText("查看行程");
+  await reference.click();
+  await expect(hotel).toHaveClass(/expanded/);
+  await hotel.getByLabel("住宿關聯選項").click();
+  await hotel.getByRole("button", { name: "解除關聯" }).click();
+  await dialog.getByRole("button", { name: "解除關聯" }).click();
+  await expect(hotel.getByRole("button", { name: "選擇住宿", exact: true })).toBeVisible();
+});
+
+test("other categories expose the picker in more settings and retain the link after a type change", async ({ page }) => {
+  await page.goto("/demo/timeline");
+  const card = page.locator('[data-timeline-item-id="f80646a7-0f2a-4217-a595-ae711690daf4"]');
+  await card.getByTitle("編輯", { exact: true }).click();
+  await expect(page.getByRole("button", { name: "選擇住宿", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "更多設定", exact: true }).click();
+  await page.getByRole("button", { name: "選擇住宿", exact: true }).click();
+  await page.getByRole("dialog").getByRole("radio", { name: /京都車站旅館/ }).check();
+  await page.getByRole("button", { name: "確認關聯" }).click();
+  await card.getByRole("button", { name: "查看住宿" }).click();
+  await page.getByRole("button", { name: "編輯：京都車站旅館" }).click();
+  await page.locator(".accommodation-form").getByLabel("住宿名稱").fill("新旅館名稱");
+  await page.locator(".accommodation-form").getByRole("button", { name: "儲存住宿", exact: true }).click();
+  await page.locator(".stay-references").getByRole("button", { name: /關西機場午餐/ }).click();
+  await expect(card).toContainText("新旅館名稱");
+  await card.getByTitle("編輯", { exact: true }).click();
+  await page.getByRole("combobox", { name: "類型" }).click();
+  await page.getByRole("option", { name: "景點" }).click();
+  await page.locator(".item-form").getByRole("button", { name: "儲存", exact: true }).click();
+  await expect(card).toContainText("新旅館名稱");
+  await expect(card).toContainText("景點");
+});
+
+test("formal accommodation lists existing attachments without offering uploads", async ({ page }) => {
+  const db = backend();
+  db.rows.accommodations = [{ id: "stay", trip_id: "trip", name: "QA 住宿" }];
+  db.rows.attachments = [{
+    id: "proof",
+    trip_id: "trip",
+    target_type: "accommodation",
+    target_id: "stay",
+    file_name: "qa-confirmation.pdf",
+  }];
+
+  await boot(page, db, "A", { waitForBudget: false });
+  await page.getByRole("button", { name: "住宿資訊", exact: true }).click();
   const detail = page.locator(".accommodation-detail");
-  await list.getByRole("button", { name: /旅程備選住宿/ }).click();
-  await expect(detail.getByRole("heading", { name: "旅程備選住宿", exact: true })).toBeVisible();
-  await page.getByLabel("搜尋住宿", { exact: true }).fill("京都車站");
-  await expect(list.getByRole("button")).toHaveCount(1);
-  await page.getByLabel("搜尋住宿", { exact: true }).fill("無符合項目");
-  await expect(list).toContainText("沒有符合條件的住宿");
-  await expect(page.locator(".travel-workspace-summary")).toContainText("2 間");
-  await page.getByLabel("搜尋住宿", { exact: true }).fill("");
-  await page.getByRole("button", { name: "新增住宿", exact: true }).click();
+  await expect(detail.getByRole("button", { name: "qa-confirmation.pdf" })).toBeVisible();
+  await expect(detail.locator('input[type="file"]')).toHaveCount(0);
+});
+
+test("accommodation date table selection and CRUD preserve booking fields", async ({ page }) => {
+  await page.goto("/demo/accommodation");
+  const list = page.locator(".stay-schedule-grid");
+  const cardHeadings = page.locator(".stay-detail-stack .stay-card-title");
+  const station = stayCard(page, "京都車站旅館");
+  const lake = stayCard(page, "近江八幡湖畔旅宿");
+  const lakeBand = list.getByRole("button", { name: /近江八幡湖畔旅宿 ·/ });
+  await expect(cardHeadings).toHaveText(["京都車站旅館", "近江八幡湖畔旅宿", "京都河畔旅店"]);
+  await expect(stayToggle(station)).toHaveAttribute("aria-expanded", "true");
+  await expect(stayToggle(lake)).toHaveAttribute("aria-expanded", "false");
+  await expect(lake).toContainText("3 晚");
+  await expect(lake).toContainText("尚未預訂");
+  await expect(lake.getByText("住宿地點")).toHaveCount(0);
+  const collapsedNameSize = await lake.locator(".stay-card-title").evaluate((title) => getComputedStyle(title).fontSize);
+  const iconPlacement = () => lake.locator(".stay-summary-icon").evaluate((icon) => {
+    const box = icon.getBoundingClientRect();
+    const card = icon.closest(".accommodation-detail").getBoundingClientRect();
+    return [box.left - card.left, box.top - card.top, box.width, box.height].map(value => Math.round(value));
+  });
+  const collapsedIconPlacement = await iconPlacement();
+  const links = station.locator(".stay-reference");
+  await expect(links).toHaveCount(3);
+  await expect(links.first()).toHaveCSS("border-top-width", "0px");
+  await expect(links.nth(1)).toHaveCSS("border-top-width", "1px");
+  await expect(links.first().locator("span").first()).toHaveText("04/06");
+  await expect(links.last().locator("span").first()).toHaveText("04/07");
+  await stayToggle(lake).click();
+  const highlightDuration = () => lake.evaluate(card => card.getAnimations()
+    .find(animation => animation.id === "stay-card-highlight")?.effect.getTiming().duration);
+  expect(await highlightDuration()).toBe(600);
+  await expect(stayToggle(lake)).toBeFocused();
+  await expect(stayToggle(lake)).toHaveAttribute("aria-expanded", "true");
+  expect(await iconPlacement()).toEqual(collapsedIconPlacement);
+  await expect(stayToggle(station)).toHaveAttribute("aria-expanded", "true");
+  await expect(lake).toHaveAttribute("data-selected", "true");
+  await expect(lakeBand).toHaveAttribute("aria-pressed", "true");
+  await expect(lake.locator(".stay-card-title")).toHaveCSS("font-size", collapsedNameSize);
+  await lakeBand.click();
+  expect(await highlightDuration()).toBe(600);
+  await expect(lake).toBeFocused();
+  await expect(lake).toBeInViewport({ ratio: 0.9 });
+  await expect(stayToggle(station)).toHaveAttribute("aria-expanded", "false");
+  await expect(lakeBand).toHaveAttribute("aria-pressed", "true");
+  await expect(lake).toHaveAttribute("data-selected", "true");
+  await stayToggle(lake).press("Enter");
+  await expect(stayToggle(lake)).toBeFocused();
+  await expect(stayToggle(lake)).toHaveAttribute("aria-expanded", "false");
+  await expect(lakeBand).toHaveAttribute("aria-pressed", "false");
+  const toolbar = page.locator(".stay-toolbar");
+  const search = toolbar.getByRole("textbox", { name: "搜尋住宿" });
+  await search.fill("demo-kyoto");
+  await expect(cardHeadings).toHaveText(["京都車站旅館"]);
+  await expect(list.getByRole("button", { name: /京都車站旅館 ·/ })).toBeVisible();
+  await expect(lakeBand).toHaveCount(0);
+  await search.fill("木屋町通");
+  await expect(cardHeadings).toHaveText(["京都河畔旅店"]);
+  await expect(list.locator(".stay-band")).toHaveCount(0);
+  await search.clear();
+  await expect(cardHeadings).toHaveCount(3);
+  await expect(page.getByText(/正式住宿已覆蓋|晚已安排/)).toHaveCount(0);
+  await expect(page.locator(".trip-header").getByRole("button", { name: "新增住宿", exact: true })).toHaveCount(0);
+  await expect(page.locator(".accommodation-list").getByRole("button", { name: "新增住宿", exact: true })).toHaveCount(0);
+  await toolbar.getByRole("button", { name: "新增住宿", exact: true }).click();
   let form = page.locator(".accommodation-form");
-  await form.getByLabel("住宿名稱", { exact: true }).fill("新預覽旅館");
+  const longStayName = "京都琵琶湖湖畔家庭旅遊度假村景觀雙臥室公寓長住館";
+  await form.getByLabel("住宿名稱", { exact: true }).fill(longStayName);
   await form.getByLabel("預約代碼", { exact: true }).fill("BOOK-123");
   await form.getByLabel("入住時間", { exact: true }).fill("16:30");
   await form.getByLabel("付款狀態", { exact: true }).selectOption("partial");
-  await form.getByLabel("關聯支出", { exact: true }).selectOption({ label: "京都山科山樂酒店・2 晚" });
+  const expenseField = form.getByRole("combobox", { name: "關聯支出", exact: true });
+  await expenseField.press("ArrowDown");
+  await expect(page.getByRole("listbox", { name: "關聯支出選項" })).toBeVisible();
+  await expenseField.press("Escape");
+  await expect(page.getByRole("listbox", { name: "關聯支出選項" })).toHaveCount(0);
+  await expect(form).toBeVisible();
+  await chooseStayExpense(page, "京都山科山樂酒店・2 晚 · NT$ 19,800");
   await form.getByLabel("自訂備註", { exact: true }).fill("晚到需先聯絡\n保留行李寄放資訊");
-  await form.getByRole("button", { name: "儲存", exact: true }).click();
-  await list.getByRole("button", { name: /新預覽旅館/ }).click();
+  await form.getByRole("button", { name: "儲存住宿", exact: true }).click();
+  const detail = stayCard(page, longStayName);
+  await expect(detail).toBeFocused();
+  await expect(page.locator(".stay-detail-stack").first().locator(".stay-card-title").last()).toHaveText(longStayName);
   await expect(detail).toContainText("BOOK-123");
   await expect(detail).toContainText("16:30");
   await expect(detail).toContainText("部分付款");
-  await expect(detail).toContainText("京都山科山樂酒店");
-  await detail.getByRole("button", { name: "編輯：新預覽旅館", exact: true }).click();
+  await expect(detail).toContainText("京都山科山樂酒店・2 晚");
+  await expect(detail.locator(".stay-booking-price")).toContainText("實付總額");
+  await expect(detail.locator(".stay-booking-price")).toContainText("NT$ 19,800");
+  await stayToggle(detail).click();
+  await expect(detail.locator(".stay-summary-price")).toContainText("NT$ 19,800");
+  const longTitle = detail.locator(".stay-card-title");
+  await expect(longTitle).toHaveAttribute("title", longStayName);
+  const alignment = await detail.evaluate((card) => {
+    const title = card.querySelector(".stay-card-title");
+    const dates = card.querySelector(".stay-summary-dates");
+    const bounds = title.getBoundingClientRect();
+    const dateBounds = dates.getBoundingClientRect();
+    return {
+      truncated: title.scrollWidth > title.clientWidth && getComputedStyle(title).textOverflow === "ellipsis",
+      rowOffset: Math.abs(bounds.top + bounds.height / 2 - dateBounds.top - dateBounds.height / 2),
+      transparent: getComputedStyle(dates).backgroundColor === "rgba(0, 0, 0, 0)",
+    };
+  });
+  expect(alignment.truncated).toBe(true);
+  expect(alignment.rowOffset).toBeLessThan(1);
+  expect(alignment.transparent).toBe(true);
+  await stayToggle(detail).click();
+  await expect(longTitle).toHaveText(longStayName);
+  await expect(longTitle).toHaveCSS("white-space", "normal");
+  await detail.getByRole("button", { name: `編輯：${longStayName}`, exact: true }).click();
   form = page.locator(".accommodation-form");
   await expect(form.getByLabel("預約代碼", { exact: true })).toHaveValue("BOOK-123");
   await form.getByLabel("住宿名稱", { exact: true }).fill("改名旅館");
-  await form.getByRole("button", { name: "儲存", exact: true }).click();
-  await expect(detail.getByRole("heading", { name: "改名旅館", exact: true })).toBeVisible();
-  await detail.getByRole("button", { name: "刪除：改名旅館", exact: true }).click();
-  await expect(list.getByRole("button")).toHaveCount(2);
+  await form.getByRole("button", { name: "儲存住宿", exact: true }).click();
+  const renamed = stayCard(page, "改名旅館");
+  await expect(renamed.locator(".stay-booking-price")).toContainText("NT$ 19,800");
+  await renamed.getByRole("button", { name: "編輯：改名旅館", exact: true }).click();
+  await expect(form.getByRole("combobox", { name: "關聯支出", exact: true })).toContainText("京都山科山樂酒店・2 晚");
+  await chooseStayExpense(page, "未關聯");
+  await form.getByRole("button", { name: "儲存住宿", exact: true }).click();
+  await expect(renamed.locator(".stay-booking-price")).toHaveCount(0);
+  await renamed.getByRole("button", { name: "刪除：改名旅館", exact: true }).click();
+  await expect(list.locator("button.stay-row-name")).toHaveCount(2);
+});
+
+test("accommodation preview separates booking, payment, tags and overlapping stays", async ({ page }) => {
+  await page.goto("/demo/budget");
+  const budgetSummary = page.getByLabel("旅程費用摘要");
+  await expect(budgetSummary).toContainText("174,851");
+  const expenseRows = page.locator(".bw-row");
+  await expect(expenseRows).toHaveCount(32);
+  await navigate(page, "住宿資訊");
+  const schedule = page.locator(".stay-schedule-grid");
+  const detail = stayCard(page, "京都河畔旅店");
+  await expect(schedule.getByRole("button", { name: /京都河畔旅店/ })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "備選住宿" }).getByRole("article", { name: "京都河畔旅店" })).toBeVisible();
+  await expect(stayToggle(detail)).toHaveCount(0);
+  await expect(detail).toContainText("已預訂");
+  await expect(detail.getByRole("link", { name: "開啟訂房網址" })).toHaveAttribute("href", "https://example.com/stay");
+  await detail.getByRole("button", { name: "編輯：京都河畔旅店" }).click();
+  const alternateEditor = page.getByRole("dialog", { name: "編輯住宿" });
+  await expect(alternateEditor.getByLabel("付款狀態", { exact: true })).toHaveValue("unpaid");
+  await expect(alternateEditor.getByRole("combobox", { name: "關聯支出" })).toHaveCount(0);
+  const referenceAmount = alternateEditor.getByRole("spinbutton", { name: "參考總額（新台幣）" });
+  await expect(referenceAmount).toHaveValue("16800");
+  await referenceAmount.fill("18500");
+  await alternateEditor.getByRole("button", { name: "儲存住宿", exact: true }).click();
+  await expect(detail.locator(".stay-expense-amount")).toHaveText("參考總額NT$ 18,500");
+  if (process.env.WORKSPACE_QA_DIR) {
+    mkdirSync(process.env.WORKSPACE_QA_DIR, { recursive: true });
+    await page.screenshot({ path: join(process.env.WORKSPACE_QA_DIR, "stay-alternate.png") });
+  }
+
+  await page.getByRole("button", { name: "新增住宿", exact: true }).click();
+  const editor = page.getByRole("dialog", { name: "新增住宿" });
+  await expect(editor.getByLabel("入住日期")).toHaveValue("");
+  await expect(editor.getByLabel("退房日期")).toHaveValue("");
+  if (process.env.WORKSPACE_QA_DIR) await page.screenshot({ path: join(process.env.WORKSPACE_QA_DIR, "stay-create.png") });
+  await editor.getByLabel("住宿名稱").fill("同行者住宿");
+  await editor.getByLabel("入住日期").fill("2027-04-05");
+  await editor.getByLabel("退房日期").fill("2027-04-06");
+  await editor.getByRole("radio", { name: "已預訂", exact: true }).check();
+  await editor.getByRole("button", { name: "免費停車" }).click();
+  await editor.getByRole("button", { name: "自訂標籤", exact: true }).click();
+  await editor.getByLabel("自訂設施標籤").fill("自行車停放");
+  await editor.getByRole("button", { name: "加入", exact: true }).click();
+  await editor.getByLabel("訂房網址").fill("https://example.com/second-stay");
+  await editor.getByRole("button", { name: "儲存住宿" }).click();
+  const newCard = stayCard(page, "同行者住宿");
+  await expect(newCard.locator(".stay-amenity-list")).toHaveText("免費停車自行車停放");
+  await expect(newCard.getByRole("link", { name: "開啟訂房網址" })).toHaveAttribute("href", "https://example.com/second-stay");
+  await expect(schedule.locator(".stay-band")).toHaveCount(3);
+  await expect(schedule.getByRole("button", { name: /同行者住宿 ·/ })).toHaveCSS("grid-column-start", "2");
+  const bands = schedule.locator(".stay-band");
+  await expect(bands.nth(0)).toHaveCSS("background-color", "rgb(201, 222, 211)");
+  await expect(bands.nth(1)).toHaveCSS("background-color", "rgb(229, 235, 215)");
+  await expect(bands.nth(2)).toHaveCSS("background-color", "rgb(201, 222, 211)");
+
+  await schedule.locator(".stay-row-name").filter({ hasText: "京都車站旅館" }).click();
+  await stayCard(page, "京都車站旅館").getByRole("button", { name: "編輯：京都車站旅館" }).click();
+  const edit = page.getByRole("dialog", { name: "編輯住宿" });
+  const hotelExpense = "京都山科山樂酒店・2 晚";
+  await chooseStayExpense(page, `${hotelExpense} · NT$ 19,800`);
+  await edit.getByRole("button", { name: "儲存住宿" }).click();
+  await expect(stayCard(page, "京都車站旅館")).toContainText(hotelExpense);
+  await stayCard(page, "京都車站旅館").getByRole("button", { name: "編輯：京都車站旅館" }).click();
+  await edit.getByRole("radio", { name: "備選住宿" }).check();
+  await expect(edit.getByRole("radio", { name: "已預訂", exact: true })).toBeChecked();
+  await edit.getByRole("button", { name: "儲存住宿" }).click();
+  await expect(schedule.getByRole("button", { name: /京都車站旅館/ })).toHaveCount(0);
+  await expect(schedule.locator(".stay-band")).toHaveCount(2);
+  await expect(page.locator(".stay-detail-stack .stay-card-title")).toHaveText([
+    "同行者住宿", "近江八幡湖畔旅宿", "京都車站旅館", "京都河畔旅店",
+  ]);
+  const converted = stayCard(page, "京都車站旅館");
+  await converted.locator(".stay-reference").filter({ hasText: "起床出發" }).click();
+  const linkedItinerary = page.locator('article[data-timeline-item-id="c0624f5f-2a47-4187-94ce-358d05f7c1b3"]');
+  await expect(linkedItinerary).toHaveClass(/expanded/);
+  await linkedItinerary.getByRole("button", { name: "查看住宿", exact: true }).click();
+  await expect(converted).toBeFocused();
+  await expect(stayToggle(converted)).toHaveCount(0);
+  await expect(converted.locator(".stay-expense-amount")).toHaveCount(0);
+  await converted.getByRole("button", { name: "編輯：京都車站旅館" }).click();
+  await edit.getByRole("radio", { name: "正式住宿" }).check();
+  await expect(edit.getByRole("combobox", { name: "關聯支出" })).toHaveText("未關聯");
+  await edit.getByRole("button", { name: "儲存住宿" }).click();
+  await navigate(page, "預算管理");
+  await expect(expenseRows).toHaveCount(32);
+  await expect(budgetSummary).toContainText("174,851");
+  await expect(page.getByRole("button", { name: hotelExpense, exact: true })).toBeVisible();
+});
+
+test("accommodation filters combine with search and toggle all formal cards", async ({ page }) => {
+  await page.goto("/demo/accommodation");
+  const filters = page.getByRole("group", { name: "篩選住宿" });
+  const all = filters.getByRole("button", { name: "全部", exact: true });
+  const scheduled = filters.getByRole("button", { name: "已排定", exact: true });
+  const alternate = filters.getByRole("button", { name: "備選", exact: true });
+  const collapse = page.getByRole("button", { name: "全部收合", exact: true });
+  const expand = page.getByRole("button", { name: "全部展開", exact: true });
+  const search = page.getByRole("textbox", { name: "搜尋住宿" });
+  const schedule = page.locator(".stay-schedule-grid");
+  const alternates = page.getByRole("region", { name: "備選住宿" });
+  const station = stayCard(page, "京都車站旅館");
+  const lake = stayCard(page, "近江八幡湖畔旅宿");
+
+  await expect(all).toHaveAttribute("aria-pressed", "true");
+  await stayToggle(lake).click();
+  await expect(stayToggle(station)).toHaveAttribute("aria-expanded", "true");
+  await expect(stayToggle(lake)).toHaveAttribute("aria-expanded", "true");
+  await collapse.click();
+  await expect(stayToggle(station)).toHaveAttribute("aria-expanded", "false");
+  await expect(stayToggle(lake)).toHaveAttribute("aria-expanded", "false");
+  await expect(expand).toBeFocused();
+  await expect(station.locator(".stay-summary-icon")).toHaveCSS("background-color", "rgb(201, 222, 211)");
+  await expect(lake.locator(".stay-summary-icon")).toHaveCSS("background-color", "rgb(229, 235, 215)");
+  await search.fill("近江八幡");
+  await expect(schedule.locator(".stay-band")).toHaveCSS("background-color", "rgb(229, 235, 215)");
+  await expect(lake.locator(".stay-summary-icon")).toHaveCSS("background-color", "rgb(229, 235, 215)");
+  await search.clear();
+  await expect(schedule.locator("[aria-pressed=true]")).toHaveCount(0);
+  await expand.click();
+  await expect(stayToggle(station)).toHaveAttribute("aria-expanded", "true");
+  await expect(stayToggle(lake)).toHaveAttribute("aria-expanded", "true");
+  await expect(station.locator(".stay-detail-times")).toHaveCSS("background-color", "rgb(201, 222, 211)");
+  await expect(lake.locator(".stay-detail-times")).toHaveCSS("background-color", "rgb(229, 235, 215)");
+  await expect(collapse).toBeFocused();
+
+  await scheduled.click();
+  await expect(scheduled).toHaveAttribute("aria-pressed", "true");
+  await expect(alternates).toHaveCount(0);
+  await expect(lake).toContainText("尚未預訂");
+  await search.fill("demo-kyoto");
+  await expect(schedule.locator(".stay-band")).toHaveCount(1);
+  await expect(station).toBeVisible();
+  await expect(lake).toHaveCount(0);
+
+  await alternate.click();
+  await expect(alternate).toHaveAttribute("aria-pressed", "true");
+  await expect(schedule).toHaveCount(0);
+  await expect(alternates.getByRole("article")).toHaveCount(0);
+  await expect(collapse.or(expand)).toHaveCount(0);
+  await expect(alternates.getByRole("heading", { name: "備選住宿", exact: true })).toBeVisible();
+  await expect(alternates.getByRole("button", { name: "新增備選住宿", exact: true })).toHaveCount(0);
+  await expect(alternates).toHaveCSS("border-top-width", "0px");
+  const addAlternate = page.getByRole("button", { name: "新增備選住宿", exact: true });
+  await expect(addAlternate).toHaveCount(1);
+  await expect(page.locator(".stay-overview").getByRole("button", { name: "新增備選住宿", exact: true })).toBeVisible();
+  await search.clear();
+  await expect(alternates.getByRole("article", { name: "京都河畔旅店" })).toBeVisible();
+
+  await addAlternate.click();
+  const editor = page.getByRole("dialog", { name: "新增住宿", exact: true });
+  await expect(editor.getByRole("radio", { name: "備選住宿", exact: true })).toBeChecked();
+  const newStayName = "篩選後新增的住宿";
+  await editor.getByLabel("住宿名稱").fill(newStayName);
+  await editor.getByRole("button", { name: "儲存住宿", exact: true }).click();
+  await expect(alternate).toHaveAttribute("aria-pressed", "true");
+  await expect(alternates.getByRole("article", { name: newStayName })).toBeFocused();
+
+  await all.click();
+  await expect(alternates.locator(".stay-toolbar")).toBeVisible();
+  await expect(alternates).toHaveCSS("border-top-width", "1px");
+  const lakeRow = schedule.getByRole("button", { name: /近江八幡湖畔旅宿 ·/ });
+  await lakeRow.click();
+  await expect(lake).toBeFocused();
+  await expect(stayToggle(lake)).toHaveAttribute("aria-expanded", "true");
+
+  await alternate.click();
+  await alternates.getByRole("button", { name: `編輯：${newStayName}`, exact: true }).click();
+  const edit = page.getByRole("dialog", { name: "編輯住宿", exact: true });
+  await edit.getByRole("radio", { name: "正式住宿", exact: true }).check();
+  await edit.getByRole("button", { name: "儲存住宿", exact: true }).click();
+  await expect(all).toHaveAttribute("aria-pressed", "true");
+  await expect(stayCard(page, newStayName)).toBeFocused();
+});
+
+async function openStaySwap(page, formalName, alternateName) {
+  await stayCard(page, formalName).getByRole("combobox", { name: "切換住宿" }).click();
+  await page.getByRole("listbox", { name: "切換住宿選項" })
+    .getByRole("option", { name: new RegExp(alternateName) }).click();
+  return page.getByRole("dialog", { name: "切換住宿", exact: true });
+}
+
+test("accommodation formal card limits itinerary rows and opens a long note in a dialog", async ({ page }) => {
+  await page.goto("/demo/timeline");
+  const itinerary = page.locator('[data-timeline-item-id="f80646a7-0f2a-4217-a595-ae711690daf4"]');
+  await itinerary.getByTitle("編輯", { exact: true }).click();
+  await page.getByRole("button", { name: "更多設定", exact: true }).click();
+  await page.getByRole("button", { name: "選擇住宿", exact: true }).click();
+  await page.getByRole("dialog").getByRole("radio", { name: /京都車站旅館/ }).check();
+  await page.getByRole("button", { name: "確認關聯" }).click();
+  await itinerary.getByRole("button", { name: "查看住宿" }).click();
+
+  const card = stayCard(page, "京都車站旅館");
+  const references = card.locator(".stay-references");
+  await expect(card.locator(".stay-detail-times")).toContainText("2 晚");
+  const swap = card.getByRole("combobox", { name: "切換住宿" });
+  await expect(swap).toHaveAttribute("title", "切換住宿");
+  await expect(swap).toHaveText("");
+  await swap.click();
+  await expect(swap.locator("svg")).toHaveCSS("transform", "none");
+  const iconOffset = await swap.evaluate(button => {
+    const control = button.getBoundingClientRect();
+    const icon = button.querySelector("svg").getBoundingClientRect();
+    return Math.hypot(icon.x + icon.width / 2 - control.x - control.width / 2,
+      icon.y + icon.height / 2 - control.y - control.height / 2);
+  });
+  expect(iconOffset).toBeLessThan(1);
+  await swap.press("Escape");
+  const arrowOffset = await card.locator(".stay-detail-times").evaluate(band => {
+    const [arrival, departure] = [...band.querySelectorAll("strong")].map(item => item.getBoundingClientRect());
+    const arrow = band.querySelector("svg").getBoundingClientRect();
+    return Math.hypot(arrow.x + arrow.width / 2 - (arrival.right + departure.left) / 2,
+      arrow.y + arrow.height / 2 - arrival.y - arrival.height / 2);
+  });
+  expect(arrowOffset).toBeLessThan(1);
+  await expect(references.getByRole("button")).toHaveCount(3);
+  await expect(references.getByRole("img", { name: "另有 1 筆關聯行程" })).toBeVisible();
+  await expect(card.getByRole("button", { name: "查看完整抵達備註" })).toHaveCount(0);
+
+  await card.getByRole("button", { name: "編輯：京都車站旅館" }).click();
+  const notes = "入住時出示護照與訂房確認信。\n可先寄放行李，再開始第一天行程。\n晚到請先聯絡旅館。";
+  await page.getByLabel("自訂備註").fill(notes);
+  await page.getByRole("button", { name: "儲存住宿" }).click();
+  const more = card.getByRole("button", { name: "查看完整抵達備註" });
+  await expect(more).toBeVisible();
+  await expect.poll(() => card.locator(".stay-note-preview p").evaluate(note =>
+    note.clientHeight === Math.round(2 * parseFloat(getComputedStyle(note).lineHeight)) &&
+    note.scrollHeight > note.clientHeight)).toBe(true);
+  if (process.env.WORKSPACE_QA_DIR) {
+    mkdirSync(process.env.WORKSPACE_QA_DIR, { recursive: true });
+    await card.screenshot({ path: join(process.env.WORKSPACE_QA_DIR, "formal-accommodation-card.png") });
+  }
+  await more.click();
+  const dialog = page.getByRole("dialog", { name: "抵達備註", exact: true });
+  await expect(dialog.locator("p")).toHaveText(notes);
+  await dialog.getByRole("button", { name: "關閉", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(more).toBeFocused();
+});
+
+test("accommodation switch uses alternate dates and clears both stays' budget and Timeline references", async ({ page }) => {
+  await page.goto("/demo/timeline");
+  const hotel = page.locator('article.timeline-item[data-timing="untimed"]')
+    .filter({ has: page.getByRole("heading", { name: "京都山科山樂酒店", exact: true }) });
+  await hotel.click();
+  await hotel.click();
+  await hotel.getByRole("button", { name: "選擇住宿", exact: true }).click();
+  await page.getByRole("dialog").getByRole("radio", { name: /京都河畔旅店/ }).check();
+  await page.getByRole("button", { name: "確認關聯" }).click();
+  await hotel.getByRole("button", { name: "查看住宿" }).click();
+
+  const formalName = "京都車站旅館";
+  const alternateName = "京都河畔旅店";
+  const original = stayCard(page, formalName);
+  const candidate = stayCard(page, alternateName);
+  const schedule = page.getByLabel("住宿日期表");
+  await expect(original.locator(".stay-reference")).toHaveCount(3);
+  await expect(candidate.locator(".stay-reference")).toHaveCount(1);
+  await expect(candidate).toContainText("NT$ 16,800");
+  await original.getByRole("button", { name: `編輯：${formalName}` }).click();
+  const expenseName = "京都山科山樂酒店・2 晚";
+  await chooseStayExpense(page, `${expenseName} · NT$ 19,800`);
+  await page.getByRole("button", { name: "儲存住宿" }).click();
+  await expect(original).toContainText(expenseName);
+
+  const dialog = await openStaySwap(page, formalName, alternateName);
+  await expect(dialog.getByRole("radio", { name: "使用備選日期" })).toBeChecked();
+  await expect(dialog).toContainText("04/05 晚尚無正式住宿");
+  await dialog.getByRole("button", { name: "取消" }).click();
+  await expect(original).toContainText(expenseName);
+  await expect(candidate).toContainText("NT$ 16,800");
+  await (await openStaySwap(page, formalName, alternateName)).getByRole("button", { name: "確認切換" }).click();
+
+  await expect(candidate).toBeFocused();
+  await expect(schedule.getByRole("button", { name: /京都河畔旅店 · 2027-04-06 → 2027-04-08/ })).toBeVisible();
+  const alternates = page.getByRole("region", { name: "備選住宿" });
+  await expect(alternates.getByRole("article", { name: formalName })).toContainText("04/05");
+  await expect(original.locator(".stay-reference")).toHaveCount(0);
+  await expect(candidate.locator(".stay-reference")).toHaveCount(0);
+  await expect(candidate.getByText("關聯支出", { exact: true })).toHaveCount(0);
+
+  await candidate.getByRole("button", { name: `編輯：${alternateName}` }).click();
+  await expect(page.getByRole("combobox", { name: "關聯支出" })).toHaveText("未關聯");
+  await page.getByRole("button", { name: "取消" }).click();
+  await original.getByRole("button", { name: `編輯：${formalName}` }).click();
+  await expect(page.getByRole("spinbutton", { name: "參考總額（新台幣）" })).toHaveValue("");
+  await page.getByRole("button", { name: "取消" }).click();
+
+  await navigate(page, "行程路線");
+  await expect(hotel).toBeVisible();
+  await expect(hotel.getByRole("button", { name: "查看住宿" })).toHaveCount(0);
+  await page.getByRole("button", { name: "DAY 2 4/6", exact: true }).click();
+  const morning = page.locator('article[data-timeline-item-id="c0624f5f-2a47-4187-94ce-358d05f7c1b3"]');
+  await expect(morning).toBeVisible();
+  await expect(morning.getByRole("button", { name: "查看住宿" })).toHaveCount(0);
+  await navigate(page, "預算管理");
+  await expect(page.getByRole("button", { name: expenseName, exact: true })).toBeVisible();
+  await expect(page.getByLabel("旅程費用摘要")).toContainText("174,851");
+});
+
+test("accommodation switch supports the original dates and confirms equal dates without a date choice", async ({ page }) => {
+  await page.goto("/demo/accommodation");
+  const formalName = "京都車站旅館";
+  const alternateName = "京都河畔旅店";
+  const dialog = await openStaySwap(page, formalName, alternateName);
+  await dialog.getByRole("radio", { name: "沿用原正式住宿日期" }).check();
+  await expect(dialog.getByText(/尚無正式住宿/)).toHaveCount(0);
+  await dialog.getByRole("button", { name: "確認切換" }).click();
+  await expect(page.getByRole("button", { name: /京都河畔旅店 · 2027-04-05 → 2027-04-07/ })).toBeVisible();
+  const reverseDialog = await openStaySwap(page, alternateName, formalName);
+  await expect(reverseDialog.getByRole("radio")).toHaveCount(0);
+  await reverseDialog.getByRole("button", { name: "確認切換" }).click();
+  await expect(page.getByRole("button", { name: /京都車站旅館 · 2027-04-05 → 2027-04-07/ })).toBeVisible();
+  await expect(stayCard(page, alternateName).locator(".stay-expense-amount")).toHaveCount(0);
 });
 
 test("todo completion, filtering, linked guides and CRUD stay usable", async ({ page }) => {
@@ -180,19 +655,48 @@ for (const entry of [
     const field = page.locator(entry.scope).getByLabel(entry.field, { exact: true });
     const updated = `${entry.edit}・整合測試`;
     await field.fill(updated);
-    await navigate(page, "預算管理");
-    const guard = page.getByRole("dialog", { name: "您有未儲存的變更" });
-    if (entry.route === "luggage") await expect(guard).toHaveCount(0);
-    else {
-      await expect(guard).toBeVisible();
+    if (entry.route === "accommodation") {
+      const editor = page.getByRole("dialog", { name: "編輯住宿" });
+      await editor.getByRole("button", { name: "取消", exact: true }).click();
+      const confirmation = page.getByRole("dialog", { name: "放棄尚未儲存的變更？" });
+      await expect(confirmation).toBeVisible();
+      await confirmation.getByRole("button", { name: "取消", exact: true }).click();
       await expect(field).toHaveValue(updated);
-      await guard.getByRole("button", { name: "儲存", exact: true }).click();
+      await editor.getByRole("button", { name: "儲存住宿", exact: true }).click();
+      await navigate(page, "預算管理");
+    } else {
+      await navigate(page, "預算管理");
+      const guard = page.getByRole("dialog", { name: "您有未儲存的變更" });
+      if (entry.route === "luggage") await expect(guard).toHaveCount(0);
+      else {
+        await expect(guard).toBeVisible();
+        await expect(field).toHaveValue(updated);
+        await guard.getByRole("button", { name: "儲存", exact: true }).click();
+      }
     }
     await expect(page.locator(".bw-row")).toHaveCount(32);
     await navigate(page, entry.name);
     await expect(page.getByRole("button", { name: `編輯：${updated}`, exact: true })).toBeVisible();
     await page.getByRole("button", { name: "系統測試專用", exact: true }).click();
     await expect(page.getByRole("button", { name: `編輯：${updated}`, exact: true })).toHaveCount(0);
+    if (entry.route === "accommodation") {
+      const emptyTable = page.locator(".accommodation-list");
+      await expect(emptyTable.getByText("沒有正式住宿", { exact: true })).toBeVisible();
+      await page.locator(".stay-toolbar").getByRole("button", { name: "新增住宿", exact: true }).click();
+      const createStay = page.getByRole("dialog", { name: "新增住宿", exact: true });
+      await expect(createStay.getByLabel("住宿名稱", { exact: true })).toHaveValue("");
+      await expect(createStay.getByRole("radio", { name: "正式住宿", exact: true })).toBeChecked();
+      await createStay.getByRole("button", { name: "取消", exact: true }).click();
+      const alternates = page.getByRole("region", { name: "備選住宿", exact: true });
+      await expect(alternates.getByRole("article")).toHaveCount(0);
+      await alternates.getByRole("button", { name: "新增備選住宿", exact: true }).click();
+      await expect(createStay.getByRole("radio", { name: "備選住宿", exact: true })).toBeChecked();
+      await expect(createStay.getByRole("combobox", { name: "關聯支出" })).toHaveCount(0);
+      await createStay.getByLabel("住宿名稱", { exact: true }).fill("測試備選旅店");
+      await createStay.getByRole("button", { name: "儲存住宿", exact: true }).click();
+      await expect(alternates.getByRole("article", { name: "測試備選旅店", exact: true })).toBeVisible();
+      await expect(emptyTable.getByText("沒有正式住宿", { exact: true })).toBeVisible();
+    }
     await page.getByRole("button", { name: "京都琵琶湖之旅-TEST", exact: true }).click();
     await expect(page.getByRole("button", { name: `編輯：${updated}`, exact: true })).toBeVisible();
     await page.reload();
@@ -208,11 +712,11 @@ for (const route of ["accommodation", "todo", "luggage", "settlement"]) {
     page.on("console", (message) => { if (message.type() === "error") failures.push(message.text()); });
     page.on("request", (request) => { if (/^https?:\/\/[^/]*supabase|\/(auth|rest|storage|realtime)\/v1\//i.test(request.url())) requests.push(request.url()); });
     await page.goto(`/demo/${route}`);
-    await expect(page.locator(route === "luggage" ? ".lb-column-heading" : ".travel-workspace-heading").first()).toBeVisible();
+    await expect(page.locator(route === "accommodation" ? ".stay-toolbar .primary-button" : route === "luggage" ? ".lb-column-heading" : ".travel-workspace-heading").first()).toBeVisible();
     for (const size of [{ width: 1280, height: 720 }, { width: 1440, height: 1000 }, { width: 1920, height: 1080 }]) {
       await page.setViewportSize(size);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
-      expect(await page.locator(".travel-workspace").evaluate((root) => Array.from(root.querySelectorAll("input,select,button")).filter((el) => el.getBoundingClientRect().width > 0).every((el) => el.getBoundingClientRect().right <= document.documentElement.clientWidth))).toBe(true);
+      expect(await page.locator(".travel-workspace").evaluate((root) => Array.from(root.querySelectorAll("input,select,button:not(.stay-schedule-scroll button)")).filter((el) => el.getBoundingClientRect().width > 0).every((el) => el.getBoundingClientRect().right <= document.documentElement.clientWidth))).toBe(true);
     }
     await page.setViewportSize({ width: 1440, height: 1000 });
     if (process.env.WORKSPACE_QA_DIR) {
@@ -220,6 +724,23 @@ for (const route of ["accommodation", "todo", "luggage", "settlement"]) {
       await page.screenshot({ path: join(process.env.WORKSPACE_QA_DIR, `${route}-desktop.png`), fullPage: true });
     }
     if (route === "accommodation") {
+      await page.setViewportSize({ width: 1440, height: 680 });
+      const scrollLayout = await page.locator(".accommodation-panel").evaluate((panel) => {
+        const workspace = panel.closest("main");
+        const header = workspace.querySelector(".trip-header");
+        panel.scrollTop = 150;
+        return {
+          scrollerTop: panel.getBoundingClientRect().top,
+          headerBottom: header.getBoundingClientRect().bottom,
+          workspaceScroll: workspace.scrollTop,
+          panelScroll: panel.scrollTop,
+          gutter: getComputedStyle(panel).scrollbarGutter,
+        };
+      });
+      expect(scrollLayout.scrollerTop).toBeCloseTo(scrollLayout.headerBottom);
+      expect(scrollLayout.workspaceScroll).toBe(0);
+      expect(scrollLayout.panelScroll).toBeGreaterThan(0);
+      expect(scrollLayout.gutter).toBe("auto");
       await page.getByRole("button", { name: "編輯：京都車站旅館", exact: true }).click();
       await page.locator("form").getByLabel("住宿名稱", { exact: true }).fill("僅本機輸入");
     } else if (route === "todo") {

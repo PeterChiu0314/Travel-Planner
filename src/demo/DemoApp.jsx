@@ -1,8 +1,9 @@
+import { linkedStay } from "../features/stays/stayReferences.js";
 import AccommodationPanel from "../components/AccommodationPanel.jsx";
 import TodoGuidePanel from "../components/TodoGuidePanel.jsx";
 import { ActiveEditorGuardDialog, requestActiveEditorHandoff } from "../app/activeEditorGuard.jsx";
 import SettlementPanel from "../components/SettlementPanel.jsx";
-import { formatDate } from "../lib/displayFormat.js";
+import { dateToInputValue, formatDate } from "../lib/displayFormat.js";
 import ExpenseWorkspace from "../components/budget/ExpenseWorkspace.jsx";
 import { expenseFinancialSnapshot, expenseTimelineCosts } from "../lib/expenseSnapshot.js";
 import { createDemoExpenseService } from "./expenseService.js";
@@ -58,8 +59,12 @@ export function DemoApp({ initialSection }) {
   const [timelineItems, setTimelineItems] = useState(() => createDemoTimelineItems());
   const [timelineAlternatives, setTimelineAlternatives] = useState([]);
   const demoExpenseItems = useRef(timelineItems); demoExpenseItems.current = timelineItems;
+  const demoStayRecords = useRef({});
+  const hasStayLink = (tripId, expenseId) => demoStayRecords.current[tripId]?.accommodations.some(stay =>
+    stay.stay_type !== "alternate" && stay.expense_id === expenseId);
   const [demoExpenseServices, setDemoExpenseServices] = useState(() => Object.fromEntries(demoTrips.map(trip => [trip.id,
-    createDemoExpenseService({trip,members:demoMembers,getItems:()=>demoExpenseItems.current.filter(item=>item.trip_id===trip.id)})])));
+    createDemoExpenseService({trip,members:demoMembers,getItems:()=>demoExpenseItems.current.filter(item=>item.trip_id===trip.id),
+      hasStayLink: expenseId => hasStayLink(trip.id, expenseId)})])));
   const [demoExpenseSnapshots, setDemoExpenseSnapshots] = useState(() => Object.fromEntries(Object.entries(demoExpenseServices).map(([id,service])=>[id,service.snapshot()])));
   const [demoScenario, setDemoScenario] = useState("live");
   const [demoClock, setDemoClock] = useState(Date.now);
@@ -78,6 +83,7 @@ export function DemoApp({ initialSection }) {
     sharedLuggageItems: index === 0 ? createDemoSharedLuggageItems(trip.id) : [],
   }])));
   const support = demoSupportByTrip[demoActiveTrip.id];
+  demoStayRecords.current = demoSupportByTrip;
   const { accommodations, todoItems, guideItems, luggageItems, sharedLuggageItems } = support;
   function setSupportField(key, update) {
     const tripId = demoActiveTrip.id;
@@ -85,11 +91,78 @@ export function DemoApp({ initialSection }) {
       [key]: typeof update === "function" ? update(current[tripId][key]) : update } }));
   }
   const setAccommodations = (update) => setSupportField("accommodations", update);
+  function swapDemoStays({ tripId, formalId, alternateId, keepFormalDates }) {
+    if (tripId !== demoActiveTrip.id) return { ok: false };
+    function findPair(stays) {
+      const formal = stays.find(stay => stay.id === formalId && stay.stay_type !== "alternate");
+      const alternate = stays.find(stay => stay.id === alternateId && stay.stay_type === "alternate");
+      return formal && alternate ? { formal, alternate } : null;
+    }
+    if (!findPair(accommodations)) return { ok: false };
+    const updated_at = new Date().toISOString();
+    const cleared = { expense_id: null, alternate_estimate_twd: null, itinerary_stay_links: [], updated_at };
+    setAccommodations(current => {
+      const pair = findPair(current);
+      if (!pair) return current;
+      const { formal, alternate } = pair;
+      const dateFields = keepFormalDates ? {
+        check_in_date: formal.check_in_date,
+        check_out_date: formal.check_out_date,
+      } : {};
+      return current.map(stay => {
+        if (stay === formal) return { ...stay, ...cleared, stay_type: "alternate" };
+        if (stay === alternate) return { ...stay, ...cleared, ...dateFields, stay_type: "formal" };
+        return stay;
+      });
+    });
+    return { ok: true };
+  }
+
+  function setDemoStayLink(item, expectedStay, stayId, draft) {
+    if (item.trip_id !== demoActiveTrip.id || (linkedStay(accommodations, item.id)?.id || null) !== expectedStay) return { ok: false };
+    const created = draft && {
+      id: demoId("stay"), name: draft.name.trim(), address: draft.address?.trim() || null,
+      check_in_date: draft.check_in_date || null, check_in_time: draft.check_in_time || null,
+      check_out_date: draft.check_out_date || null, check_out_time: draft.check_out_time || null,
+      payment_status: "unpaid",
+    };
+    const target = created?.id || stayId;
+    setAccommodations(current => (created ? [...current, created] : current).map(stay => {
+      const links = (stay.itinerary_stay_links || []).filter(link => link.itinerary_item_id !== item.id);
+      if (stay.id === target) links.push({ itinerary_item_id: item.id });
+      return { ...stay, itinerary_stay_links: links };
+    }));
+    return { ok: true };
+  }
+  function moveDemoReferences(mapping) {
+    setAccommodations(current => current.map(stay => ({
+      ...stay, itinerary_stay_links: (stay.itinerary_stay_links || []).flatMap(link => {
+        const id = link.itinerary_item_id;
+        if (!mapping.has(id)) return [link];
+        return mapping.get(id) ? [{ itinerary_item_id: mapping.get(id) }] : [];
+      }),
+    })));
+    const service = demoExpenseServices[demoActiveTrip.id];
+    service.moveItineraryLinks(mapping);
+    setDemoExpenseSnapshots(current => ({ ...current, [demoActiveTrip.id]: service.snapshot() }));
+  }
   const setTodoItems = (update) => setSupportField("todoItems", update);
   const setGuideItems = (update) => setSupportField("guideItems", update);
   const setLuggageItems = (update) => setSupportField("luggageItems", update);
   const setSharedLuggageItems = (update) => setSupportField("sharedLuggageItems", update);
   const [luggageTab, setLuggageTab] = useState("personal");
+  const [stayTarget, setStayTarget] = useState(null);
+  const [jumpToCard, setJumpToCard] = useState(null);
+  async function viewStay(id) {
+    if (await changeSection("accommodation")) setStayTarget({ id, tripId: demoActiveTrip.id });
+  }
+  async function viewLinkedCard(item) {
+    if (await changeSection("timeline")) {
+      selectTimelineDay(item.day_index);
+      setFocusedItemId(item.id);
+      setJumpToCard({ id: item.id });
+    }
+  }
   const [focusedItemId, setFocusedItemId] = useState(null);
   const { isMapClosing, isRouteCollapsed, isRouteLayoutCollapsed, toggleRouteMap } = useTimelineMapTransition();
   const demoMapPointPicker = {
@@ -143,15 +216,18 @@ export function DemoApp({ initialSection }) {
   );
 
   async function changeSection(section) {
-    if (section === activeSection) return;
+    if (section === activeSection) return true;
     if (!(await requestActiveEditorHandoff({ tripId: demoActiveTrip.id }))) return;
+    if (activeSection === "accommodation") setStayTarget(null);
     setActiveSection(section);
     window.history.pushState({}, "", `/demo/${section}`);
+    return true;
   }
 
   async function changeDemoTrip(tripId) {
     const nextTrip = demoTrips.find((trip) => trip.id === tripId);
     if (!nextTrip || tripId === demoActiveTrip.id || !(await requestActiveEditorHandoff({ tripId: demoActiveTrip.id }))) return;
+    setStayTarget(null);
     setActiveDay(tripTodayIndex(nextTrip));
     setFocusedItemId(null);
     setDemoScenario("live");
@@ -166,9 +242,14 @@ export function DemoApp({ initialSection }) {
   async function resetDemoBudget() {
     if (!(await requestActiveEditorHandoff({ tripId: demoActiveTrip.id, workspace: "budget" }))) return;
     if (!await askDemo({ title: "重設 Demo 預算？", message: "將重設這個旅程的 Demo 預算、實付與附件。", confirmLabel: "重設", danger: true })) return;
-    const service=createDemoExpenseService({trip:demoActiveTrip,members:demoMembers,getItems:()=>demoExpenseItems.current.filter(item=>item.trip_id===demoActiveTrip.id)});
+    const service=createDemoExpenseService({trip:demoActiveTrip,members:demoMembers,getItems:()=>demoExpenseItems.current.filter(item=>item.trip_id===demoActiveTrip.id),
+      hasStayLink: expenseId => hasStayLink(demoActiveTrip.id, expenseId)});
+    const snapshot = service.snapshot();
+    const expenseIds = new Set(snapshot.items.map(item => item.id));
+    setAccommodations(current => current.map(stay => stay.expense_id && !expenseIds.has(stay.expense_id)
+      ? { ...stay, expense_id: null } : stay));
     setDemoExpenseServices(current=>({...current,[demoActiveTrip.id]:service}));
-    setDemoExpenseSnapshots(current=>({...current,[demoActiveTrip.id]:service.snapshot()}));
+    setDemoExpenseSnapshots(current=>({...current,[demoActiveTrip.id]:snapshot}));
     setDemoScenario("live");
   }
 
@@ -206,9 +287,7 @@ export function DemoApp({ initialSection }) {
       setTimelineAlternatives((current) =>
         current.filter((alternative) => !removedIds.has(alternative.itinerary_item_id)),
       );
-      setItineraryBudgetLinks((current) =>
-        current.filter((link) => !removedIds.has(link.itinerary_item_id)),
-      );
+      moveDemoReferences(new Map([...removedIds].map(id => [id, null])));
     }
     setActiveDay((current) => Math.min(current, Math.max((preview.newDayCount || 1) - 1, 0)));
     return { ok: true };
@@ -234,6 +313,7 @@ export function DemoApp({ initialSection }) {
     toggleTimelineItemFixed,
     applyTimelineAlternative,
   } = createDemoTimelineCommands({
+    moveDemoReferences,
     activeDay,
     demoActiveTrip,
     timelineItems,
@@ -246,11 +326,12 @@ export function DemoApp({ initialSection }) {
   function saveDemoRecord(key, form, editingId, meta = {}) {
     if (!(form.title || form.name || "").trim() || (meta.tripId && meta.tripId !== demoActiveTrip.id)) return { ok: false };
     if (editingId && !support[key].some((item) => item.id === editingId)) return { ok: false };
+    const id = editingId || demoId(`demo-${key}`);
     const record = { ...form, updated_at: new Date().toISOString() };
     setSupportField(key, (current) => editingId
       ? current.map((item) => item.id === editingId ? { ...item, ...record } : item)
-      : [...current, { ...record, id: demoId(`demo-${key}`), completed: false }]);
-    return { ok: true };
+      : [...current, { ...record, id, completed: false }]);
+    return { ok: true, id };
   }
 
   return (
@@ -416,6 +497,8 @@ export function DemoApp({ initialSection }) {
               ) : null}
               <section className="panel itinerary-panel" ref={dayBoardNavigation.boardRef}>
                 <ItineraryTimeline
+                  accommodations={accommodations} onViewStay={viewStay} onSetStay={setDemoStayLink}
+                  stayDate={days[activeDay] && dateToInputValue(days[activeDay])} jumpToCard={jumpToCard}
                   activeDay={activeDay}
                   activeTrip={demoActiveTrip}
                   alternativesByItem={alternativesByItem}
@@ -491,9 +574,12 @@ export function DemoApp({ initialSection }) {
 
         ) : null}
         {activeSection === "accommodation" ? <AccommodationPanel
-          activeTrip={demoActiveTrip} trip={demoActiveTrip} accommodations={accommodations} attachments={[]} expenseGraph={finance.expenseGraph}
-          canEdit currentUserId="demo-peter" disableDraftAutosave useEditLocks={false} restoreDrafts={false} enableAttachments={false}
+          stayTarget={stayTarget} items={timelineItems.filter(item => item.trip_id === demoActiveTrip.id)} days={days} onViewCard={viewLinkedCard}
+          activeTrip={demoActiveTrip} trip={demoActiveTrip} accommodations={accommodations} attachments={[]}
+          expenseGraph={finance.expenseGraph} expenseGraphEditable
+          canEdit currentUserId="demo-peter" disableDraftAutosave useEditLocks={false} restoreDrafts={false} enableAttachments={false} enableStayPreview
           onSave={(form, id, meta) => saveDemoRecord("accommodations", form, id, meta)}
+          onSwap={swapDemoStays}
           onDelete={(id) => setAccommodations((current) => current.filter((item) => item.id !== id))}
         /> : null}
         {activeSection === "todo" ? <TodoGuidePanel

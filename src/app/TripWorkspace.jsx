@@ -2,7 +2,7 @@ import AccommodationPanel from "../components/AccommodationPanel.jsx";
 import TodoGuidePanel from "../components/TodoGuidePanel.jsx";
 import SettlementPanel from "../components/SettlementPanel.jsx";
 import TodayMode from "../components/TodayMode.jsx";
-import { formatDate } from "../lib/displayFormat.js";
+import { dateToInputValue, formatDate } from "../lib/displayFormat.js";
 import { getMapProviderConfig } from "../lib/mapProviderConfig.js";
 import { useMemo, useRef, useState } from "react";
 import { LuggagePanel } from "../components/luggage/LuggagePanel.jsx";
@@ -78,6 +78,18 @@ export function TripWorkspace(props) {
   const isTodoMode = activeSection === "todo";
   const isLuggageMode = activeSection === "luggage";
   const isSettlementMode = activeSection === "settlement";
+  const [stayTarget, setStayTarget] = useState(null);
+  const [jumpToCard, setJumpToCard] = useState(null);
+  async function viewStay(id) {
+    if (await onSectionChange("accommodation")) setStayTarget({ id, tripId: activeTrip.id });
+  }
+  async function viewLinkedCard(item) {
+    if (await onSectionChange("timeline")) {
+      selectTimelineDay(item.day_index);
+      setFocusedItemId(item.id);
+      setJumpToCard({ id: item.id });
+    }
+  }
   const [focusedItemId, setFocusedItemId] = useState(null);
   const sidePanelsRef = useRef(null);
   const { isMapClosing, isRouteCollapsed, isRouteLayoutCollapsed, openRouteMap, toggleRouteMap } = useTimelineMapTransition();
@@ -175,10 +187,12 @@ export function TripWorkspace(props) {
 
       <div className={isAccommodationMode ? "" : "hidden-section"}>
         <AccommodationPanel
+          stayTarget={stayTarget} items={items} days={days} onViewCard={viewLinkedCard}
           activeTrip={activeTrip}
           accommodations={accommodations}
           attachments={attachments}
           expenseGraph={budgetSnapshot?.expenseGraph}
+          expenseGraphEditable={budgetSnapshot?.expenseVerified === true}
           canEdit={canEdit}
           currentUserId={currentUserId}
           trip={activeTrip}
@@ -186,7 +200,6 @@ export function TripWorkspace(props) {
           onDelete={stayActions.deleteAccommodation}
           onOpenAttachment={attachmentCommands.openAttachment}
           onSave={stayActions.saveAccommodation}
-          onUploadAttachment={attachmentCommands.uploadAttachment}
           restoreDrafts={isAccommodationMode}
         />
       </div>
@@ -263,6 +276,8 @@ export function TripWorkspace(props) {
         ) : null}
         <section className="panel itinerary-panel" ref={dayBoardNavigation.boardRef}>
           <ItineraryTimeline
+                  accommodations={accommodations} onViewStay={viewStay} onSetStay={stayActions.setItineraryStay}
+                  stayDate={days[activeDay] && dateToInputValue(days[activeDay])} jumpToCard={jumpToCard}
                 activeTrip={activeTrip}
                 activeDay={activeDay}
                 alternativesByItem={alternativesByItem}

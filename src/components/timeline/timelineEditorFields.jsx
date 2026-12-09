@@ -27,6 +27,7 @@ import { defaultTransportCategory, getDurationMinutes } from "./timelineItemRule
 import { FloatingOutlinedField, AutoGrowingTextarea } from "../FormControls.jsx";
 
 export function timelineEditorFields({
+  renderStayControl,
   onCancelMapPointPick,
   onCancelMapSearchReplace,
   onStartMapSearchReplace,
@@ -193,6 +194,7 @@ export function timelineEditorFields({
         </div>
         {isMapPointBodyVisible ? (
           <div className="visit-map-point-body">
+            {includeAlternative && renderStayControl(editingId, "more", form)}
             {!isAlternativeEditor ? (
               <div className="visit-settings-heading">
                 <MapPin aria-hidden="true" />
@@ -340,6 +342,7 @@ export function timelineEditorFields({
             <FloatingOutlinedField className="full-label visit-note-field" label="備註">
               <AutoGrowingTextarea aria-label="備註" autoComplete="off" name="description" placeholder="備註" rows="2" value={form.description || form.note} onChange={(event) => setForm({ ...form, note: event.target.value, description: event.target.value })} />
             </FloatingOutlinedField>
+            {renderStayControl(editingId, "primary", form)}
             {renderEditorMapSettings({ includeAlternative: true })}
             <div className="form-actions">
               <button className="ghost-button item-form-cancel-button" type="button" onClick={() => closeEditor()}>取消</button>

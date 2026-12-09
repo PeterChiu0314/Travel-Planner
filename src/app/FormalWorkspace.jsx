@@ -675,9 +675,7 @@ export function FormalWorkspace() {
   });
 
   const attachmentCommands = createAttachmentCommands({
-    session,
     activeTrip,
-    refreshBudget,
     canEdit,
     canEditActiveTripContent,
     loadTripData,

@@ -29,5 +29,15 @@ export function createStayActions({
     else await loadTripData(activeTrip.id);
   }
 
-  return { saveAccommodation, deleteAccommodation };
+  async function setItineraryStay(item, expectedStay, stayId, draft) {
+    if (!canEditActiveTripContent || item.trip_id !== activeTrip?.id) return rejectCrossTripSave();
+    const { error } = await supabase.rpc("set_itinerary_stay", {
+      p_trip: activeTrip.id, p_item: item.id, p_expected_stay: expectedStay,
+      p_item_version: item.updated_at, p_stay: stayId, p_new: draft,
+    });
+    if (!error || error.code === "PT409") await loadTripData(activeTrip.id);
+    return { ok: !error, error };
+  }
+
+  return { saveAccommodation, deleteAccommodation, setItineraryStay };
 }

@@ -1,8 +1,27 @@
+import { dateToInputValue } from "../../lib/displayFormat.js";
+import { tripDays } from "../../lib/timelineTime.js";
+
 // Local preview fixtures only. The Formal container continues to own persisted data.
 export function createDemoStays(trip) {
+  const days = tripDays(trip);
+  const moveDay = days[2];
+  const moveDate = moveDay ? dateToInputValue(moveDay) : trip.end_date;
   return [
-    { id: "demo-stay-1", name: "京都車站旅館", check_in_date: trip.start_date, check_out_date: trip.end_date, check_in_time: "15:00", check_out_time: "11:00", booking_code: "DEMO-KYOTO", payment_status: "paid", address: "京都車站周邊（預覽範例）", map_url: "https://www.google.com/maps/search/?api=1&query=Kyoto+Station", custom_notes: "入住時出示護照與訂房確認信。\n可先寄放行李，再開始第一天行程。", expense_id: "" },
-    { id: "demo-stay-2", name: "旅程備選住宿", check_in_date: trip.start_date, check_out_date: trip.end_date, check_in_time: "16:00", check_out_time: "10:00", booking_code: "", payment_status: "unpaid", address: "尚待確認", custom_notes: "供旅伴比較的備選方案；尚未確認預訂。", expense_id: "" },
+    { id: "demo-stay-1", itinerary_stay_links: [
+      { itinerary_item_id: "c0624f5f-2a47-4187-94ce-358d05f7c1b3" },
+      { itinerary_item_id: "3e62a2fc-244b-4774-8b9d-f0f45cf32ac5" },
+      { itinerary_item_id: "612dacb6-4d57-41c6-8272-b66ed1433315" },
+    ], name: "京都車站旅館", stay_type: "formal", booking_status: "booked", amenities: ["含早餐", "行李寄放", "Wi-Fi"], check_in_date: trip.start_date, check_out_date: moveDate, check_in_time: "15:00", check_out_time: "11:00", booking_code: "DEMO-KYOTO", payment_status: "paid", address: "京都車站周邊（預覽範例）", map_url: "https://www.google.com/maps/search/?api=1&query=Kyoto+Station", custom_notes: "入住時出示護照與訂房確認信。\n可先寄放行李，再開始第一天行程。" },
+    { id: "demo-stay-2", name: "近江八幡湖畔旅宿", stay_type: "formal", booking_status: "unbooked", check_in_date: moveDate, check_out_date: trip.end_date, check_in_time: "16:00", check_out_time: "10:00", booking_code: "", payment_status: "unpaid", address: "滋賀縣近江八幡市", custom_notes: "" },
+    {
+      id: "demo-stay-alternate", name: "京都河畔旅店", stay_type: "alternate", booking_status: "booked",
+      alternate_estimate_twd: 16800,
+      check_in_date: days[1] ? dateToInputValue(days[1]) : null,
+      check_out_date: days[3] ? dateToInputValue(days[3]) : null,
+      check_in_time: "15:00", check_out_time: "11:00", address: "京都市下京區木屋町通",
+      booking_code: "AB123", booking_url: "https://example.com/stay", payment_status: "unpaid",
+      amenities: ["含早餐", "行李寄放", "Wi-Fi"], custom_notes: "晚到請先聯絡旅館。",
+    },
   ];
 }
 

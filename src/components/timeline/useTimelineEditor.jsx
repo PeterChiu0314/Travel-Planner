@@ -36,6 +36,7 @@ import {
 } from "./timelineItemRules.js";
 
 export function useTimelineEditor({
+  renderStayControl,
   onStartMapSearchReplace,
   alternativeErrorByItem,
   canMutateThisDay,
@@ -963,6 +964,11 @@ export function useTimelineEditor({
   }
 
   const { renderTransportEditorForm, renderVisitEditorForm } = timelineEditorFields({
+    renderStayControl: (id, placement, draft) => renderStayControl(id, placement, draft, {
+      version: baseUpdatedAt,
+      dirty: hasUnsavedChanges || (disableDraftAutosave && JSON.stringify(form) !== JSON.stringify(formSeed)),
+      close: closeEditor,
+    }),
     onCancelMapPointPick,
     onCancelMapSearchReplace,
     onStartMapSearchReplace,

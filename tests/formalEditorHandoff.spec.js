@@ -40,6 +40,39 @@ test("owner must confirm trip deletion and the confirmed request removes the nat
   }
 });
 
+test("two Formal users see a Timeline stay created and unlinked through committed change events", async ({ page, browser }) => {
+  const fixture = await expenseBackend({ timeline: true });
+  const partner = await browser.newPage();
+  try {
+    const id = randomUUID();
+    await fixture.sql.query(`insert into itinerary_items(id,trip_id,day_index,type,title,updated_at)
+      values($1,$2,0,'hotel','Hotel QA','2026-01-01T00:00:00Z')`, [id, fixture.trip]);
+    await fixture.syncItinerary();
+    await boot(page, fixture.db, fixture.A, { waitForBudget: false });
+    await boot(partner, fixture.db, fixture.B, { waitForBudget: false });
+    await navigation(partner, "住宿資訊").click();
+    await navigation(page, "行程路線").click();
+    const card = page.locator(`article[data-timeline-item-id="${id}"]`);
+    await card.click();
+    await card.click();
+    await card.getByRole("button", {name:"選擇住宿"}).click();
+    const picker = page.getByRole("dialog", {name:"關聯住宿"});
+    await picker.getByRole("button", {name:"新增住宿並關聯"}).click();
+    await page.getByRole("dialog").getByRole("button", {name:"儲存並關聯"}).click();
+    const reference = partner.locator(".stay-references").getByRole("button", {name:/Hotel QA/});
+    await expect(reference).toBeVisible();
+    await card.getByLabel("住宿關聯選項").click();
+    await card.getByRole("button", {name:"解除關聯"}).click();
+    await page.getByRole("dialog", {name:"解除住宿關聯？"}).getByRole("button", {name:"解除關聯"}).click();
+    await expect(reference).toHaveCount(0);
+    await expect(partner.locator(".accommodation-detail h3")).toHaveText("Hotel QA");
+  } finally {
+    await partner.close();
+    await page.close();
+    await fixture.close();
+  }
+});
+
 async function open(page, fixture, { linked = false } = {}) {
   const first = randomUUID();
   await fixture.sql.query(`insert into public.itinerary_items(id,trip_id,day_index,sort_order,type,title,start_time,end_time)
@@ -391,8 +424,11 @@ test("failed clean expense lease release does not prevent unrelated editors from
     await morning.getByRole("button", { name: "編輯", exact: true }).click();
     await expect(page.locator(".form-mode-label")).toHaveText("編輯行程");
     await navigation(page, "住宿資訊").click();
-    await page.getByRole("button", { name: "新增住宿", exact: true }).click();
-    await expect(page.locator(".accommodation-form").getByLabel("住宿名稱")).toBeVisible();
+    await page.locator(".stay-toolbar").getByRole("button", { name: "新增住宿", exact: true }).click();
+    const accommodationDialog = page.getByRole("dialog", { name: "新增住宿" });
+    await expect(accommodationDialog.getByLabel("住宿名稱")).toBeVisible();
+    await accommodationDialog.getByRole("button", { name: "取消", exact: true }).click();
+    await expect(accommodationDialog).toHaveCount(0);
     await navigation(page, "待辦指南").click();
     await page.getByRole("button", { name: "新增待辦", exact: true }).click();
     await expect(page.locator(".todo-panel form").getByLabel("標題")).toBeVisible();

@@ -747,7 +747,7 @@ For luggage changes:
 
 For attachments:
 
-- Upload accommodation proof.
+- Accommodation details allow opening and deleting existing attachments with the applicable permissions. Verify that no upload control is offered.
 - Open uses signed URL.
 - Delete removes Storage object and metadata.
 
