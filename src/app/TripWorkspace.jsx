@@ -200,6 +200,8 @@ export function TripWorkspace(props) {
           onDelete={stayActions.deleteAccommodation}
           onOpenAttachment={attachmentCommands.openAttachment}
           onSave={stayActions.saveAccommodation}
+          onSwap={stayActions.swapAccommodations}
+          enableStayPreview
           restoreDrafts={isAccommodationMode}
         />
       </div>

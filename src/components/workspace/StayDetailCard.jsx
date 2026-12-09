@@ -1,5 +1,5 @@
-import { useLayoutEffect, useRef, useState } from "react";
-import { ArrowLeftRight, ArrowRight, BedSingle, CalendarDays, ChevronDown, ChevronRight, Copy, Ellipsis, ExternalLink, MapPin } from "lucide-react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
+import { ArrowLeftRight, ArrowRight, BedSingle, CalendarDays, ChevronDown, ChevronRight, ChevronUp, Copy, Ellipsis, ExternalLink, MapPin } from "lucide-react";
 import { bookingStatuses, stayNightCount } from "../../features/stays/stayReferences.js";
 import { money } from "../../lib/budgetFinance.js";
 import { dateToInputValue, formatTimeDisplay } from "../../lib/displayFormat.js";
@@ -20,25 +20,33 @@ function stayDisplayRange({ check_in_date: arrival, check_out_date: departure },
 }
 
 function StayReferences({ stay, items, days, onViewCard, showEmpty = false, limit = Infinity }) {
+  const listId = useId();
+  const [expanded, setExpanded] = useState(false);
   const linkedIds = new Set(stay.itinerary_stay_links?.map(link => link.itinerary_item_id));
   const linkedItems = items.filter(item => linkedIds.has(item.id)).sort((a, b) =>
     a.day_index - b.day_index || (a.start_time || "24").localeCompare(b.start_time || "24"));
   if (!linkedItems.length && !showEmpty) return null;
 
+  const hasOverflow = linkedItems.length > limit;
+  const visibleItems = hasOverflow && !expanded ? linkedItems.slice(0, limit) : linkedItems;
+  const toggleLabel = expanded ? "收合關聯行程" : `展開其餘 ${linkedItems.length - limit} 筆關聯行程`;
   return (
     <section className="stay-detail-section stay-references">
       <h4>關聯行程</h4>
-      {linkedItems.slice(0, limit).map(item => <button type="button" className="stay-reference"
-        key={item.id} onClick={() => onViewCard(item)}>
-        <span>{days[item.day_index] && dateToInputValue(days[item.day_index]).slice(5).replace("-", "/")}</span>
-        <span>{item.start_time
-          ? [item.start_time, item.end_time].filter(Boolean).map(formatTimeDisplay).join("–") : "時間待定"}</span>
-        <strong title={item.title || item.location_name}>{item.title || item.location_name}</strong>
-        <ChevronRight size={15} aria-hidden="true" />
-      </button>)}
-      {linkedItems.length > limit && <div className="stay-reference-overflow">
-        <Ellipsis size={17} role="img" aria-label={`另有 ${linkedItems.length - limit} 筆關聯行程`} />
-      </div>}
+      <div id={listId}>
+        {visibleItems.map(item => <button type="button" className="stay-reference"
+          key={item.id} onClick={() => onViewCard(item)}>
+          <span>{days[item.day_index] && dateToInputValue(days[item.day_index]).slice(5).replace("-", "/")}</span>
+          <span>{item.start_time
+            ? [item.start_time, item.end_time].filter(Boolean).map(formatTimeDisplay).join("–") : "時間待定"}</span>
+          <strong title={item.title || item.location_name}>{item.title || item.location_name}</strong>
+          <ChevronRight size={15} aria-hidden="true" />
+        </button>)}
+      </div>
+      {hasOverflow && <button type="button" className="stay-reference-overflow" aria-label={toggleLabel}
+        title={toggleLabel} aria-expanded={expanded} aria-controls={listId} onClick={() => setExpanded(value => !value)}>
+        {expanded ? <ChevronUp size={17} aria-hidden="true" /> : <Ellipsis size={17} aria-hidden="true" />}
+      </button>}
       {linkedItems.length === 0 && <p>尚無關聯行程</p>}
     </section>
   );

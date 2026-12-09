@@ -382,8 +382,11 @@
   text-align: left; color: var(--ink); background: transparent; border: 0; padding: 6px 0; font-size: 13px;
 }
 .stay-reference + .stay-reference { border-top: 1px solid var(--stay-rule); }
-.stay-reference-overflow { display: grid; place-items: center; min-height: 22px; border-top: 1px solid var(--stay-rule); color: var(--muted); }
-.stay-reference:hover { background: #f0f3ed; }
+.stay-reference-overflow {
+  display: grid; place-items: center; width: 100%; min-height: 26px; padding: 0;
+  color: var(--muted); background: transparent; border: 0; border-top: 1px solid var(--stay-rule);
+}
+.stay-reference:hover, .stay-reference-overflow:hover { background: #f0f3ed; }
 .stay-reference span { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .stay-reference strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .stay-reference svg { color: var(--muted); }

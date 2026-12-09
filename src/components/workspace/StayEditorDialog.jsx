@@ -70,7 +70,7 @@ function StayDialog({ title, submitLabel, formRef, initialFocus, saving, classNa
   );
 }
 
-export function StaySwapDialog({ formal, alternate, formalStays, days, onClose, onConfirm }) {
+export function StaySwapDialog({ formal, alternate, formalStays, days, saving, onClose, onConfirm }) {
   const [dateChoice, setDateChoice] = useState("alternate");
   const keepFormalDates = dateChoice === "formal";
   const datesDiffer = ["check_in_date", "check_out_date"].some(field => (formal[field] || "") !== (alternate[field] || ""));
@@ -83,7 +83,7 @@ export function StaySwapDialog({ formal, alternate, formalStays, days, onClose, 
     !remainingStays.some(stay => coversNight(stay, day)));
   const nightLabels = vacantNights.map(day => day.slice(5).replace("-", "/"));
 
-  return <StayDialog className="stay-swap-dialog" title="切換住宿" submitLabel="確認切換" onClose={onClose}
+  return <StayDialog className="stay-swap-dialog" title="切換住宿" submitLabel={saving ? "切換中" : "確認切換"} saving={saving} onClose={onClose}
     onSubmit={event => { event.preventDefault(); onConfirm(keepFormalDates); }}>
     <div className="stay-swap-comparison stay-editor-section">
       <div><span>移為備選</span><strong>{formal.name}</strong><p>{stayDateLabel(formal)}</p></div>

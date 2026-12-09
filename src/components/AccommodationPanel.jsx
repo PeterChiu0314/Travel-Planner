@@ -32,6 +32,8 @@ const emptyAccommodationForm = {
   custom_notes: "",
 };
 
+const newStayFields = { stay_type: "formal", booking_status: "unbooked", booking_url: "", amenities: [] };
+
 const stayFilters = [
   { value: "all", label: "全部", icon: List },
   { value: "formal", label: "已排定", icon: CalendarCheck },
@@ -129,6 +131,8 @@ export default function AccommodationPanel({
   const [disclosure, setDisclosure] = useState(null);
   const [cardJump, setCardJump] = useState(null);
   const [swapRequest, setSwapRequest] = useState(null);
+  const [isSwapping, setIsSwapping] = useState(false);
+  const swapPending = useRef(false);
   const swapFormal = swapRequest?.tripId === tripId && formalStays.find(stay => stay.id === swapRequest.formalId);
   const swapAlternate = swapRequest?.tripId === tripId && alternateStays.find(stay => stay.id === swapRequest.alternateId);
   const stayCardPrefix = useId();
@@ -253,14 +257,18 @@ export default function AccommodationPanel({
     if (!latest) return;
     const matchingItem = accommodations.find((item) => item.id === latest.entityId);
     if (latest.entityId !== "new" && !matchingItem) return;
-    setFormSeed(latest.draft.form);
-    setBaseUpdatedAt(latest.entityId === "new" ? latest.draft.serverUpdatedAt || null : matchingItem?.updated_at || null);
-    setConflict(false);
+    setFormSeed({
+      ...(enableStayPreview && newStayFields),
+      ...latest.draft.form,
+    });
+    const draftVersion = latest.draft.serverUpdatedAt || null;
+    setBaseUpdatedAt(draftVersion || matchingItem?.updated_at || null);
+    setConflict(Boolean(matchingItem && draftVersion && draftVersion !== matchingItem.updated_at));
     setEditingId(latest.entityId === "new" ? null : latest.entityId);
     setEditorTripId(activeTrip?.id || trip?.id || null);
     setRestoredDraftKey(latest.key);
     setIsOpen(true);
-  }, [accommodations, activeTrip?.id, currentUserId, isOpen, restoreDrafts, trip?.id]);
+  }, [accommodations, activeTrip?.id, currentUserId, enableStayPreview, isOpen, restoreDrafts, trip?.id]);
 
   async function openNewAccommodation(stayType = "formal") {
     if (!canEdit) return;
@@ -277,7 +285,7 @@ export default function AccommodationPanel({
     }
     const nextForm = {
       ...emptyAccommodationForm,
-      ...(enableStayPreview && { stay_type: stayType, booking_status: "unbooked", booking_url: "", amenities: [] }),
+      ...(enableStayPreview && { ...newStayFields, stay_type: stayType }),
     };
     flushDraft();
     replaceForm(nextForm);
@@ -303,26 +311,32 @@ export default function AccommodationPanel({
       if (!canContinue) return;
       if (!hasUnsavedChanges) await closeAccommodationForm(true);
     }
-    const lockResult = useEditLocks ? await acquireEditLock({ record: item, supabase, table: "accommodations", userId: currentUserId }) : { data: item };
+    const lockResult = useEditLocks
+      ? await acquireEditLock({ record: item, supabase, table: "accommodations", userId: currentUserId, matchVersion: true })
+      : { data: item };
+    if (lockResult.error?.code === "PGRST116") {
+      notify.warning("住宿資料已更新，請重新開啟編輯。");
+      return;
+    }
     if (lockResult.error || lockResult.lockedByAnotherUser) return;
     const lockedItem = lockResult.data || item;
     const nextForm = {
-      name: item.name || "",
-      check_in_date: item.check_in_date || "",
-      check_out_date: item.check_out_date || "",
-      check_in_time: item.check_in_time || "",
-      check_out_time: item.check_out_time || "",
-      address: item.address || "",
-      map_url: item.map_url || "",
-      booking_code: item.booking_code || "",
-      payment_status: item.payment_status || "unpaid",
-      custom_notes: item.custom_notes || "",
+      name: lockedItem.name || "",
+      check_in_date: lockedItem.check_in_date || "",
+      check_out_date: lockedItem.check_out_date || "",
+      check_in_time: lockedItem.check_in_time || "",
+      check_out_time: lockedItem.check_out_time || "",
+      address: lockedItem.address || "",
+      map_url: lockedItem.map_url || "",
+      booking_code: lockedItem.booking_code || "",
+      payment_status: lockedItem.payment_status || "unpaid",
+      custom_notes: lockedItem.custom_notes || "",
       ...(enableStayPreview && {
-        stay_type: item.stay_type || "formal",
-        booking_status: item.booking_status || "unbooked",
-        booking_url: item.booking_url || "",
-        amenities: item.amenities || [],
-        alternate_estimate_twd: item.alternate_estimate_twd ?? "",
+        stay_type: lockedItem.stay_type || "formal",
+        booking_status: lockedItem.booking_status || "unbooked",
+        booking_url: lockedItem.booking_url || "",
+        amenities: lockedItem.amenities || [],
+        alternate_estimate_twd: lockedItem.alternate_estimate_twd ?? "",
       }),
     };
     flushDraft();
@@ -354,6 +368,7 @@ export default function AccommodationPanel({
     } else if (isAlternate(editedStay) && editedStay.expense_id) {
       stayFields.expense_id = null;
     }
+    if (enableStayPreview && !savingAlternate) stayFields.alternate_estimate_twd = null;
     savingRef.current = true;
     setSaving(true);
     let result;
@@ -410,19 +425,31 @@ export default function AccommodationPanel({
   }
 
   async function openStaySwap(formalId, alternateId) {
-    if (!canEdit || !onSwap || !await requestActiveEditorHandoff({ tripId, workspace: "accommodation" })) return;
-    setSwapRequest({ tripId, formalId, alternateId });
+    if (!canEdit || !onSwap || swapPending.current ||
+      !await requestActiveEditorHandoff({ tripId, workspace: "accommodation" })) return;
+    const formal = formalStays.find(stay => stay.id === formalId);
+    const alternate = alternateStays.find(stay => stay.id === alternateId);
+    if (!formal || !alternate) return;
+    setSwapRequest({ tripId, formalId, alternateId,
+      formalVersion: formal.updated_at ?? null, alternateVersion: alternate.updated_at ?? null });
   }
 
-  function confirmStaySwap(keepFormalDates) {
-    if (!canEdit || !swapFormal || !swapAlternate) return;
-    const result = onSwap({ ...swapRequest, keepFormalDates });
-    setSwapRequest(null);
-    if (!result?.ok) {
-      notify.warning("住宿資料已更新，請重新選擇要切換的備選住宿。");
-      return;
+  async function confirmStaySwap(keepFormalDates) {
+    if (!canEdit || !swapFormal || !swapAlternate || swapPending.current) return;
+    swapPending.current = true;
+    setIsSwapping(true);
+    try {
+      const result = await onSwap({ ...swapRequest, keepFormalDates });
+      if (result?.ok) selectStay(result.id || swapAlternate.id);
+      else if (result?.error && result.error.code !== "PT409") notify.error(result.error.message);
+      else if (!result?.crossTrip) notify.warning("住宿資料已更新，請重新選擇要切換的備選住宿。");
+    } catch (error) {
+      notify.error(error);
+    } finally {
+      setSwapRequest(current => current === swapRequest ? null : current);
+      swapPending.current = false;
+      setIsSwapping(false);
     }
-    selectStay(swapAlternate.id);
   }
 
   const cardProps = { items, days, onViewCard, canEdit, onEdit: openEditAccommodation, onDelete };
@@ -446,7 +473,8 @@ export default function AccommodationPanel({
         onKeep={() => setConflict(false)} onLatest={() => closeAccommodationForm(true)}
         onClose={() => closeAccommodationForm()} onSubmit={submit} />}
       {swapFormal && swapAlternate && <StaySwapDialog key={swapAlternate.id} formal={swapFormal} alternate={swapAlternate}
-        formalStays={formalStays} days={days} onClose={() => setSwapRequest(null)} onConfirm={confirmStaySwap} />}
+        formalStays={formalStays} days={days} saving={isSwapping}
+        onClose={() => setSwapRequest(null)} onConfirm={confirmStaySwap} />}
 
       <div className="accommodation-layout">
         <div className="stay-overview">

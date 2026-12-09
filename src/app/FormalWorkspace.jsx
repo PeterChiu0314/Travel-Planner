@@ -649,6 +649,7 @@ export function FormalWorkspace() {
     loadTripData,
     rejectCrossTripSave,
     isCurrentTripContext,
+    hasCurrentTripContext: () => requestGuard.sameContext(tripDataContext),
     updateWithConflictCheck,
   });
 

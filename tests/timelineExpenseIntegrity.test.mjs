@@ -84,6 +84,84 @@ async function clean() {
   await query("delete from public.itinerary_items where trip_id=$1", [trip]);
 }
 
+test("formal accommodation swap keeps the original records and clears both sets of links atomically", async () => {
+  await clean();
+  const { ids, expense } = await sample();
+  const formal = uuid(), alternate = uuid(), shareToken = uuid(), viewer = uuid();
+  await query("insert into auth.users(id) values($1)", [viewer]);
+  await query("insert into public.trip_members(trip_id,user_id,role,status) values($1,$2,'viewer','approved')", [trip, viewer]);
+  await asActor(A);
+  await query(`insert into public.accommodations(id,trip_id,name,check_in_date,check_out_date,payment_status,expense_id)
+    values($1,$2,'Original hotel','2090-04-05',null,'paid',$3)`, [formal, trip, expense]);
+  await query(`insert into public.accommodations(id,trip_id,name,stay_type,check_in_date,check_out_date,check_in_time,
+    booking_status,booking_url,amenities,alternate_estimate_twd)
+    values($1,$2,'Candidate','alternate','2090-04-07','2090-04-09','16:00','booked','https://example.test/stay',array['接駁'],2500)`,
+    [alternate, trip]);
+  await query("insert into public.share_links(trip_id,token) values($1,$2)", [trip, shareToken]);
+  const publicStays = async () => (await query("select public.get_share_snapshot($1)->'accommodations' as stays", [shareToken])).rows[0].stays;
+  assert.deepEqual((await publicStays()).map(stay => stay.id), [formal]);
+  for (const [id, stay] of [[ids[0], formal], [ids[1], alternate]]) {
+    await query("select public.set_itinerary_stay($1,id,null,updated_at,$3,null) from public.itinerary_items where id=$2", [trip, id, stay]);
+  }
+  const readPair = async () => (await query(`select to_jsonb(a) as stay from public.accommodations a
+    where id in ($1,$2) order by id`, [formal, alternate])).rows.map(row => row.stay);
+  const before = await readPair();
+  const versions = Object.fromEntries(before.map(stay => [stay.id, stay.updated_at]));
+  const swap = (keepDates, expected = versions, candidate = alternate) => query(
+    "select public.swap_accommodations($1,$2,$3,$4,$5,$6) as id",
+    [trip, formal, candidate, expected[formal], expected[alternate], keepDates]);
+  await asActor(viewer);
+  await assert.rejects(() => swap(true), { code: "42501" });
+  await asActor(B);
+  await assert.rejects(() => swap(true, { ...versions, [formal]: null }), { code: "PT409" });
+  await assert.rejects(() => swap(true, versions, uuid()), { code: "PT409" });
+
+  await admin();
+  await sql.exec(`create function pg_temp.reject_promotion() returns trigger language plpgsql as
+    $$begin raise exception 'Fixture refuses promotion' using errcode='23514'; end;$$;
+    create trigger reject_promotion before update on public.accommodations for each row
+    when (old.stay_type = 'alternate' and new.stay_type = 'formal') execute function pg_temp.reject_promotion();`);
+  try {
+    await asActor(B);
+    await assert.rejects(() => swap(true), { code: "23514" });
+    assert.deepEqual(await readPair(), before);
+    assert.equal((await query("select count(*)::int as n from public.itinerary_stay_links where accommodation_id in ($1,$2)",
+      [formal, alternate])).rows[0].n, 2);
+  } finally {
+    await admin();
+    await sql.exec("drop trigger reject_promotion on public.accommodations");
+  }
+
+  await asActor(A);
+  await query("update public.accommodations set locked_by=$2,locked_at=now() where id=$1", [formal, A]);
+  const lockedVersion = (await readPair()).find(stay => stay.id === formal).updated_at;
+  await asActor(B);
+  await assert.rejects(() => swap(true, { ...versions, [formal]: lockedVersion }), { code: "55P03" });
+  await asActor(A);
+  assert.equal((await swap(true, { ...versions, [formal]: lockedVersion })).rows[0].id, alternate);
+  const result = Object.fromEntries((await readPair()).map(stay => [stay.id, stay]));
+  assert.equal(result[formal].stay_type, "alternate");
+  assert.equal(result[formal].payment_status, "paid");
+  assert.equal(result[formal].booking_status, "unbooked");
+  assert.equal(result[alternate].stay_type, "formal");
+  assert.equal(result[alternate].check_in_date, "2090-04-05");
+  assert.equal(result[alternate].check_out_date, null);
+  assert.equal(result[alternate].check_in_time, "16:00:00");
+  assert.equal(result[alternate].booking_status, "booked");
+  assert.deepEqual(result[alternate].amenities, ["接駁"]);
+  for (const stay of Object.values(result)) {
+    assert.equal(stay.expense_id, null);
+    assert.equal(stay.alternate_estimate_twd, null);
+  }
+  assert.deepEqual((await publicStays()).map(stay => stay.id), [alternate]);
+  assert.equal((await query("select count(*)::int as n from public.itinerary_stay_links where accommodation_id in ($1,$2)",
+    [formal, alternate])).rows[0].n, 0);
+  await admin();
+  assert.equal((await query("select budget->>'amount' as amount from expense_stage_b.expense_items where id=$1", [expense])).rows[0].amount, "100");
+  assert.equal((await query("select count(*)::int as n from public.itinerary_items where id=any($1::uuid[])", [ids])).rows[0].n, ids.length);
+  await query("delete from public.accommodations where id in ($1,$2)", [formal, alternate]);
+});
+
 for (const order of [[1, 0, 2], [2, 1, 0], [1, 2, 0]]) {
   test(`package permutation ${order} preserves many-to-many expense links and amounts`, async () => {
     await clean();

@@ -122,7 +122,7 @@ test("accommodation date table selection and CRUD preserve booking fields", asyn
   await expect(links.first()).toHaveCSS("border-top-width", "0px");
   await expect(links.nth(1)).toHaveCSS("border-top-width", "1px");
   await expect(links.first().locator("span").first()).toHaveText("04/06");
-  await expect(links.last().locator("span").first()).toHaveText("04/07");
+  await expect(links.last().locator("span").first()).toHaveText("04/06");
   await stayToggle(lake).click();
   const highlightDuration = () => lake.evaluate(card => card.getAnimations()
     .find(animation => animation.id === "stay-card-highlight")?.effect.getTiming().duration);
@@ -400,16 +400,8 @@ async function openStaySwap(page, formalName, alternateName) {
   return page.getByRole("dialog", { name: "切換住宿", exact: true });
 }
 
-test("accommodation formal card limits itinerary rows and opens a long note in a dialog", async ({ page }) => {
-  await page.goto("/demo/timeline");
-  const itinerary = page.locator('[data-timeline-item-id="f80646a7-0f2a-4217-a595-ae711690daf4"]');
-  await itinerary.getByTitle("編輯", { exact: true }).click();
-  await page.getByRole("button", { name: "更多設定", exact: true }).click();
-  await page.getByRole("button", { name: "選擇住宿", exact: true }).click();
-  await page.getByRole("dialog").getByRole("radio", { name: /京都車站旅館/ }).check();
-  await page.getByRole("button", { name: "確認關聯" }).click();
-  await itinerary.getByRole("button", { name: "查看住宿" }).click();
-
+test("accommodation expands itinerary overflow and opens a long note in a dialog", async ({ page }) => {
+  await page.goto("/demo/accommodation");
   const card = stayCard(page, "京都車站旅館");
   const references = card.locator(".stay-references");
   await expect(card.locator(".stay-detail-times")).toContainText("2 晚");
@@ -433,8 +425,21 @@ test("accommodation formal card limits itinerary rows and opens a long note in a
       arrow.y + arrow.height / 2 - arrival.y - arrival.height / 2);
   });
   expect(arrowOffset).toBeLessThan(1);
-  await expect(references.getByRole("button")).toHaveCount(3);
-  await expect(references.getByRole("img", { name: "另有 1 筆關聯行程" })).toBeVisible();
+  const rows = references.locator(".stay-reference");
+  const expand = references.getByRole("button", { name: "展開其餘 1 筆關聯行程" });
+  const collapse = references.getByRole("button", { name: "收合關聯行程" });
+  const breakfast = references.getByRole("button", { name: /飯店早餐/ });
+  await expect(rows).toHaveCount(3);
+  await expect(breakfast).toHaveCount(0);
+  await expect(expand).toHaveAttribute("aria-expanded", "false");
+  await expand.press("Enter");
+  await expect(collapse).toHaveAttribute("aria-expanded", "true");
+  await expect(rows).toHaveCount(4);
+  await expect(rows.last()).toContainText("飯店早餐");
+  await expect(breakfast).toContainText("04/07");
+  await collapse.click();
+  await expect(rows).toHaveCount(3);
+  await expect(expand).toBeFocused();
   await expect(card.getByRole("button", { name: "查看完整抵達備註" })).toHaveCount(0);
 
   await card.getByRole("button", { name: "編輯：京都車站旅館" }).click();
@@ -456,6 +461,11 @@ test("accommodation formal card limits itinerary rows and opens a long note in a
   await dialog.getByRole("button", { name: "關閉", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect(more).toBeFocused();
+
+  await expand.click();
+  await breakfast.click();
+  const itinerary = page.locator('[data-timeline-item-id="612dacb6-4d57-41c6-8272-b66ed1433315"]');
+  await expect(itinerary).toHaveClass(/expanded/);
 });
 
 test("accommodation switch uses alternate dates and clears both stays' budget and Timeline references", async ({ page }) => {

@@ -1,6 +1,14 @@
 # CURRENT_TASK.md
 
-Updated 2026-12-06. This is the live handoff: current work, protected behavior, rollout evidence and next step. Detailed implementation/QA belongs in linked documents; completed checkpoint logs belong in docs/archive/.
+Updated 2026-12-09. This is the live handoff: current work, protected behavior, rollout evidence and next step. Detailed implementation/QA belongs in linked documents; completed checkpoint logs belong in docs/archive/.
+
+## 2026-12-09 — Issue #75 Formal accommodation
+
+[Issue #75](https://github.com/PeterChiu0314/Travel-Planner/issues/75) is implemented locally on `codex/accommodation-todo-optimization`. Formal and Demo share the accommodation controls and layout, including the inline itinerary overflow. Formal saves the new fields through the existing accommodation service. Migration `20261209125940_issue75_formal_accommodations` preserves legacy stays and the public share field allowlist. The swap RPC checks the trip role, editable stage, both versions and peer locks, then updates the two stays and removes their stay links in one transaction. The existing Timeline items and Native Expense records are retained.
+
+Build and 17 local unit/SQL checks passed. The browser suite passed 41 cases in the batch, including the Formal two-session swap with simulated change events. The one Demo page-load timeout passed all three focused reruns.
+
+Staging ledger advanced from 84 to 86 after applying `20261201134637` then `20261209125940` through the Dashboard SQL Editor. The scoped pre-migration export was parsed and counted before applying. Readback matched both normalized migration sources and the original accommodations, itinerary, expenses, expense links and attachments. The stay links table is published to Realtime. Preview environment variables for this branch point to Staging. Verify the deployed commit and complete the hosted account checks.
 
 ## 2026-12-06 — Accommodation UI preview and stay switching
 
@@ -8,7 +16,7 @@ The shared local workspace now uses the full-width date matrix, compact detail h
 
 In Demo, an expanded formal stay can switch with a same-trip alternate from the shared menu. The confirmation compares both ranges. Different dates default to the alternate's dates and can explicitly use the former formal dates. The dialog flags uncovered nights created by the switch. One state update exchanges the types and clears both stays' expense links, reference quotes and itinerary links. The expense items and Timeline cards retain their own data. The date matrix reorders and focuses the new formal stay. See [Issue #74](https://github.com/PeterChiu0314/Travel-Planner/issues/74).
 
-Formal stays alternate pine and pale moss green in the date matrix, collapsed card icons and expanded arrival/departure bands. On wide cards the collapsed summary aligns the name, dates, nights and booking status on one row, with long names truncated visually and available in full on hover. Narrow cards place the dates on a second row. The expanded card aligns the arrival/departure band with booking and payment in the right column and includes an icon-only stay switch. The card displays the first three itinerary references with a passive overflow marker. A future editor update will show the full reference list. Notes show up to two rendered lines and open the full text in a read-only dialog when clipped.
+Formal stays alternate pine and pale moss green in the date matrix, collapsed card icons and expanded arrival/departure bands. On wide cards the collapsed summary aligns the name, dates, nights and booking status on one row, with long names truncated visually and available in full on hover. Narrow cards place the dates on a second row. The expanded card aligns the arrival/departure band with booking and payment in the right column and includes an icon-only stay switch. The card shows the first three itinerary references by default. The ellipsis expands the remaining links inline and an up arrow collapses the list. The Demo Kyoto Station stay has four references. Notes show up to two rendered lines and open the full text in a read-only dialog when clipped.
 
 The accommodation toolbar combines text search with inline All, Scheduled and Alternate filters in Demo. One button collapses all formal stay cards or expands them again. The Alternate filter moves Add alternate stay into the primary toolbar and hides the expand/collapse control and the divider above the alternate heading. The Timeline accommodation picker retains its own search.
 

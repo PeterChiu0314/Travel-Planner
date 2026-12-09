@@ -46,11 +46,6 @@ export function useTripSubscription({
       )
       .on(
         "postgres_changes",
-        { event: "*", schema: "public", table: "accommodations", filter: `trip_id=eq.${activeTripId}` },
-        () => loadTripData(activeTripId),
-      )
-      .on(
-        "postgres_changes",
         { event: "*", schema: "public", table: "guide_items", filter: `trip_id=eq.${activeTripId}` },
         () => loadTripData(activeTripId),
       )
@@ -77,21 +72,23 @@ export function useTripSubscription({
           loadTripData(activeTripId);
         },
       );
-    const refreshStayLinks = () => {
+    const refreshStays = () => {
       if (subscriptionActive && requestGuard.sameContext(tripDataContext)) loadTripData(activeTripId);
     };
-    for (const event of ["INSERT", "UPDATE", "DELETE"]) {
-      channel.on("postgres_changes", {
-        event, schema: "public", table: "itinerary_stay_links",
-        ...(event === "DELETE" ? {} : { filter: `trip_id=eq.${activeTripId}` }),
-      }, refreshStayLinks);
+    for (const table of ["accommodations", "itinerary_stay_links"]) {
+      for (const event of ["INSERT", "UPDATE", "DELETE"]) {
+        channel.on("postgres_changes", {
+          event, schema: "public", table,
+          ...(event === "DELETE" ? {} : { filter: `trip_id=eq.${activeTripId}` }),
+        }, refreshStays);
+      }
     }
     channel.on("postgres_changes", { event: "*", schema: "public", table: "expense_signals", filter: `trip_id=eq.${activeTripId}` }, invalidateBudget);
     subscribeSharedLuggage(channel, activeTripId, luggageRefreshRef.current);
     // JOIN can succeed before Postgres Changes is live. Re-read through the
     // existing guarded/coalesced path when CDC becomes ready, including rejoin.
     onPostgresChangesReady(channel, () => {
-      if (subscriptionActive && requestGuard.sameContext(tripDataContext)) { invalidateBudget(); refreshStayLinks(); }
+      if (subscriptionActive && requestGuard.sameContext(tripDataContext)) { invalidateBudget(); refreshStays(); }
     });
     channel.subscribe(status => {
       if (!subscriptionActive || !requestGuard.sameContext(tripDataContext)) return;

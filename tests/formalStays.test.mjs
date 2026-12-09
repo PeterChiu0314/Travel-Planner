@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { saveTripStay } from "../src/features/stays/formalStays.js";
+import { saveTripStay, swapTripStays } from "../src/features/stays/formalStays.js";
 
 const trip = { id: "trip-a", start_date: "2030-02-01" };
 const payload = {
@@ -11,7 +11,7 @@ test("new stays preserve blank dates and store a selected expense link", () => {
   const client = {
     from(table) {
       assert.equal(table, "accommodations");
-      return { insert: row => row };
+      return { insert: row => ({ select: () => ({ single: () => row }) }) };
     },
   };
   assert.deepEqual(saveTripStay({ client, trip, payload: { ...payload, expense_id: "expense-a" } }), {
@@ -49,5 +49,38 @@ test("clearing a link updates only the selected accommodation through its confli
       assert.equal(row.expense_id, null);
       assert.equal(baseline, meta);
     },
+  });
+});
+
+test("alternate stays persist booking data and quotes without a native expense link", () => {
+  const row = saveTripStay({
+    trip,
+    payload: {
+      ...payload, stay_type: "alternate", booking_status: "booked", booking_url: " https://example.com/stay ",
+      amenities: ["Wi-Fi", "接駁"], alternate_estimate_twd: 3200, expense_id: "old-expense",
+    },
+    editingId: "stay-a",
+    updateWithConflictCheck: (_table, data) => data,
+  });
+  assert.equal(row.stay_type, "alternate");
+  assert.equal(row.booking_status, "booked");
+  assert.equal(row.payment_status, "unpaid");
+  assert.equal(row.booking_url, "https://example.com/stay");
+  assert.deepEqual(row.amenities, ["Wi-Fi", "接駁"]);
+  assert.equal(row.alternate_estimate_twd, 3200);
+  assert.equal(row.expense_id, null);
+});
+
+test("swapping stays sends both versions and the selected date policy to one RPC", () => {
+  const args = swapTripStays({ rpc(name, payload) {
+    assert.equal(name, "swap_accommodations");
+    return payload;
+  } }, {
+    tripId: trip.id, formalId: "stay-a", alternateId: "stay-b",
+    formalVersion: "formal-version", alternateVersion: "alternate-version", keepFormalDates: true,
+  });
+  assert.deepEqual(args, {
+    p_trip: trip.id, p_formal: "stay-a", p_alternate: "stay-b",
+    p_formal_version: "formal-version", p_alternate_version: "alternate-version", p_keep_formal_dates: true,
   });
 });

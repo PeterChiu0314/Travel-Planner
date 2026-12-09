@@ -47,6 +47,7 @@ export async function expenseBackend({timeline=false,legacyBudget=false,wholePla
  const signatures={create_named_expense_item:['p_trip_id','p_id','p_session_id','p_request_id','p_title'],expense_rates_lease:['p_trip_id','p_session_id','p_token','p_action','p_base','p_epoch'],update_expense_rates:['p_trip_id','p_session_id','p_token','p_epoch','p_base','p_value','p_request_id'],read_expense_snapshot:['p_trip_id','p_session_id'],read_expense_collaboration:['p_trip_id','p_session_id'],update_expense_selection:['p_trip_id','p_session_id','p_kind','p_id','p_activity_id','p_action'],expense_group_lease:['p_id','p_group','p_session_id','p_token','p_action','p_base','p_epoch','p_seq','p_dirty'],mutate_expense_group:['p_id','p_group','p_session_id','p_token','p_epoch','p_base','p_value','p_request_id'],create_expense_item:['p_trip_id','p_id','p_session_id','p_request_id','p_view']};
  if(timeline)Object.assign(signatures,{
   set_itinerary_stay:['p_trip','p_item','p_expected_stay','p_item_version','p_stay','p_new'],
+  swap_accommodations:['p_trip','p_formal','p_alternate','p_formal_version','p_alternate_version','p_keep_formal_dates'],
   copy_expense_item:['p_trip_id','p_source_id','p_id','p_request_id'],
   expense_drag_lease:['p_trip_id','p_kind','p_id','p_session_id','p_token','p_action'],
   move_expense_order:['p_trip_id','p_kind','p_id','p_session_id','p_token','p_request_id','p_intent','p_confirm'],
@@ -59,6 +60,11 @@ export async function expenseBackend({timeline=false,legacyBudget=false,wholePla
  });
  if(timeline)signatures.apply_timeline_schedule_operation_link_safe=signatures.apply_timeline_schedule_operation;
  const syncItinerary=async()=>{db.rows.itinerary_items=(await sql.query('select * from public.itinerary_items')).rows;};
+ const syncStays=async()=>{
+  db.rows.accommodations=(await sql.query(`select to_jsonb(a) || jsonb_build_object('itinerary_stay_links',
+    (select coalesce(jsonb_agg(jsonb_build_object('itinerary_item_id',l.itinerary_item_id)),'[]') from itinerary_stay_links l where l.accommodation_id=a.id)) as value
+    from public.accommodations a where a.trip_id=$1`,[trip])).rows.map(row=>row.value);
+ };
  const syncLuggage=async()=>{
   db.rows.luggage_items=(await sql.query('select to_jsonb(item) as value from public.luggage_items item')).rows.map(row=>row.value);
   db.rows.shared_luggage_items=(await sql.query('select to_jsonb(item) as value from public.shared_luggage_items item')).rows.map(row=>row.value);
@@ -83,10 +89,12 @@ export async function expenseBackend({timeline=false,legacyBudget=false,wholePla
   const keys=signatures[req.name];const args=keys.map(k=>req.args[k]??(k==='p_seq'?0:['p_dirty','p_confirm'].includes(k)?false:null));
   const r=(await sql.query(`select public.${req.name}(${keys.map((_,i)=>'$'+(i+1)).join(',')}) d`,args)).rows[0].d;
   if(req.name==='set_itinerary_stay'){
-    db.rows.accommodations=(await sql.query(`select to_jsonb(a) || jsonb_build_object('itinerary_stay_links',
-      (select coalesce(jsonb_agg(jsonb_build_object('itinerary_item_id',l.itinerary_item_id)),'[]') from itinerary_stay_links l where l.accommodation_id=a.id)) as value
-      from public.accommodations a where a.trip_id=$1`,[trip])).rows.map(row=>row.value);
+    await syncStays();
     await db.emit('itinerary_stay_links',{eventType:r?'INSERT':'DELETE'});
+  }
+  else if(req.name==='swap_accommodations'){
+    await syncStays();
+    await db.emit('accommodations',{eventType:'UPDATE',new:{trip_id:trip}});
   }
   else if(req.name.startsWith('apply_timeline_schedule_operation')||req.name==='apply_trip_date_change'||req.name==='delete_itinerary_item_budget_safe')await syncItinerary();
   else if(req.name==='delete_trip_with_expenses'){
@@ -97,5 +105,5 @@ export async function expenseBackend({timeline=false,legacyBudget=false,wholePla
   else if(!req.name.startsWith('read_'))await db.emit('expense_signals',{eventType:'UPDATE',new:{trip_id:trip}}).catch(()=>{});
   if(db.dropAck&&(req.name==='mutate_expense_group'||req.name==='create_named_expense_item')){db.dropAck=false;return{error:{message:'ACK lost'}};}return{data:r};
  }catch(error){return{error:{code:error.code,message:error.message}};}};const work=chain.then(run);chain=work.then(()=>{});return work;};
- return {db,sql,trip,A,B,syncItinerary,syncLuggage,async snapshot(){return(await db.request({op:'rpc',name:'read_expense_snapshot',args:{p_trip_id:trip,p_session_id:uuid()},actor:A})).data;},async close(){await chain;await sql.close();}};
+ return {db,sql,trip,A,B,syncItinerary,syncLuggage,syncStays,async snapshot(){return(await db.request({op:'rpc',name:'read_expense_snapshot',args:{p_trip_id:trip,p_session_id:uuid()},actor:A})).data;},async close(){await chain;await sql.close();}};
 }

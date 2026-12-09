@@ -9,6 +9,7 @@ export function createDemoStays(trip) {
   return [
     { id: "demo-stay-1", itinerary_stay_links: [
       { itinerary_item_id: "c0624f5f-2a47-4187-94ce-358d05f7c1b3" },
+      { itinerary_item_id: "a633aa05-d1e7-4027-a046-5674108c6040" },
       { itinerary_item_id: "3e62a2fc-244b-4774-8b9d-f0f45cf32ac5" },
       { itinerary_item_id: "612dacb6-4d57-41c6-8272-b66ed1433315" },
     ], name: "京都車站旅館", stay_type: "formal", booking_status: "booked", amenities: ["含早餐", "行李寄放", "Wi-Fi"], check_in_date: trip.start_date, check_out_date: moveDate, check_in_time: "15:00", check_out_time: "11:00", booking_code: "DEMO-KYOTO", payment_status: "paid", address: "京都車站周邊（預覽範例）", map_url: "https://www.google.com/maps/search/?api=1&query=Kyoto+Station", custom_notes: "入住時出示護照與訂房確認信。\n可先寄放行李，再開始第一天行程。" },

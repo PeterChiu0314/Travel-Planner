@@ -73,6 +73,53 @@ test("two Formal users see a Timeline stay created and unlinked through committe
   }
 });
 
+test("Formal accommodation swap confirms dates and refreshes both users after one SQL write", async ({ page, browser }) => {
+  const fixture = await expenseBackend({ timeline: true });
+  const partner = await browser.newPage();
+  try {
+    const formal = randomUUID(), alternate = randomUUID();
+    await fixture.sql.query(`insert into public.accommodations
+      (id,trip_id,name,stay_type,check_in_date,check_out_date,alternate_estimate_twd)
+      values($1,$3,'Station QA','formal','2090-04-05','2090-04-07',null),
+      ($2,$3,'River QA','alternate','2090-04-06','2090-04-08',2600)`, [formal, alternate, fixture.trip]);
+    await fixture.syncStays();
+    await boot(page, fixture.db, fixture.A, { waitForBudget: false });
+    await boot(partner, fixture.db, fixture.B, { waitForBudget: false });
+    await navigation(page, "住宿資訊").click();
+    await navigation(partner, "住宿資訊").click();
+    const station = page.getByRole("article", { name: "Station QA" });
+    const river = page.getByRole("article", { name: "River QA" });
+    const partnerRiver = partner.getByRole("article", { name: "River QA" });
+    await expect(river).toContainText("2,600");
+    const dialog = page.getByRole("dialog", { name: "切換住宿", exact: true });
+    async function chooseAlternate() {
+      await station.getByRole("combobox", { name: "切換住宿" }).click();
+      await page.getByRole("option", { name: /River QA/ }).click();
+    }
+    await chooseAlternate();
+    await expect(dialog.getByRole("radio", { name: "使用備選日期" })).toBeChecked();
+    await expect(dialog).toContainText("04/05");
+    await dialog.getByRole("button", { name: "取消", exact: true }).click();
+    const swaps = () => fixture.db.expenseCalls.filter(call => call.name === "swap_accommodations");
+    expect(swaps()).toHaveLength(0);
+    await chooseAlternate();
+    await dialog.getByRole("radio", { name: "沿用原正式住宿日期" }).check();
+    await dialog.getByRole("button", { name: "確認切換", exact: true }).click();
+    await expect(river).toBeFocused();
+    await expect(river.locator(".stay-check-in-value")).toContainText("04/05");
+    await expect(partnerRiver.locator(".stay-disclosure")).toBeVisible();
+    await expect(partner.getByRole("region", { name: "備選住宿" }).getByRole("article", { name: "Station QA" })).toBeVisible();
+    expect(swaps()).toHaveLength(1);
+    expect(swaps()[0].args).toMatchObject({
+      p_trip: fixture.trip, p_formal: formal, p_alternate: alternate, p_keep_formal_dates: true,
+    });
+  } finally {
+    await partner.close();
+    await page.close();
+    await fixture.close();
+  }
+});
+
 async function open(page, fixture, { linked = false } = {}) {
   const first = randomUUID();
   await fixture.sql.query(`insert into public.itinerary_items(id,trip_id,day_index,sort_order,type,title,start_time,end_time)
