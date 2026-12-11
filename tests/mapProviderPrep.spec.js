@@ -1,5 +1,6 @@
 import { readOwnerSource } from "./helpers/readOwnerSource.js";
 import { expect, test } from "@playwright/test";
+import { backend, boot } from "./helpers/formalBudgetMock.js";
 import fs from "node:fs";
 import path from "node:path";
 import { getGoogleMapsLoaderErrorMetadata, loadGoogleMapsApi } from "../src/lib/googleMapsLoader.js";
@@ -18,6 +19,94 @@ import {
 } from "../src/lib/routeOverrides.js";
 
 const repoRoot = process.cwd();
+
+for (const failure of ["authorization", "setPath"]) {
+  test(`Formal map ${failure} failure preserves the trip workspace`, async ({ page }) => {
+    const db = backend();
+    db.rows.itinerary_items = [0, 1].flatMap(day => [0, 1].map(stop => ({
+      id: `stop-${day}-${stop}`, trip_id: "trip", day_index: day, item_type: "visit", type: "attraction",
+      title: `Stop ${day}-${stop}`, location_name: `Stop ${day}-${stop}`,
+      sort_order: stop, latitude: 35 + day + stop / 100, longitude: 135,
+    })));
+    db.rows.itinerary_route_overrides = [{
+      id: "route", trip_id: "trip", day_index: 1, from_item_id: "stop-1-0", to_item_id: "stop-1-1",
+    }];
+    db.rows.itinerary_route_override_nodes = [{
+      id: "node", route_override_id: "route", node_key: "waypoint", order_key: 0, lat: 36.005, lng: 135.005,
+    }];
+
+    await page.route("**/src/components/map/MapPanel.jsx*", async route => {
+      const response = await route.fetch();
+      const body = (await response.text())
+        .replace(/const envProviderId = [^;]+;/, 'const envProviderId = "google";')
+        .replace(/const apiKey = [^;]+;/, 'const apiKey = "local-maps-test-key";');
+      await route.fulfill({ response, body });
+    });
+    await page.addInitScript(() => {
+      const maps = window.mapsTest = { lines: [], failUpdates: false, failedUpdates: 0 };
+      class Map {
+        addListener() { return { remove() {} }; }
+        setCenter() {}
+        setZoom() {}
+        fitBounds() {}
+      }
+      class Marker {
+        addListener() {}
+        setMap() {}
+        setIcon() {}
+        setZIndex() {}
+      }
+      class Polyline {
+        constructor({ map, path }) {
+          this.map = map;
+          this.path = path;
+          maps.lines.push(this);
+        }
+        setMap(map) { this.map = map; }
+        setPath(path) {
+          if (maps.failUpdates) {
+            maps.failedUpdates++;
+            throw new TypeError("Cannot read properties of undefined (reading 'setAt')");
+          }
+          this.path = path;
+        }
+      }
+      class LatLngBounds { extend() {} }
+      window.google = { maps: { Map, Marker, Polyline, LatLngBounds, importLibrary: async () => ({ Map, LatLngBounds }) } };
+    });
+
+    await boot(page, db, "A", { waitForBudget: false });
+    const nav = name => page.getByRole("button", { name, exact: true });
+    const day = index => page.locator(`.day-tab[data-day-index="${index}"]`);
+    const livePath = () => page.evaluate(() => (window.mapsTest.lines.find(line => line.map)?.path || [])
+      .map(({ lat, lng }) => ({ lat, lng })));
+    await nav("行程路線").click();
+    await expect.poll(livePath).toHaveLength(2);
+    await day(1).click();
+    await expect.poll(livePath).toEqual([
+      { lat: 36, lng: 135 }, { lat: 36.005, lng: 135.005 }, { lat: 36.01, lng: 135 },
+    ]);
+
+    if (failure === "authorization") {
+      await page.evaluate(() => window.gm_authFailure());
+    } else {
+      await page.evaluate(() => { window.mapsTest.failUpdates = true; });
+      db.rows.itinerary_route_override_nodes[0].lat = 36.006;
+      await db.emit("itinerary_route_overrides");
+      await expect.poll(() => page.evaluate(() => window.mapsTest.failedUpdates)).toBe(1);
+    }
+
+    await expect(page.getByLabel("Static map markers")).toBeVisible();
+    await expect.poll(livePath).toEqual([]);
+    await day(0).click();
+    await expect(page.getByLabel("Static map markers")).toBeVisible();
+    await nav("旅程總覽").click();
+    await expect(page.getByRole("region", { name: "今日模式" })).toBeVisible();
+    await nav("住宿資訊").click();
+    await expect(nav("行程路線")).toBeVisible();
+    expect(page.qaErrors).toEqual([]);
+  });
+}
 
 function readRepoFile(filePath) {
   return fs.readFileSync(path.join(repoRoot, filePath), "utf8").replace(/\r\n/g, "\n");
@@ -313,7 +402,7 @@ test("Phase 5.1d Google provider attempts loader from its own ready container", 
 
   expect(googleProviderSource).toContain('const [status, setStatus] = useState("idle")');
   expect(googleProviderSource).toContain("const [containerReady, setContainerReady] = useState(false)");
-  expect(googleProviderSource).toContain("if (!containerReady) return undefined");
+  expect(googleProviderSource).toContain("if (!containerReady || mapUnavailableRef.current) return undefined");
   expect(googleProviderSource).toContain("loadGoogleMapsApi({ apiKey, libraries: placesLibraries })");
   expect(googleProviderSource).toContain("setLoadAttempted(true)");
   expect(googleProviderSource).toContain("setLoadSucceeded(true)");

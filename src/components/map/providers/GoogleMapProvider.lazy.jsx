@@ -7,7 +7,7 @@ import {
   fetchPlaceAutocompletePredictions,
 } from "../../../lib/googlePlacesAdapter.js";
 import { PLACE_DETAILS_FIELD_MASK_MINIMAL } from "../../../lib/googlePlacesConfig.js";
-import { loadGoogleMapsApi } from "../../../lib/googleMapsLoader.js";
+import { loadGoogleMapsApi, subscribeGoogleMapsAuthFailure } from "../../../lib/googleMapsLoader.js";
 import { resolveGoogleMapsShortUrl } from "../../../lib/googleMapsShortLinkResolver.js";
 import {
   DESTINATION_MARKER_ANCHOR_X,
@@ -286,6 +286,7 @@ export default function GoogleMapProvider(props) {
   const pendingPoiMarkerRef = useRef(null);
   const pendingPoiHintOverlayRef = useRef(null);
   const routeLineRef = useRef(null);
+  const mapUnavailableRef = useRef(false);
   const routeSegmentHitLineRefsRef = useRef([]);
   const routeEditHandleRefsRef = useRef([]);
   const routeEditNodeLocksRef = useRef({});
@@ -340,7 +341,6 @@ export default function GoogleMapProvider(props) {
   const [isRouteEditMode, setIsRouteEditMode] = useState(false);
   const [routeEditOverlayRect, setRouteEditOverlayRect] = useState(null);
   const [customRoutePointsBySegment, setCustomRoutePointsBySegment] = useState({});
-  const [renderFailed, setRenderFailed] = useState(false);
   const [fallbackReason, setFallbackReason] = useState(null);
   const markersKey = coordinateKey(coordinateMarkers);
   const routeSegments = useMemo(() => buildRouteSegments(coordinateMarkers), [markersKey]);
@@ -358,8 +358,17 @@ export default function GoogleMapProvider(props) {
 
   const handleMapElementRef = useCallback((element) => {
     mapElementRef.current = element;
+    if (!element) mapRef.current = null;
     setContainerReady(Boolean(element));
   }, []);
+
+  function failMap(reason) {
+    if (mapUnavailableRef.current) return;
+    mapUnavailableRef.current = true;
+    setIsRouteEditMode(false);
+    setFallbackReason(reason);
+    setStatus("failed");
+  }
 
   function markUserViewportChange() {
     if (!suppressViewportChangeRef.current) {
@@ -700,8 +709,14 @@ export default function GoogleMapProvider(props) {
   }
 
   function applyRouteLinePath(nextCustomRoutePointsBySegment = customRoutePointsRef.current) {
-    const nextPath = fullRoutePath(routeSegments, nextCustomRoutePointsBySegment);
-    routeLineRef.current?.setPath?.(nextPath);
+    const line = routeLineRef.current;
+    if (mapUnavailableRef.current || !mapElementRef.current || !mapRef.current || !line) return;
+
+    try {
+      line.setPath(fullRoutePath(routeSegments, nextCustomRoutePointsBySegment));
+    } catch {
+      failMap("route-update-failure");
+    }
   }
 
   function mergeRemoteRoutePreview(pointsBySegment = {}) {
@@ -912,7 +927,7 @@ export default function GoogleMapProvider(props) {
   useEffect(() => {
     let cancelled = false;
 
-    if (!containerReady) return undefined;
+    if (!containerReady || mapUnavailableRef.current) return undefined;
 
     if (!apiKey) {
       setFallbackReason("missing-api-key");
@@ -924,9 +939,12 @@ export default function GoogleMapProvider(props) {
     setLoadAttempted(true);
     setFallbackReason(null);
 
+    const unsubscribe = subscribeGoogleMapsAuthFailure(() => failMap("auth-failure"));
+    if (mapUnavailableRef.current) return unsubscribe;
+
     loadGoogleMapsApi({ apiKey, libraries: placesLibraries })
       .then((mapsLibrary) => {
-        if (cancelled) return;
+        if (cancelled || mapUnavailableRef.current) return;
         mapsLibraryRef.current = mapsLibrary;
         placesLibraryRef.current = mapsLibrary?.libraries?.places || null;
         setPlacesReady(Boolean(mapsLibrary?.libraries?.places));
@@ -934,17 +952,17 @@ export default function GoogleMapProvider(props) {
         setStatus("ready");
       })
       .catch(() => {
-        if (!cancelled) {
+        if (!cancelled && !mapUnavailableRef.current) {
           placesLibraryRef.current = null;
           setPlacesReady(false);
           setLoadSucceeded(false);
-          setFallbackReason("loader-failure");
-          setStatus("failed");
+          failMap("loader-failure");
         }
       });
 
     return () => {
       cancelled = true;
+      unsubscribe();
     };
   }, [apiKey, containerReady, placesLibraries.join("|")]);
 
@@ -1124,7 +1142,7 @@ export default function GoogleMapProvider(props) {
   }, [isRouteEditMode]);
 
   useEffect(() => {
-    if (status !== "ready" || !mapElementRef.current) return undefined;
+    if (status !== "ready" || mapUnavailableRef.current || !mapElementRef.current) return undefined;
 
     try {
       const mapsNamespace = window.google?.maps;
@@ -1170,7 +1188,6 @@ export default function GoogleMapProvider(props) {
             mapRef.current.setZoom(DEFAULT_ZOOM);
           });
         }
-        setRenderFailed(false);
         setFallbackReason(null);
         return () => {
           markerInstancesRef.current.forEach((marker) => marker.setMap(null));
@@ -1224,11 +1241,9 @@ export default function GoogleMapProvider(props) {
         }
       }
 
-      setRenderFailed(false);
       setFallbackReason(null);
     } catch {
-      setFallbackReason("render-failure");
-      setRenderFailed(true);
+      failMap("render-failure");
     }
 
     return () => {
@@ -1412,15 +1427,13 @@ export default function GoogleMapProvider(props) {
   }, [routeEditCollaboration.isChannelReady, routeEditCollaboration.nodeLocks]);
 
   useEffect(() => {
-    routeLineRef.current?.setMap(null);
-    routeLineRef.current = null;
-
     if (status !== "ready" || !mapRef.current || routeSegments.length < 1) return undefined;
+    if (mapUnavailableRef.current || !mapElementRef.current) return undefined;
 
     const mapsNamespace = window.google?.maps;
     if (typeof mapsNamespace?.Polyline !== "function") return undefined;
 
-    routeLineRef.current = new mapsNamespace.Polyline({
+    const line = new mapsNamespace.Polyline({
       clickable: false,
       geodesic: false,
       map: mapRef.current,
@@ -1430,11 +1443,11 @@ export default function GoogleMapProvider(props) {
       strokeWeight: 3,
       zIndex: 10,
     });
-    applyRouteLinePath(customRoutePointsRef.current);
+    routeLineRef.current = line;
 
     return () => {
-      routeLineRef.current?.setMap(null);
       routeLineRef.current = null;
+      line.setMap(null);
     };
   }, [markersKey, status]);
 
@@ -1445,6 +1458,7 @@ export default function GoogleMapProvider(props) {
     routeEditHandleRefsRef.current = [];
 
     if (!isRouteEditMode || status !== "ready" || !mapRef.current || routeSegments.length < 1) return undefined;
+    if (mapUnavailableRef.current || !mapElementRef.current) return undefined;
 
     const mapsNamespace = window.google?.maps;
     const PolylineConstructor = mapsNamespace?.Polyline;
@@ -1857,8 +1871,6 @@ export default function GoogleMapProvider(props) {
     }
     viewportListenersRef.current.forEach((listener) => listener.remove?.());
     viewportListenersRef.current = [];
-    routeLineRef.current?.setMap(null);
-    routeLineRef.current = null;
     routeSegmentHitLineRefsRef.current.forEach((record) => record.line?.setMap?.(null));
     routeSegmentHitLineRefsRef.current = [];
     routeEditHandleRefsRef.current.forEach((record) => record.marker?.setMap?.(null));
@@ -2007,7 +2019,7 @@ export default function GoogleMapProvider(props) {
     </div>
   );
 
-  if (status === "failed" || renderFailed) {
+  if (status === "failed") {
     return <StaticMapProvider {...props} />;
   }
 
