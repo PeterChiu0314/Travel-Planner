@@ -1,6 +1,14 @@
 # CURRENT_TASK.md
 
-Updated 2026-12-09. This is the live handoff: current work, protected behavior, rollout evidence and next step. Detailed implementation/QA belongs in linked documents; completed checkpoint logs belong in docs/archive/.
+Updated 2026-12-15. This handoff tracks current work, protected behavior, rollout evidence and the next step. See docs/archive/ for completed checkpoint logs.
+
+## 2026-12-15 — Accommodation editor and deletion
+
+Formal and Demo share the updated accommodation editor. The address and Google Maps link share a row, and the calculated night count appears above checkout. Both date fields open the trip calendar across the full control. Dates are optional, stay within the trip's inclusive date range, and allow same-day checkout. Timeline quick creation uses the same date limits. Time fields offer half-hour choices and an unset option, preserving an existing off-grid time until it is changed.
+
+Deleting either stay type now requires confirmation and shows the number of itinerary links that will be removed. The next UI decision is the simplified stay swap: a single alternate picker without a separate date choice. The proposed rule uses the alternate's complete date range when available and inherits the formal stay's dates when the alternate has none. This is a design proposal. The current flow still uses the existing date-choice dialog and atomic swap RPC.
+
+Local verification passed the build and 11 Chromium cases covering accommodation, Timeline quick creation, and the Formal trip header.
 
 ## 2026-12-09 — Issue #75 Formal accommodation
 
@@ -8,7 +16,9 @@ Updated 2026-12-09. This is the live handoff: current work, protected behavior, 
 
 Build and 17 local unit/SQL checks passed. The browser suite passed 41 cases in the batch, including the Formal two-session swap with simulated change events. The one Demo page-load timeout passed all three focused reruns.
 
-Staging ledger advanced from 84 to 86 after applying `20261201134637` then `20261209125940` through the Dashboard SQL Editor. The scoped pre-migration export was parsed and counted before applying. Readback matched both normalized migration sources and the original accommodations, itinerary, expenses, expense links and attachments. The stay links table is published to Realtime. Preview environment variables for this branch point to Staging. Verify the deployed commit and complete the hosted account checks.
+Staging ledger advanced from 84 to 86 after applying `20261201134637` then `20261209125940` through the Dashboard SQL Editor. The scoped pre-migration export was parsed and counted before applying. Readback matched both normalized migration sources and the original accommodations, itinerary, expenses, expense links and attachments. The stay links table is published to Realtime. A rollback-only test of the hosted RPC with owner and editor roles exercised stay linking, keeping the original dates, swap cleanup and budget preservation.
+
+The [protected branch Preview](https://travel-planner-git-codex-accommoda-e7f172-peter-chiu-s-projects.vercel.app) previously served commit `50b9db299119b07692e5b8b09399ff357e887cee` with the swap RPC and the Staging Supabase URL. The user approved adding the exact Preview origin to the Staging OAuth redirect allowlist. The saved entry was read back, and the in-app browser reached the Travel Studio login page and the Google account picker. Verify the new branch commit in Preview, successful OAuth return, and live two-account Realtime acceptance.
 
 ## 2026-12-06 — Accommodation UI preview and stay switching
 
@@ -26,7 +36,7 @@ Latest card verification passed the build and 12 targeted Chromium tests. Deskto
 
 [Issue #74](https://github.com/PeterChiu0314/Travel-Planner/issues/74) is implemented locally on `codex/accommodation-todo-optimization`. Destination cards manage the link. Accommodation details reference the current Timeline record. Quick creation requires only a name. Accommodation file upload is disabled. The corrected UI follows the selected preview with a date matrix and detail pane, an inline association row, and explicit selection in the stay picker.
 
-Build, 49 targeted Playwright cases and 11 isolated PostgreSQL tests passed. The two-account Formal test uses the SQL migration and simulated committed change events. Migration `20261201134637` must precede the frontend rollout. Hosted Staging migration and WebSocket acceptance are pending.
+Build, 49 targeted Playwright cases and 11 isolated PostgreSQL tests passed. The two-account Formal test uses the SQL migration and simulated committed change events. See the Issue #75 entry above for Staging migration and live acceptance status.
 
 ## 2026-11-29 — Issue #29 member invite links
 

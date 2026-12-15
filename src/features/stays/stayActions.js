@@ -24,10 +24,11 @@ export function createStayActions({
   }
 
   async function deleteAccommodation(accommodationId) {
-    if (!activeTrip || !canEditActiveTripContent) return;
+    if (!activeTrip || !canEditActiveTripContent || !hasCurrentTripContext()) return { ok: false };
     const { error } = await deleteTripStay(supabase, activeTrip.id, accommodationId);
     if (error) notify.error(error.message);
     else await loadTripData(activeTrip.id);
+    return { ok: !error };
   }
 
   async function swapAccommodations(request) {

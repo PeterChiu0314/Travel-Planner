@@ -1,20 +1,93 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, Plus, X } from "lucide-react";
+import { CalendarDays, Check, CircleHelp, Plus, X } from "lucide-react";
 import ConflictNotice from "../ConflictNotice.jsx";
 import MenuSelect from "../MenuSelect.jsx";
-import { bookingStatuses, stayDateLabel, stayTypes } from "../../features/stays/stayReferences.js";
-import { dateToInputValue } from "../../lib/displayFormat.js";
+import { TripCalendarMonth } from "../trip/TripDateRangeSelector.jsx";
+import { bookingStatuses, stayDateLabel, stayNightCount, stayTypes } from "../../features/stays/stayReferences.js";
+import { dateToInputValue, formatTimeDisplay } from "../../lib/displayFormat.js";
+import { minutesToTimeValue } from "../../lib/timelineTime.js";
+import { formatHeaderDate, isDateBefore, parseDateOnly, startOfMonth } from "../../lib/tripDateUi.js";
 
-const builtInAmenities = ["含早餐", "免費停車", "洗衣設備", "行李寄放", "自助入住", "溫泉", "廚房", "Wi-Fi"];
+const builtInAmenities = ["含早餐", "行李寄放", "Wi-Fi", "自助入住", "免費停車", "洗衣設備", "溫泉", "廚房"];
+const paymentStatuses = { unpaid: "未付款", partial: "部分付款", paid: "已付款" };
 const timeFields = [
   ["入住", "check_in_date", "check_in_time"],
   ["退房", "check_out_date", "check_out_time"],
 ];
+const stayTimeOptions = [
+  { value: "", label: "時間待定" },
+  ...Array.from({ length: 48 }, (_, index) => {
+    const time = minutesToTimeValue(index * 30);
+    return { value: time, label: time };
+  }),
+];
 
-function StayChoices({ label, name, value, options, onChange }) {
-  return <fieldset className="stay-choices">
-    <legend>{label}</legend>
+function StayDateField({ label, value, minDate, maxDate, isCheckout, errorId, onChange }) {
+  const [month, setMonth] = useState(null);
+  const trigger = useRef(null);
+  const calendar = useRef(null);
+  const calendarId = useId();
+  const valueId = `${calendarId}-value`;
+  const monthKey = month ? dateToInputValue(month).slice(0, 7) : "";
+
+  useLayoutEffect(() => {
+    calendar.current?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+  }, [month]);
+
+  function openCalendar() {
+    let date = value || minDate || dateToInputValue(new Date());
+    if (isDateBefore(date, minDate)) date = minDate;
+    if (isDateBefore(maxDate, date)) date = maxDate;
+    setMonth(startOfMonth(parseDateOnly(date) ?? new Date()));
+  }
+
+  function chooseDate(date) {
+    onChange(date);
+    setMonth(null);
+    trigger.current?.focus({ preventScroll: true });
+  }
+
+  return <div className="stay-date-field" onBlur={event => {
+    if (!event.currentTarget.contains(event.relatedTarget)) setMonth(null);
+  }} onKeyDown={event => {
+    if (event.key === "ArrowDown" && event.target === trigger.current && !month) {
+      event.preventDefault();
+      openCalendar();
+    }
+    if (event.key === "Escape" && month) {
+      event.preventDefault();
+      event.stopPropagation();
+      setMonth(null);
+      trigger.current?.focus({ preventScroll: true });
+    }
+  }}>
+    <button ref={trigger} type="button" className="menu-select-trigger" aria-label={`選擇${label}`}
+      aria-expanded={Boolean(month)} aria-controls={month ? calendarId : undefined}
+      aria-invalid={errorId ? true : undefined} aria-describedby={errorId ? `${valueId} ${errorId}` : valueId}
+      onClick={() => month ? setMonth(null) : openCalendar()}>
+      <span id={valueId}>{formatHeaderDate(value) || "日期待定"}</span>
+      <CalendarDays size={15} aria-hidden="true" />
+    </button>
+    {month && <div ref={calendar} id={calendarId} role="group" aria-label={`${label}月曆`} className="stay-date-calendar">
+      <TripCalendarMonth monthDate={month} minDateKey={minDate} maxDateKey={maxDate}
+        previousDisabled={Boolean(minDate && monthKey <= minDate.slice(0, 7))}
+        nextDisabled={Boolean(maxDate && monthKey >= maxDate.slice(0, 7))}
+        startDate={isCheckout ? undefined : value} endDate={isCheckout ? value : undefined} onSelectDate={chooseDate}
+        onMonthChange={offset => setMonth(new Date(month.getFullYear(), month.getMonth() + offset, 1))} />
+      {value && <button type="button" className="ghost-button compact stay-date-clear"
+        onClick={() => chooseDate("")}>清除日期</button>}
+    </div>}
+  </div>;
+}
+
+function StayChoices({ label, help, name, value, options, onChange }) {
+  return <fieldset className="stay-choices" aria-description={help}>
+    <legend>
+      <span className="stay-choice-caption">{label}
+        {help && <span className="stay-choice-help" title={help} aria-hidden="true"><CircleHelp size={15} /></span>}
+      </span>
+    </legend>
     <div>{Object.entries(options).map(([key, title]) => (
       <label key={key}>
         <input type="radio" name={name} value={key} checked={value === key} onChange={() => onChange(key)} />
@@ -70,6 +143,38 @@ function StayDialog({ title, submitLabel, formRef, initialFocus, saving, classNa
   );
 }
 
+export function StayDeleteDialog({ stay, deleting, onClose, onConfirm }) {
+  const dialogRef = useRef(null);
+  const cancelRef = useRef(null);
+  const titleId = useId();
+  const messageId = useId();
+  const linkedCount = stay.itinerary_stay_links?.length ?? 0;
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    dialog.showModal();
+    cancelRef.current?.focus({ preventScroll: true });
+    return () => dialog.close();
+  }, []);
+
+  return createPortal(
+    <dialog ref={dialogRef} className="dialog-card stay-delete-dialog" aria-labelledby={titleId}
+      aria-describedby={messageId} onCancel={event => { event.preventDefault(); if (!deleting) onClose(); }}>
+      <h2 id={titleId}>確認刪除住宿？</h2>
+      <p id={messageId}>「{stay.name}」將從住宿清單移除。此操作無法復原。
+        {linkedCount > 0 && ` 將解除 ${linkedCount} 筆行程關聯。`}
+      </p>
+      <div className="form-actions">
+        <button ref={cancelRef} className="ghost-button compact" type="button" disabled={deleting} onClick={onClose}>取消</button>
+        <button className="ghost-button danger compact" type="button" disabled={deleting} onClick={onConfirm}>
+          {deleting ? "刪除中" : "確認刪除"}
+        </button>
+      </div>
+    </dialog>,
+    document.body,
+  );
+}
+
 export function StaySwapDialog({ formal, alternate, formalStays, days, saving, onClose, onConfirm }) {
   const [dateChoice, setDateChoice] = useState("alternate");
   const keepFormalDates = dateChoice === "formal";
@@ -113,8 +218,7 @@ function StayAmenities({ selected, onChange }) {
     setCustomInput(null);
   }
 
-  return <section className="stay-editor-section">
-    <h3>住宿設施</h3>
+  return <section className="stay-editor-section" aria-label="住宿設施">
     <div className="stay-amenity-options">
       {choices.map(amenity => (
         <button type="button" className="stay-amenity" key={amenity} aria-pressed={selected.includes(amenity)}
@@ -138,12 +242,15 @@ function StayAmenities({ selected, onChange }) {
 }
 
 export default function StayEditorDialog({
-  form, setForm, formRef, editing, enableStayPreview,
+  form, setForm, formRef, editing, enableStayPreview, tripStartDate, tripEndDate, checkInDateError, checkOutDateError,
   expensesById, canLinkExpenses, linkedExpenseId,
   conflict, saving, onKeep, onLatest, onClose, onSubmit,
 }) {
   const nameInput = useRef(null);
+  const dateErrorId = useId();
+  const earliestCheckout = !checkInDateError && form.check_in_date ? form.check_in_date : tripStartDate;
   const isAlternate = enableStayPreview && form.stay_type === "alternate";
+  const nights = stayNightCount(form);
   const expenseId = form.expense_id ?? linkedExpenseId;
   const expenses = [...expensesById.values()].sort((a, b) => Number(b.category === "住宿") - Number(a.category === "住宿"));
   const expenseOptions = [
@@ -165,43 +272,55 @@ export default function StayEditorDialog({
     return <input {...options} value={form[field] ?? ""} onChange={event => update(field, event.target.value)} />;
   }
 
-  return <StayDialog title={editing ? "編輯住宿" : "新增住宿"} submitLabel={saving ? "儲存中" : "儲存住宿"}
+  return <StayDialog className="stay-editor-form" title={editing ? "編輯住宿" : "新增住宿"} submitLabel={saving ? "儲存中" : "儲存住宿"}
     formRef={formRef} initialFocus={nameInput} saving={saving} onClose={onClose} onSubmit={onSubmit}>
     {conflict && <ConflictNotice onKeep={onKeep} onLatest={onLatest} />}
     <section className="stay-editor-section">
-      <h3>基本資料</h3>
-      <div className="stay-editor-grid">
+      <div className="stay-editor-identity">
         <label><span>住宿名稱 <span className="stay-required" aria-hidden="true">*</span></span>{input("name", { ref: nameInput, "aria-label": "住宿名稱", required: true, placeholder: "如：京都車站旅館" })}</label>
-        <label>地址 {input("address", { placeholder: "輸入住宿地址（選填）" })}</label>
-        {enableStayPreview && <>
-          <StayChoices label="住宿類型" name="stay-type" value={form.stay_type} options={stayTypes} onChange={value => update("stay_type", value)} />
-          <StayChoices label="訂房狀態" name="booking-status" value={form.booking_status} options={bookingStatuses} onChange={value => update("booking_status", value)} />
-        </>}
+        {enableStayPreview && <StayChoices label="住宿類型" name="stay-type" value={form.stay_type} options={stayTypes}
+          help="正式住宿會顯示在住宿時間軸，備選住宿可用來比較。"
+          onChange={value => update("stay_type", value)} />}
       </div>
-    </section>
-    <section className="stay-editor-section">
-      <h3>住宿時間 <small>日期與時間皆選填</small></h3>
-      <div className="stay-editor-grid stay-editor-time-groups">
+      <div className="stay-editor-time-groups">
         {timeFields.map(([label, dateField, timeField]) => <fieldset key={label}>
           <legend>{label}</legend>
           <div className="stay-editor-time-fields">
-            <label>日期 {input(dateField, { type: "date", "aria-label": `${label}日期`, min: dateField === "check_out_date" ? form.check_in_date || undefined : undefined })}</label>
-            <label>時間 {input(timeField, { type: "time", "aria-label": `${label}時間` })}</label>
+            <StayDateField label={`${label}日期`} value={form[dateField]} maxDate={tripEndDate}
+              minDate={dateField === "check_out_date" ? earliestCheckout : tripStartDate}
+              isCheckout={dateField === "check_out_date"} errorId={
+                (dateField === "check_out_date" ? checkOutDateError : checkInDateError) ? `${dateErrorId}-${dateField}` : undefined
+              }
+              onChange={value => update(dateField, value)} />
+            <MenuSelect label={`${label}時間`} value={formatTimeDisplay(form[timeField])}
+              options={stayTimeOptions} onValueChange={value => update(timeField, value)} />
           </div>
         </fieldset>)}
+        <output className="stay-editor-nights" aria-label="住宿晚數">{nights === null ? "" : `共 ${nights} 晚`}</output>
       </div>
+      {checkInDateError && <p id={`${dateErrorId}-check_in_date`} className="stay-editor-date-error" role="alert">{checkInDateError}</p>}
+      {checkOutDateError && <p id={`${dateErrorId}-check_out_date`} className="stay-editor-date-error" role="alert">{checkOutDateError}</p>}
     </section>
     <section className="stay-editor-section">
-      <h3>訂房與付款</h3>
+      <div className="stay-editor-grid">
+        <label>地點/地址 {input("address", { placeholder: "輸入住宿地址（選填）" })}</label>
+        <label>Google Maps 連結 {input("map_url", { placeholder: "https://…" })}</label>
+      </div>
+      <label>抵達備註
+        <textarea rows="2" placeholder="例如：晚到請先聯絡旅館"
+          value={form.custom_notes} onChange={event => update("custom_notes", event.target.value)} />
+      </label>
+    </section>
+    <section className="stay-editor-section">
+      <div className="stay-editor-grid">
+        {enableStayPreview && <StayChoices label="訂房狀態" name="booking-status" value={form.booking_status}
+          options={bookingStatuses} onChange={value => update("booking_status", value)} />}
+        <StayChoices label="付款狀態" name="payment-status" value={form.payment_status}
+          options={paymentStatuses} onChange={value => update("payment_status", value)} />
+      </div>
+      {enableStayPreview && <label>訂房網址 {input("booking_url", { type: "url", pattern: "https?://.+", placeholder: "https://…" })}</label>}
       <div className="stay-editor-grid">
         <label>預約代碼 {input("booking_code")}</label>
-        {enableStayPreview && <label>訂房網址 {input("booking_url", { type: "url", pattern: "https?://.+", placeholder: "https://…" })}</label>}
-        <label>Google Maps 連結 {input("map_url", { placeholder: "https://…" })}</label>
-        <label>付款狀態
-          <select aria-label="付款狀態" value={form.payment_status} onChange={event => update("payment_status", event.target.value)}>
-            <option value="unpaid">未付款</option><option value="partial">部分付款</option><option value="paid">已付款</option>
-          </select>
-        </label>
         {isAlternate ? (
           <label>參考總額（新台幣） {input("alternate_estimate_twd", {
             type: "number", min: 0, step: 1, inputMode: "numeric", placeholder: "選填，僅供住宿比價",
@@ -221,11 +340,5 @@ export default function StayEditorDialog({
       </div>
     </section>
     {enableStayPreview && <StayAmenities selected={form.amenities || []} onChange={values => update("amenities", values)} />}
-    <section className="stay-editor-section">
-      <label><span className="stay-editor-section-label">抵達備註</span>
-        <textarea rows="2" aria-label="自訂備註" placeholder="例如：晚到請先聯絡旅館"
-          value={form.custom_notes} onChange={event => update("custom_notes", event.target.value)} />
-      </label>
-    </section>
   </StayDialog>;
 }

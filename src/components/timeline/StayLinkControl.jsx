@@ -11,7 +11,7 @@ const fields = [
   ["check_in_time", "入住時間", "time"], ["check_out_time", "退房時間", "time"],
 ];
 
-function StayPicker({ item, stay, stays, date, onSave, close, disabled, unlink }) {
+function StayPicker({ item, stay, stays, date, tripStartDate, tripEndDate, onSave, close, disabled, unlink }) {
   const dialog = useRef(null);
   const [baseline] = useState(() => ({ item, stayId: stay?.id || null, stayName: stay?.name }));
   const [selection, setSelection] = useState(() => stay?.id || rankedStays(stays, item, date, "")[0]?.id || null);
@@ -51,7 +51,9 @@ function StayPicker({ item, stay, stays, date, onSave, close, disabled, unlink }
           <label key={key}>
             <span>{label}{key === "name" ? <span className="stay-required" aria-hidden="true"> *</span> : <small>（選填）</small>}</span>
             <input type={type} required={key === "name"} value={draft[key] || ""}
-              min={key === "check_out_date" ? draft.check_in_date || undefined : undefined}
+              min={key === "check_out_date" ? draft.check_in_date || tripStartDate || undefined
+                : key === "check_in_date" ? tripStartDate || undefined : undefined}
+              max={type === "date" ? tripEndDate || undefined : undefined}
               onChange={event => setDraft({ ...draft, [key]: event.target.value })} />
           </label>
         ))}</div>
@@ -85,7 +87,7 @@ function StayPicker({ item, stay, stays, date, onSave, close, disabled, unlink }
   );
 }
 
-export default function StayLinkControl({ item, stay, stays, date, onSave, onView, disabled, placement }) {
+export default function StayLinkControl({ item, stay, stays, date, tripStartDate, tripEndDate, onSave, onView, disabled, placement }) {
   const [dialog, setDialog] = useState(null);
   const menu = useRef(null);
 
@@ -111,6 +113,7 @@ export default function StayLinkControl({ item, stay, stays, date, onSave, onVie
     </> : <button className="stay-link-action" type="button" disabled={disabled} onClick={() => openPicker("select")}>
       選擇住宿 <ChevronRight size={15} aria-hidden="true" />
     </button>}
-    {dialog && <StayPicker {...{ item, stay, stays, date, onSave, disabled }} unlink={dialog === "unlink"} close={() => setDialog(null)} />}
+    {dialog && <StayPicker {...{ item, stay, stays, date, tripStartDate, tripEndDate, onSave, disabled }}
+      unlink={dialog === "unlink"} close={() => setDialog(null)} />}
   </div>;
 }

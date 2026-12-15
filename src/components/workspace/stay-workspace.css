@@ -417,10 +417,14 @@
 .stay-detail-stack .stay-location-actions .compact { min-height: 32px; padding-block: 5px; font-size: 13px; }
 .modal-backdrop.stay-editor-backdrop { z-index: 79; }
 .stay-editor {
-  display: flex; flex-direction: column; width: min(100%, 980px); max-height: calc(100dvh - 32px);
+  display: flex; flex-direction: column; width: min(100%, 820px); max-height: calc(100dvh - 32px);
   margin: 0; border: 1px solid var(--line); border-radius: 12px; background: #faf9f6; box-shadow: var(--shadow); color: var(--ink);
 }
 .stay-swap-dialog { width: min(100%, 590px); }
+.stay-delete-dialog { width: min(420px, calc(100% - 32px)); color: var(--ink); }
+.stay-delete-dialog:not([open]) { display: none; }
+.stay-delete-dialog::backdrop { background: rgba(24, 32, 28, 0.36); }
+.stay-delete-dialog p { overflow-wrap: anywhere; }
 .stay-swap-comparison { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; }
 .stay-swap-comparison > div { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
 .stay-swap-comparison span, .stay-swap-comparison p, .stay-swap-dates p, .stay-swap-note p {
@@ -435,30 +439,93 @@
 .stay-editor-body { overflow-y: auto; overscroll-behavior: contain; min-height: 0; padding: 0 20px; }
 .stay-editor-section { padding: 11px 0; }
 .stay-editor-section + .stay-editor-section { border-top: 1px solid var(--line); }
-.stay-editor-section h3, .stay-editor-section-label { margin: 0 0 8px; color: var(--mint-dark); font-size: 16px; font-weight: 650; }
-.stay-editor-section-label { margin: 0; }
-.stay-editor-section h3 small { margin-left: 5px; font-size: 13px; font-weight: 500; color: var(--muted); }
-.stay-editor .stay-editor-grid, .stay-editor-time-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; align-items: start; }
 .stay-editor label, .stay-editor legend, .stay-editor-field { font-size: 14px; color: var(--ink); font-weight: 550; }
 .stay-editor label { min-width: 0; gap: 4px; }
 .stay-editor-field { display: grid; gap: 4px; min-width: 0; }
-.stay-editor-field .menu-select-trigger { min-height: 38px; }
 .stay-editor fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .stay-editor legend { padding: 0 0 4px; }
-.stay-editor input:not([type="radio"]), .stay-editor select, .stay-editor textarea {
-  box-sizing: border-box; width: 100%; min-width: 0; min-height: 38px; padding: 7px 9px; font-size: 14px;
-  border: 1px solid var(--line); border-radius: 6px; background: #fffefc;
-}
 .stay-required { color: #a14637; }
-.stay-editor input[required] { border-color: #b8bfb5; }
 .stay-choices > div { display: flex; border: 1px solid var(--line); border-radius: 6px; padding: 2px; background: #fffefc; }
 .stay-choices label { position: relative; flex: 1 1 0; display: block; cursor: pointer; text-align: center; }
 .stay-choices input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
 .stay-choices label > span { display: block; padding: 6px 4px; border-radius: 4px; }
 .stay-choices input:checked + span { background: #e3ece2; color: #224c3b; }
 .stay-choices input:focus-visible + span { outline: 2px solid var(--mint-dark); outline-offset: -2px; }
+.stay-editor-form { --stay-editor-control-height: 39px; --stay-editor-inset: 24px; }
+.stay-editor-form :is(.stay-editor-header, .stay-editor-body, .stay-editor-footer) {
+  padding-inline: var(--stay-editor-inset);
+}
+.stay-editor-form .stay-editor-body { scrollbar-width: thin; }
+.stay-editor-form .stay-editor-section { display: grid; gap: 11px; padding-block: 16px; }
+.stay-editor-form :is(.stay-editor-identity, .stay-editor-time-groups, .stay-editor-time-fields, .stay-editor-grid) {
+  display: grid;
+  column-gap: 18px;
+  row-gap: 11px;
+  align-items: end;
+}
+.stay-editor-identity:has(.stay-choices) { grid-template-columns: minmax(0, 1fr) minmax(180px, 24%); }
+.stay-editor-time-groups {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-areas: "arrival departure";
+}
+.stay-editor-time-groups > fieldset:first-child { grid-area: arrival; }
+.stay-editor-time-groups > fieldset:nth-of-type(2), .stay-editor-nights { grid-area: departure; }
+.stay-editor-form .stay-editor-time-fields { grid-template-columns: minmax(0, 1.17fr) minmax(0, 1fr); gap: 8px; }
+.stay-editor-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.stay-editor-form :is(label, legend, .stay-editor-field) { line-height: 20px; }
+.stay-editor-form :is(input:not([type="radio"]), textarea) {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: var(--stay-editor-control-height);
+  padding: 7px 10px;
+  font-size: 14px;
+  border-radius: 6px;
+  background: #fffefc;
+}
+.stay-editor-form textarea { min-height: 60px; resize: vertical; }
+.stay-date-field { position: relative; min-width: 0; }
+.stay-date-field > .menu-select-trigger[aria-expanded="true"] > svg { transform: none; }
+.stay-editor-form .stay-date-field > .menu-select-trigger[aria-invalid="true"] { border-color: var(--color-error); }
+.stay-editor-date-error { margin: 0; color: var(--color-error); font-size: 13px; }
+.stay-date-calendar {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 5px);
+  left: 0;
+  width: min(286px, calc(100vw - 64px));
+  max-height: min(340px, 56dvh);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  box-shadow: 0 12px 28px rgb(37 49 43 / 18%);
+  padding: 10px;
+}
+.stay-date-calendar :is(.trip-date-range-day, .trip-date-range-day-blank) { min-height: 30px; }
+.stay-date-clear { margin-top: 6px; }
+.stay-editor-form .menu-select-trigger {
+  min-height: var(--stay-editor-control-height);
+  padding-inline: 10px;
+  font-size: 14px;
+  background: #fffefc;
+}
+.stay-editor-form .stay-choices > div { min-height: var(--stay-editor-control-height); }
+.stay-editor-form .stay-choices input { min-height: 0; }
+.stay-editor-form .stay-choices label > span { padding-block: 6.5px; }
+.stay-choice-caption, .stay-choice-help { display: inline-flex; align-items: center; gap: 5px; }
+.stay-choice-help { color: var(--muted); }
+.stay-editor-nights {
+  align-self: start;
+  justify-self: end;
+  color: var(--mint-dark);
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 20px;
+}
 .stay-amenity-options { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
-.stay-amenity, .stay-amenity-add { display: inline-flex; align-items: center; gap: 4px; padding: 5px 7px; background: #fffefc; border: 1px solid var(--line); border-radius: 6px; color: var(--ink); font-size: 13px; overflow-wrap: anywhere; }
+.stay-amenity, .stay-amenity-add { display: inline-flex; align-items: center; gap: 4px; min-height: 34px; padding: 5px 8px; background: #fffefc; border: 1px solid var(--line); border-radius: 6px; color: var(--ink); font-size: 13px; overflow-wrap: anywhere; }
 .stay-amenity[aria-pressed="true"] { background: #e3ece2; border-color: #c4d6c7; color: #224c3b; }
 .stay-amenity-add { color: var(--mint-dark); }
 .stay-custom-amenity { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
@@ -478,6 +545,10 @@
   .stay-detail-column + .stay-detail-column { border: 0; padding-left: 0; }
   .stay-detail-column + .stay-detail-column > .stay-detail-section:first-child { border-top: 1px solid var(--stay-rule); padding-top: 13px; }
   .accommodation-panel .stay-detail-stack .accommodation-detail { scroll-margin-top: 120px; }
+  .stay-editor-time-groups {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "arrival" "departure";
+  }
 }
 @media (max-width: 575px) {
   .stay-detail-times {
@@ -488,5 +559,9 @@
   .stay-detail-times > .stay-detail-nights { min-width: 0; padding-left: 8px; font-size: 12px; }
   .stay-editor-header, .stay-editor-footer { padding-inline: 12px; }
   .stay-editor-body { padding-inline: 12px; }
-  .stay-editor .stay-editor-grid { grid-template-columns: minmax(0, 1fr); }
+  .stay-editor-form { --stay-editor-inset: 14px; }
+  .stay-editor-form :is(.stay-editor-identity:has(.stay-choices), .stay-editor-grid) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .stay-editor-form .stay-editor-section { padding-block: 13px; }
 }

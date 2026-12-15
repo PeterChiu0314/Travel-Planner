@@ -230,6 +230,7 @@ export function ItineraryTimeline({
     }
     return <StayLinkControl key={item.id} item={draft ? { ...item, updated_at: editor.version || item.updated_at, location_name: draft.location_name, address: draft.address } : item}
       placement={placement} stay={stay} stays={accommodations} date={stayDate} onView={onViewStay} onSave={saveLink}
+      tripStartDate={activeTrip?.start_date} tripEndDate={activeTrip?.end_date}
       disabled={!canMutateThisDay || isEffectiveFixedVisit(item) || isLockedByAnotherUser(item, currentUserId)} />;
   }
   const foreignDragReadOnlyMessage = foreignSameDayDragActive

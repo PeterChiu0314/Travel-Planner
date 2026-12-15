@@ -7,7 +7,7 @@ import {
   useActiveEditorGuard,
 } from "../app/activeEditorGuard.jsx";
 import StayDetailCard, { AlternateStayCard } from "./workspace/StayDetailCard.jsx";
-import StayEditorDialog, { StaySwapDialog } from "./workspace/StayEditorDialog.jsx";
+import StayEditorDialog, { StayDeleteDialog, StaySwapDialog } from "./workspace/StayEditorDialog.jsx";
 import StaySchedule from "./workspace/StaySchedule.jsx";
 import { WorkspaceSearch } from "./workspace/TravelWorkspace.jsx";
 import "./workspace/stay-workspace.css";
@@ -18,6 +18,7 @@ import { expenseTimelineCosts } from "../lib/expenseSnapshot.js";
 import { stayDateLabel } from "../features/stays/stayReferences.js";
 import { supabase } from "../lib/supabase.js";
 import { notify } from "../lib/notifications.js";
+import { isDateBefore } from "../lib/tripDateUi.js";
 
 const emptyAccommodationForm = {
   name: "",
@@ -130,6 +131,10 @@ export default function AccommodationPanel({
   const linkedExpenseId = isAlternate(editedStay) ? "" : editedStay?.expense_id || "";
   const [disclosure, setDisclosure] = useState(null);
   const [cardJump, setCardJump] = useState(null);
+  const [deleteRequest, setDeleteRequest] = useState(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const deleteStay = canEdit && deleteRequest?.tripId === tripId &&
+    accommodations.find(stay => stay.id === deleteRequest.stayId);
   const [swapRequest, setSwapRequest] = useState(null);
   const [isSwapping, setIsSwapping] = useState(false);
   const swapPending = useRef(false);
@@ -217,6 +222,12 @@ export default function AccommodationPanel({
     userId: currentUserId,
   });
   const hasUnsavedChanges = disableDraftAutosave ? JSON.stringify(form) !== JSON.stringify(formSeed) : autosaveHasUnsavedChanges;
+  const tripStartDate = activeTrip?.start_date || trip?.start_date;
+  const tripEndDate = activeTrip?.end_date || trip?.end_date;
+  const outsideTrip = date => isDateBefore(date, tripStartDate) || isDateBefore(tripEndDate, date);
+  const checkInDateError = outsideTrip(form.check_in_date) ? "入住日期須在旅程日期內。" : "";
+  const checkOutDateError = outsideTrip(form.check_out_date) ? "退房日期須在旅程日期內。"
+    : isDateBefore(form.check_out_date, form.check_in_date) ? "退房日期不得早於入住日期。" : "";
   const activeEditorGuardId = `accommodation:${activeTrip?.id || trip?.id || "no-trip"}`;
   const activeEditorGuard = useMemo(
     () => ({
@@ -226,7 +237,7 @@ export default function AccommodationPanel({
       needsHandoff: true,
       save: () => saveCurrentAccommodation(),
     }),
-    [form, hasUnsavedChanges, isOpen, editingId, baseUpdatedAt, draftKey, canLinkExpenses, expensesById, linkedExpenseId, editedStay],
+    [form, hasUnsavedChanges, isOpen, editingId, baseUpdatedAt, draftKey, canLinkExpenses, expensesById, linkedExpenseId, editedStay, checkInDateError, checkOutDateError],
   );
 
   useActiveEditorGuard(activeEditorGuardId, { tripId: editorTripId || activeTrip?.id || trip?.id, workspace: "accommodation" }, activeEditorGuard);
@@ -353,6 +364,7 @@ export default function AccommodationPanel({
   async function saveCurrentAccommodation() {
     if (!canEdit || savingRef.current || !formRef.current?.reportValidity()) return false;
     if (!form.name.trim()) { notify.warning("請輸入住宿名稱"); return false; }
+    if (checkInDateError || checkOutDateError) return false;
     const { expense_id: expenseId, alternate_estimate_twd: estimate, ...stayFields } = form;
     const savingAlternate = isAlternate(form);
     const linkChanged = !savingAlternate && expenseId !== undefined && (expenseId || "") !== linkedExpenseId;
@@ -452,7 +464,21 @@ export default function AccommodationPanel({
     }
   }
 
-  const cardProps = { items, days, onViewCard, canEdit, onEdit: openEditAccommodation, onDelete };
+  async function confirmStayDelete() {
+    if (!deleteStay || isDeleting) return;
+    setIsDeleting(true);
+    try {
+      const result = await onDelete(deleteStay.id);
+      if (result?.ok !== false) setDeleteRequest(current => current === deleteRequest ? null : current);
+    } catch (error) {
+      notify.error(error);
+    } finally {
+      setIsDeleting(false);
+    }
+  }
+
+  const cardProps = { items, days, onViewCard, canEdit, onEdit: openEditAccommodation,
+    onDelete: stayId => setDeleteRequest({ tripId, stayId }) };
   const detailProps = {
     ...cardProps,
     attachments, enableAttachments, onDeleteAttachment, onOpenAttachment, enableStayPreview,
@@ -468,6 +494,7 @@ export default function AccommodationPanel({
   return (
     <section className="accommodation-panel travel-workspace">
       {isOpen && <StayEditorDialog form={form} setForm={setForm} formRef={formRef} editing={Boolean(editingId)}
+        tripStartDate={tripStartDate} tripEndDate={tripEndDate} checkInDateError={checkInDateError} checkOutDateError={checkOutDateError}
         expensesById={expensesById} canLinkExpenses={canLinkExpenses} linkedExpenseId={linkedExpenseId}
         enableStayPreview={enableStayPreview} saving={saving} conflict={conflict}
         onKeep={() => setConflict(false)} onLatest={() => closeAccommodationForm(true)}
@@ -475,6 +502,8 @@ export default function AccommodationPanel({
       {swapFormal && swapAlternate && <StaySwapDialog key={swapAlternate.id} formal={swapFormal} alternate={swapAlternate}
         formalStays={formalStays} days={days} saving={isSwapping}
         onClose={() => setSwapRequest(null)} onConfirm={confirmStaySwap} />}
+      {deleteStay && <StayDeleteDialog stay={deleteStay} deleting={isDeleting}
+        onClose={() => setDeleteRequest(null)} onConfirm={confirmStayDelete} />}
 
       <div className="accommodation-layout">
         <div className="stay-overview">
