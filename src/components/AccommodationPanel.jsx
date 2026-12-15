@@ -10,15 +10,13 @@ import StayDetailCard, { AlternateStayCard } from "./workspace/StayDetailCard.js
 import StayEditorDialog, { StayDeleteDialog, StaySwapDialog } from "./workspace/StayEditorDialog.jsx";
 import StaySchedule from "./workspace/StaySchedule.jsx";
 import { WorkspaceSearch } from "./workspace/TravelWorkspace.jsx";
-import "./workspace/stay-workspace.css";
 import { clearDraft, loadLatestDraftForEntity, useDraftAutosave } from "../lib/draftAutosave.js";
 import { acquireEditLock, isLockedByAnotherUser, releaseEditLock } from "../lib/editLocks.js";
 import { money, originalMoney } from "../lib/budgetFinance.js";
 import { expenseTimelineCosts } from "../lib/expenseSnapshot.js";
-import { stayDateLabel } from "../features/stays/stayReferences.js";
 import { supabase } from "../lib/supabase.js";
 import { notify } from "../lib/notifications.js";
-import { isDateBefore } from "../lib/tripDateUi.js";
+import { stayDateErrors } from "../features/stays/stayReferences.js";
 
 const emptyAccommodationForm = {
   name: "",
@@ -119,9 +117,6 @@ export default function AccommodationPanel({
     .filter(Boolean).join(" ").toLocaleLowerCase().includes(query);
   const visibleFormalStays = showFormal ? formalStays.filter(matchesSearch) : [];
   const visibleAlternateStays = showAlternate ? alternateStays.filter(matchesSearch) : [];
-  const swapOptions = onSwap ? alternateStays.map(stay => ({
-    value: stay.id, label: `${stay.name} · ${stayDateLabel(stay)}`,
-  })) : [];
   const [isOpen, setIsOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
@@ -138,7 +133,7 @@ export default function AccommodationPanel({
   const [swapRequest, setSwapRequest] = useState(null);
   const [isSwapping, setIsSwapping] = useState(false);
   const swapPending = useRef(false);
-  const swapFormal = swapRequest?.tripId === tripId && formalStays.find(stay => stay.id === swapRequest.formalId);
+  const swapFormal = canEdit && swapRequest?.tripId === tripId && formalStays.find(stay => stay.id === swapRequest.formalId);
   const swapAlternate = swapRequest?.tripId === tripId && alternateStays.find(stay => stay.id === swapRequest.alternateId);
   const stayCardPrefix = useId();
   const stayCardId = (id) => `${stayCardPrefix}-stay-${id}`;
@@ -224,10 +219,7 @@ export default function AccommodationPanel({
   const hasUnsavedChanges = disableDraftAutosave ? JSON.stringify(form) !== JSON.stringify(formSeed) : autosaveHasUnsavedChanges;
   const tripStartDate = activeTrip?.start_date || trip?.start_date;
   const tripEndDate = activeTrip?.end_date || trip?.end_date;
-  const outsideTrip = date => isDateBefore(date, tripStartDate) || isDateBefore(tripEndDate, date);
-  const checkInDateError = outsideTrip(form.check_in_date) ? "入住日期須在旅程日期內。" : "";
-  const checkOutDateError = outsideTrip(form.check_out_date) ? "退房日期須在旅程日期內。"
-    : isDateBefore(form.check_out_date, form.check_in_date) ? "退房日期不得早於入住日期。" : "";
+  const { checkInDateError, checkOutDateError } = stayDateErrors(form, tripStartDate, tripEndDate);
   const activeEditorGuardId = `accommodation:${activeTrip?.id || trip?.id || "no-trip"}`;
   const activeEditorGuard = useMemo(
     () => ({
@@ -436,14 +428,18 @@ export default function AccommodationPanel({
     setRestoredDraftKey(null);
   }
 
-  async function openStaySwap(formalId, alternateId) {
+  async function openStaySwap(formalId) {
     if (!canEdit || !onSwap || swapPending.current ||
       !await requestActiveEditorHandoff({ tripId, workspace: "accommodation" })) return;
     const formal = formalStays.find(stay => stay.id === formalId);
-    const alternate = alternateStays.find(stay => stay.id === alternateId);
-    if (!formal || !alternate) return;
-    setSwapRequest({ tripId, formalId, alternateId,
-      formalVersion: formal.updated_at ?? null, alternateVersion: alternate.updated_at ?? null });
+    if (!formal || !alternateStays.length) return;
+    setSwapRequest({ tripId, formalId, formalVersion: formal.updated_at ?? null });
+  }
+
+  function selectSwapAlternate(alternate) {
+    setSwapRequest(current => current?.tripId === tripId && current.alternateId !== alternate.id
+      ? { ...current, alternateId: alternate.id, alternateVersion: alternate.updated_at ?? null }
+      : current);
   }
 
   async function confirmStaySwap(keepFormalDates) {
@@ -482,7 +478,7 @@ export default function AccommodationPanel({
   const detailProps = {
     ...cardProps,
     attachments, enableAttachments, onDeleteAttachment, onOpenAttachment, enableStayPreview,
-    onToggle: toggleStay, swapOptions, onSwap: openStaySwap,
+    onToggle: toggleStay, canSwap: Boolean(onSwap && alternateStays.length), onSwap: openStaySwap,
   };
 
   function renderStayCard(stay) {
@@ -499,8 +495,8 @@ export default function AccommodationPanel({
         enableStayPreview={enableStayPreview} saving={saving} conflict={conflict}
         onKeep={() => setConflict(false)} onLatest={() => closeAccommodationForm(true)}
         onClose={() => closeAccommodationForm()} onSubmit={submit} />}
-      {swapFormal && swapAlternate && <StaySwapDialog key={swapAlternate.id} formal={swapFormal} alternate={swapAlternate}
-        formalStays={formalStays} days={days} saving={isSwapping}
+      {swapFormal && <StaySwapDialog key={swapFormal.id} formal={swapFormal} alternate={swapAlternate}
+        alternates={alternateStays} onSelectAlternate={selectSwapAlternate} formalStays={formalStays} days={days} saving={isSwapping}
         onClose={() => setSwapRequest(null)} onConfirm={confirmStaySwap} />}
       {deleteStay && <StayDeleteDialog stay={deleteStay} deleting={isDeleting}
         onClose={() => setDeleteRequest(null)} onConfirm={confirmStayDelete} />}

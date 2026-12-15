@@ -6,9 +6,9 @@ Updated 2026-12-15. This handoff tracks current work, protected behavior, rollou
 
 Formal and Demo share the updated accommodation editor. The address and Google Maps link share a row, and the calculated night count appears above checkout. Both date fields open the trip calendar across the full control. Dates are optional, stay within the trip's inclusive date range, and allow same-day checkout. Timeline quick creation uses the same date limits. Time fields offer half-hour choices and an unset option, preserving an existing off-grid time until it is changed.
 
-Deleting either stay type now requires confirmation and shows the number of itinerary links that will be removed. The next UI decision is the simplified stay swap: a single alternate picker without a separate date choice. The proposed rule uses the alternate's complete date range when available and inherits the formal stay's dates when the alternate has none. This is a design proposal. The current flow still uses the existing date-choice dialog and atomic swap RPC.
+Deleting either stay type requires confirmation and shows the number of itinerary links that will be removed. The swap button now opens one dialog with a list of alternate stays. When the selected alternate has complete check-in and checkout dates and times and its dates differ, choose between the original formal dates and the alternate dates. If any of those four alternate fields are missing, carry over the original formal dates automatically. The date choice changes dates only; the promoted stay keeps its own check-in and checkout times. The existing atomic swap RPC still validates both versions and handles the swap and link cleanup.
 
-Local verification passed the build and 11 Chromium cases covering accommodation, Timeline quick creation, and the Formal trip header.
+Local verification for the editor passed the build and 11 Chromium cases covering accommodation, Timeline quick creation, and the Formal trip header. The swap follow-up passed the build, five Formal stay unit cases, and 12 targeted Chromium cases including incomplete alternate dates and times and a two-session SQL-backed swap.
 
 ## 2026-12-09 — Issue #75 Formal accommodation
 

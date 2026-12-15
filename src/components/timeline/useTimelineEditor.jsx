@@ -37,6 +37,7 @@ import {
 
 export function useTimelineEditor({
   renderStayControl,
+  getLinkedStay,
   onStartMapSearchReplace,
   alternativeErrorByItem,
   canMutateThisDay,
@@ -81,6 +82,12 @@ export function useTimelineEditor({
   const [mapUrlError, setMapUrlError] = useState("");
   const [isResolvingMapUrl, setIsResolvingMapUrl] = useState(false);
   const [isMapPointExpanded, setIsMapPointExpanded] = useState(false);
+  const [activeVisitSetting, setActiveVisitSetting] = useState(null);
+  const [isSavingStayLink, setIsSavingStayLink] = useState(false);
+  const [staySettingsFooter, setStaySettingsFooter] = useState(null);
+  useEffect(() => {
+    if (!isMapPointExpanded) setActiveVisitSetting(null);
+  }, [isMapPointExpanded]);
   const [durationInput, setDurationInput] = useState("");
   const [isAlternativeEditorOpen, setIsAlternativeEditorOpen] = useState(false);
   const [isAlternativeDeleteConfirmOpen, setIsAlternativeDeleteConfirmOpen] = useState(false);
@@ -441,6 +448,7 @@ export function useTimelineEditor({
         setTimeError("");
         setMapUrlError(mapUrlValidation.errorMessage);
         setIsMapPointExpanded(true);
+        setActiveVisitSetting("map");
         setForm(submittedForm);
         return false;
       }
@@ -541,6 +549,12 @@ export function useTimelineEditor({
       }
     }
     let pendingAlternative = submittedForm.alternative_deleted ? null : submittedForm.alternative_draft;
+    // Older editor drafts could contain only the defaults from opening the backup screen.
+    if (pendingAlternative && !submittedForm.alternative_id &&
+      Object.entries(emptyAlternativeForm(editingItem || submittedForm))
+        .every(([field, value]) => pendingAlternative[field] === value)) {
+      pendingAlternative = null;
+    }
     if (submittedForm.item_type !== "transport" && pendingAlternative) {
       const alternativeDestinationName = String(pendingAlternative.location_name || "").trim();
       if (!alternativeDestinationName) {
@@ -700,7 +714,7 @@ export function useTimelineEditor({
 
   async function submit(event) {
     event.preventDefault();
-    if (isAlternativeEditorOpen) return;
+    if (isAlternativeEditorOpen || isSavingStayLink) return;
     await saveCurrentEditor(new FormData(event.currentTarget));
   }
 
@@ -708,14 +722,25 @@ export function useTimelineEditor({
 
   const isAlternativeEditor = Boolean(isOpen && !isTransportEditor && isAlternativeEditorOpen);
 
-  const activeVisitForm = isAlternativeEditor ? form.alternative_draft || {} : form;
+  const alternativeSeed = useMemo(() => {
+    if (!isAlternativeEditor || form.alternative_draft) return null;
+    const parentItem = editingId ? dayItems.find(item => item.id === editingId) : null;
+    return emptyAlternativeForm(parentItem || form);
+  }, [isAlternativeEditor, editingId, dayItems, form]);
+  const activeVisitForm = isAlternativeEditor ? form.alternative_draft || alternativeSeed : form;
 
   function updateActiveVisitForm(patch) {
-    setForm((current) =>
-      isAlternativeEditor
-        ? { ...current, alternative_draft: { ...(current.alternative_draft || {}), ...patch }, alternative_deleted: false }
-        : { ...current, ...patch },
-    );
+    setForm(current => {
+      if (!isAlternativeEditor) return { ...current, ...patch };
+      const draft = current.alternative_draft || alternativeSeed;
+      if (Object.entries(patch).every(([field, value]) => draft[field] === value)) return current;
+      return {
+        ...current,
+        alternative_draft: { ...draft, ...patch },
+        alternative_deleted: false,
+        alternative_map_url_baseline: current.alternative_draft ? current.alternative_map_url_baseline : draft.map_url,
+      };
+    });
   }
 
   useEffect(() => {
@@ -925,16 +950,6 @@ export function useTimelineEditor({
     : "";
 
   function openAlternativeEditor() {
-    const parentItem = editingId ? dayItems.find((item) => item.id === editingId) : form;
-    if (!form.alternative_draft) {
-      const nextAlternative = emptyAlternativeForm(parentItem || form);
-      setForm({
-        ...form,
-        alternative_draft: nextAlternative,
-        alternative_deleted: false,
-        alternative_map_url_baseline: nextAlternative.map_url || "",
-      });
-    }
     resetAlternativeError(editingId || "new");
     setMapUrlError("");
     setIsMapPointExpanded(false);
@@ -964,10 +979,17 @@ export function useTimelineEditor({
   }
 
   const { renderTransportEditorForm, renderVisitEditorForm } = timelineEditorFields({
-    renderStayControl: (id, placement, draft) => renderStayControl(id, placement, draft, {
+    linkedStayName: getLinkedStay(editingId)?.name,
+    isSavingStayLink,
+    setStaySettingsFooter,
+    activeVisitSetting,
+    setActiveVisitSetting,
+    renderStayControl: (id, draft) => renderStayControl(id, draft, {
+      active: activeVisitSetting === "stay",
+      footer: staySettingsFooter,
+      saving: isSavingStayLink,
+      setSaving: setIsSavingStayLink,
       version: baseUpdatedAt,
-      dirty: hasUnsavedChanges || (disableDraftAutosave && JSON.stringify(form) !== JSON.stringify(formSeed)),
-      close: closeEditor,
     }),
     onCancelMapPointPick,
     onCancelMapSearchReplace,

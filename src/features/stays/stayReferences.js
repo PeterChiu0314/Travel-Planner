@@ -1,5 +1,16 @@
+import { isDateBefore } from "../../lib/tripDateUi.js";
+
 export const stayTypes = { formal: "正式住宿", alternate: "備選住宿" };
 export const bookingStatuses = { unbooked: "尚未預訂", booked: "已預訂" };
+
+export function stayDateErrors(stay, tripStartDate, tripEndDate) {
+  const outsideTrip = date => isDateBefore(date, tripStartDate) || isDateBefore(tripEndDate, date);
+  return {
+    checkInDateError: outsideTrip(stay.check_in_date) ? "入住日期須在旅程日期內。" : "",
+    checkOutDateError: outsideTrip(stay.check_out_date) ? "退房日期須在旅程日期內。"
+      : isDateBefore(stay.check_out_date, stay.check_in_date) ? "退房日期不得早於入住日期。" : "",
+  };
+}
 
 export function linkedStay(stays, itemId) {
   return stays.find(stay => stay.itinerary_stay_links?.some(link => link.itinerary_item_id === itemId));

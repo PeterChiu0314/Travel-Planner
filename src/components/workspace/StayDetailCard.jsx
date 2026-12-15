@@ -4,7 +4,6 @@ import { bookingStatuses, stayNightCount } from "../../features/stays/stayRefere
 import { money } from "../../lib/budgetFinance.js";
 import { dateToInputValue, formatTimeDisplay } from "../../lib/displayFormat.js";
 import { notify } from "../../lib/notifications.js";
-import MenuSelect from "../MenuSelect.jsx";
 import { useSiteDialog } from "../SiteDialog.jsx";
 import { WorkspaceActions } from "./TravelWorkspace.jsx";
 
@@ -163,7 +162,7 @@ function AttachmentList({ attachments, canEdit, onDelete, onOpen }) {
 }
 
 export default function StayDetailCard({
-  id, stay, linkedExpense, colors, expanded, selected, onToggle, onEdit, onDelete, canEdit, enableStayPreview, swapOptions, onSwap,
+  id, stay, linkedExpense, colors, expanded, selected, onToggle, onEdit, onDelete, canEdit, enableStayPreview, canSwap: hasSwapCandidate, onSwap,
   ...detailProps
 }) {
   const titleId = `${id}-title`;
@@ -171,7 +170,7 @@ export default function StayDetailCard({
   const nights = stayNightCount(stay);
   const bookingStatus = bookingStatuses[stay.booking_status] ||
     (enableStayPreview ? bookingStatuses.unbooked : "訂房狀態未設定");
-  const canSwap = canEdit && swapOptions.length > 0;
+  const canSwap = canEdit && hasSwapCandidate;
 
   return (
     <article className="accommodation-detail" id={id} tabIndex={-1} aria-labelledby={titleId}
@@ -205,9 +204,8 @@ export default function StayDetailCard({
           </button>
         </h3>
         {expanded && <div className="stay-formal-actions">
-          {canSwap && <MenuSelect className="stay-swap-trigger" label="切換住宿" value="" options={swapOptions}
-            popupAlign="end" popupWidth={320} onValueChange={alternateId => onSwap(stay.id, alternateId)}
-            triggerTitle="切換住宿" triggerContent={<ArrowLeftRight size={15} aria-hidden="true" />} />}
+          {canSwap && <button type="button" className="stay-swap-trigger" title="切換住宿" aria-label="切換住宿"
+            aria-haspopup="dialog" onClick={() => onSwap(stay.id)}><ArrowLeftRight size={15} aria-hidden="true" /></button>}
           <WorkspaceActions name={stay.name} disabled={!canEdit}
             onEdit={() => onEdit(stay)} onDelete={() => onDelete(stay.id)} />
         </div>}

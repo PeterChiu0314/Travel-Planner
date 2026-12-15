@@ -1,32 +1,34 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Bed, ChevronRight, Ellipsis, Plus, X } from "lucide-react";
-import { rankedStays, stayDateLabel, stayMatchScore } from "../../features/stays/stayReferences.js";
-import { WorkspaceSearch } from "../workspace/TravelWorkspace.jsx";
+import { Check, Plus } from "lucide-react";
+import { rankedStays, stayDateErrors, stayDateLabel } from "../../features/stays/stayReferences.js";
+import { StayDateTimeFields, StayDialog } from "../workspace/StayEditorDialog.jsx";
 import "./stay-link.css";
 
-const fields = [
-  ["name", "住宿名稱", "text"], ["address", "地址", "text"],
-  ["check_in_date", "入住日期", "date"], ["check_out_date", "退房日期", "date"],
-  ["check_in_time", "入住時間", "time"], ["check_out_time", "退房時間", "time"],
-];
+function newStayDraft(item) {
+  return { name: item.location_name || item.title || "", address: item.address || "" };
+}
 
-function StayPicker({ item, stay, stays, date, tripStartDate, tripEndDate, onSave, close, disabled, unlink }) {
-  const dialog = useRef(null);
-  const [baseline] = useState(() => ({ item, stayId: stay?.id || null, stayName: stay?.name }));
-  const [selection, setSelection] = useState(() => stay?.id || rankedStays(stays, item, date, "")[0]?.id || null);
-  const [search, setSearch] = useState("");
-  const [draft, setDraft] = useState(null);
+function CreateStayDialog({ item, stay, tripStartDate, tripEndDate, onSave, close, disabled }) {
+  const nameInput = useRef(null);
+  const [baseline] = useState(() => ({ item, stayId: stay?.id || null }));
+  const [draft, setDraft] = useState(() => newStayDraft(item));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  useEffect(() => { const el = dialog.current; el.showModal(); return () => el.close(); }, []);
+  const dateErrors = stayDateErrors(draft, tripStartDate, tripEndDate);
 
-  async function save(stayId, newStay = null) {
-    if (disabled || busy) return;
+  function update(field, value) {
+    setDraft(current => ({ ...current, [field]: value }));
+  }
+
+  async function save(event) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (disabled || busy || dateErrors.checkInDateError || dateErrors.checkOutDateError) return;
     setBusy(true);
     setError("");
     try {
-      const result = await onSave(baseline.item, baseline.stayId, stayId, newStay);
+      const result = await onSave(baseline.item, baseline.stayId, null, draft);
       if (result?.ok) close();
       else setError(result?.error?.message || "儲存失敗，請重新選擇。");
     } catch (err) {
@@ -36,84 +38,71 @@ function StayPicker({ item, stay, stays, date, tripStartDate, tripEndDate, onSav
     }
   }
 
-  const choices = rankedStays(stays, item, date, search);
-  const title = unlink ? "解除住宿關聯？" : draft ? "新增住宿並關聯" : "關聯住宿";
-  const cancel = <button className="ghost-button compact" type="button" disabled={busy} onClick={close}>取消</button>;
-  return createPortal(
-    <dialog className="stay-picker" ref={dialog} aria-label={title}
-      onClick={event => event.stopPropagation()} onCancel={event => { event.preventDefault(); if (!busy) close(); }}>
-      <header><h3>{title}</h3><button className="mini-button" type="button" disabled={busy} aria-label="關閉" onClick={close}><X size={18} /></button></header>
-      {unlink ? <>
-        <p>這張行程卡與「{baseline.stayName}」的關聯將解除。</p>
-        <footer>{cancel}<button className="primary-button compact" type="button" disabled={disabled || busy} onClick={() => save(null)}>解除關聯</button></footer>
-      </> : draft ? <form onSubmit={event => { event.preventDefault(); event.stopPropagation(); void save(null, draft); }}>
-        <div className="stay-picker-fields">{fields.map(([key, label, type]) => (
-          <label key={key}>
-            <span>{label}{key === "name" ? <span className="stay-required" aria-hidden="true"> *</span> : <small>（選填）</small>}</span>
-            <input type={type} required={key === "name"} value={draft[key] || ""}
-              min={key === "check_out_date" ? draft.check_in_date || tripStartDate || undefined
-                : key === "check_in_date" ? tripStartDate || undefined : undefined}
-              max={type === "date" ? tripEndDate || undefined : undefined}
-              onChange={event => setDraft({ ...draft, [key]: event.target.value })} />
-          </label>
-        ))}</div>
-        <p className="stay-picker-note">其他資訊可到住宿頁編輯。</p>
-        <footer>{cancel}<button className="primary-button compact" disabled={disabled || busy || !draft.name.trim()}>儲存並關聯</button></footer>
-      </form> : <>
-        <WorkspaceSearch label="搜尋住宿" placeholder="搜尋住宿名稱或地址" value={search} onChange={setSearch} />
-        <div className="stay-picker-list" role="radiogroup" aria-label="選擇住宿">
-          {!choices.length && <p>{search ? "沒有符合條件的住宿" : "尚無住宿"}</p>}
-          {choices.map(option => <label key={option.id}>
-            <input type="radio" name="stay-choice" checked={selection === option.id} disabled={disabled || busy}
-              onChange={() => setSelection(option.id)} />
-            <span><strong>{option.name}</strong>
-              <small>{stayDateLabel(option)}{option.address && ` · ${option.address}`}</small>
-              {stayMatchScore(option, item, date) === 2 && <small className="stay-match">日期與地點相符</small>}
-            </span>
-          </label>)}
-        </div>
-        <footer>
-          <button className="stay-add" type="button" disabled={disabled || busy} onClick={() => {
-            setError("");
-            setDraft({ name: item.location_name || item.title || "", address: item.address || "" });
-          }}><Plus size={17} aria-hidden="true" />新增住宿並關聯</button>
-          {cancel}
-          <button className="primary-button compact" type="button" disabled={disabled || busy || !choices.some(option => option.id === selection)}
-            onClick={() => save(selection)}>確認關聯</button>
-        </footer>
-      </>}
+  return <StayDialog className="stay-editor-form stay-quick-create" title="新增住宿並關聯"
+    initialFocus={nameInput} saving={busy} submitDisabled={disabled || !draft.name.trim()}
+    submitLabel={busy ? "儲存中" : "儲存並關聯"} onClose={close} onSubmit={save}>
+    <section className="stay-editor-section">
+      <label>住宿名稱 <span className="stay-required" aria-hidden="true">*</span>
+        <input ref={nameInput} aria-label="住宿名稱" required value={draft.name}
+          onChange={event => update("name", event.target.value)} />
+      </label>
+      <label>地址（選填）
+        <input value={draft.address} onChange={event => update("address", event.target.value)} />
+      </label>
+      <StayDateTimeFields form={draft} tripStartDate={tripStartDate} tripEndDate={tripEndDate}
+        {...dateErrors} onChange={update} />
+      <p className="stay-quick-create-note">其他資訊可到住宿頁編輯。</p>
       {error && <p className="inline-error" role="alert">{error}</p>}
-    </dialog>, document.body,
-  );
+    </section>
+  </StayDialog>;
 }
 
-export default function StayLinkControl({ item, stay, stays, date, tripStartDate, tripEndDate, onSave, onView, disabled, placement }) {
-  const [dialog, setDialog] = useState(null);
-  const menu = useRef(null);
+function InlineStayPicker({ item, stay, stays, date, disabled, onSave }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const pending = useRef(false);
+  const choices = rankedStays(stays, item, date, "");
 
-  function openPicker(mode) {
-    menu.current?.removeAttribute("open");
-    setDialog(mode);
+  async function toggle(optionId) {
+    if (disabled || pending.current) return;
+    pending.current = true;
+    setBusy(true);
+    setError("");
+    const currentId = stay?.id || null;
+    try {
+      const result = await onSave(item, currentId, currentId === optionId ? null : optionId, null);
+      if (!result?.ok) setError(result?.error?.message || "關聯更新失敗，請再試一次。");
+    } catch (err) {
+      setError(err.message || "關聯更新失敗，請再試一次。");
+    } finally {
+      pending.current = false;
+      setBusy(false);
+    }
   }
 
-  return <div className="stay-link-control" data-placement={placement} onClick={event => event.stopPropagation()}>
-    <span className="stay-link-label"><Bed size={17} aria-hidden="true" />關聯住宿</span>
-    {stay ? <>
-      <strong className="stay-link-name">{stay.name}</strong>
-      <button type="button" className="stay-link-action" onClick={() => onView(stay.id)}>查看住宿 <ChevronRight size={15} aria-hidden="true" /></button>
-      {!disabled && placement !== "collapsed" && <details className="stay-link-menu" ref={menu}
-        onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false; }}
-        onKeyDown={event => { if (event.key === "Escape") { menu.current.open = false; menu.current.querySelector("summary").focus(); } }}>
-        <summary className="mini-button" aria-label="住宿關聯選項"><Ellipsis size={17} aria-hidden="true" /></summary>
-        <div>
-          <button type="button" onClick={() => openPicker("select")}>變更關聯</button>
-          <button type="button" onClick={() => openPicker("unlink")}>解除關聯</button>
-        </div>
-      </details>}
-    </> : <button className="stay-link-action" type="button" disabled={disabled} onClick={() => openPicker("select")}>
-      選擇住宿 <ChevronRight size={15} aria-hidden="true" />
-    </button>}
-    {dialog && <StayPicker {...{ item, stay, stays, date, tripStartDate, tripEndDate, onSave, disabled }}
-      unlink={dialog === "unlink"} close={() => setDialog(null)} />}
+  return <div className="stay-picker-inline">
+    <div className="stay-choice-scroll" role="group" aria-label="選擇住宿" aria-busy={busy}
+      style={{ "--stay-visible-choices": Math.max(1, Math.min(choices.length, 4)) }}>
+      {!choices.length && <p>尚無住宿</p>}
+      {choices.map(option => {
+        const selected = stay?.id === option.id;
+        return <button className="stay-choice-row" key={option.id} type="button" aria-pressed={selected}
+          disabled={disabled} aria-disabled={busy || undefined} onClick={() => void toggle(option.id)}>
+          <span className="stay-choice-check" aria-hidden="true">{selected && <Check size={11} />}</span>
+          <span className="stay-choice-detail"><span title={option.name}>{option.name}</span><small>{stayDateLabel(option)}</small></span>
+        </button>;
+      })}
+    </div>
+    {error && <p className="inline-error" role="alert">{error}</p>}
   </div>;
+}
+
+export default function StayLinkControl({ item, stay, stays, date, tripStartDate, tripEndDate, onSave, disabled, footer, saving }) {
+  const [creating, setCreating] = useState(false);
+  return <>
+    <InlineStayPicker {...{ item, stay, stays, date, onSave, disabled }} />
+    {footer && createPortal(<button className="visit-settings-add-stay" type="button" disabled={disabled || saving}
+      onClick={() => setCreating(true)}><Plus size={15} aria-hidden="true" />新增住宿</button>, footer)}
+    {creating && <CreateStayDialog {...{ item, stay, tripStartDate, tripEndDate, onSave, disabled }} close={() => setCreating(false)} />}
+  </>;
 }

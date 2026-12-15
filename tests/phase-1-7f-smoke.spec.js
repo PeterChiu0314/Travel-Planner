@@ -73,11 +73,13 @@ async function openDemoNewVisitForm(page, title, startTime, endTime) {
   const form = page.locator(".timeline-day-column.active .item-form:not(.transport-editor-form)");
   await expect(form.locator(".form-mode-label")).toHaveText("新增行程");
   await form.locator('input[name="location_name"]').fill(title);
-  await form.getByRole("button", { name: "更多設定" }).click();
+  await form.getByRole("button", { name: "更多設定", exact: true }).click();
+  await form.getByRole("button", { name: /^地圖點位/ }).click();
   const mapUrlInput = form.locator('.visit-map-url-editor input[name="map_url"]');
   await mapUrlInput.fill("https://www.google.com/maps?q=25.033,121.5654");
   await mapUrlInput.blur();
-  await form.getByRole("button", { name: "更多設定" }).click();
+  await form.getByRole("button", { name: "返回更多設定", exact: true }).click();
+  await form.getByRole("button", { name: "更多設定", exact: true }).click();
   await expect(form.locator(".visit-map-url-editor")).toHaveCount(0);
   if (startTime !== null) await setTimelineTime(form, "start_time", startTime);
   if (endTime !== null) await setTimelineTime(form, "end_time", endTime);
@@ -536,7 +538,7 @@ test("Phase 5.9 visit editor keeps the compact layout and normalizes linked time
   await expect(durationInput).toHaveValue("1小時");
   await expect(form.locator('input[name="end_time"]')).toHaveValue("11:00");
 
-  await expect(form.getByRole("button", { name: "更多設定" })).toBeVisible();
+  await expect(form.getByRole("button", { name: "更多設定", exact: true })).toBeVisible();
   await expect(form.getByRole("button", { name: "調整點位" })).toHaveCount(0);
   await expect(form.getByRole("button", { name: "搜尋替換" })).toHaveCount(0);
   await expect(form.locator(".visit-maps-link")).toContainText("Google Map");
@@ -582,12 +584,18 @@ test("Phase 5.9 visit editor keeps the compact layout and normalizes linked time
   await expect(visitNote).not.toHaveValue("");
   await expect(visitNoteLabel).toHaveCSS("font-size", "11px");
   await expect(form.locator('.visit-map-url-editor input[name="map_url"]')).toHaveCount(0);
-  await form.getByRole("button", { name: "更多設定" }).click();
+  await form.getByRole("button", { name: "更多設定", exact: true }).click();
+  const save = form.getByRole("button", { name: "儲存", exact: true });
+  const footerOffset = () => save.evaluate(button => button.getBoundingClientRect().top - button.form.getBoundingClientRect().top);
+  const listOffset = await footerOffset();
+  await form.getByRole("button", { name: /^地圖點位/ }).click();
+  expect(await footerOffset()).toBeCloseTo(listOffset, 0);
   await expect(form.getByRole("button", { name: "調整點位" })).toBeVisible();
   await expect(form.getByRole("button", { name: "搜尋替換" })).toBeVisible();
   await expect(form.getByRole("button", { name: "調整點位" })).toHaveCSS("font-weight", "500");
   await expect(form.getByRole("button", { name: "搜尋替換" })).toHaveCSS("font-weight", "500");
-  await expect(form.locator(".visit-settings-heading .lucide-map-pin")).toHaveCount(1);
+  await expect(form.getByRole("button", { name: "返回更多設定" })).toBeFocused();
+  await expect(form.getByRole("navigation", { name: "設定路徑" }).getByRole("heading", { name: "地圖點位" })).toHaveAttribute("aria-current", "page");
   await expect(form.locator(".visit-map-point-actions .lucide-map-pin-pen")).toHaveCount(1);
   await expect(form.locator(".visit-map-point-actions .lucide-search")).toHaveCount(1);
   const mapUrlInput = form.locator('.visit-map-url-editor input[name="map_url"]');
@@ -606,6 +614,11 @@ test("Phase 5.9 visit editor keeps the compact layout and normalizes linked time
   await expect(form.locator(".visit-map-url-error")).toBeVisible();
   const invalidMapUrlBox = await mapUrlField.boundingBox();
   expect(invalidMapUrlBox).toEqual(mapUrlBox);
+  await form.getByRole("button", { name: "返回更多設定" }).click();
+  await expect(form.getByRole("button", { name: /^地圖點位.*請檢查連結/ })).toBeFocused();
+  await form.getByRole("button", { name: /^地圖點位/ }).click();
+  await expect(mapUrlInput).toHaveValue("https://www.google.com/maps/place/not-a-coordinate");
+  await expect(form.locator(".visit-map-url-error")).toBeVisible();
   await expect(form.getByRole("button", { name: "套用" })).toHaveCount(0);
   expect(await form.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
   expect(failures).toEqual([]);
@@ -770,6 +783,22 @@ test("Phase 5.8 Timeline cards stage focus before expansion and reset across mar
   expect(failures).toEqual([]);
 });
 
+test("opening and leaving an untouched backup does not block saving the main itinerary", async ({ page }) => {
+  await page.goto("/demo/timeline");
+  const visit = page.locator("article.timeline-item").filter({ has: page.getByRole("heading", { name: "八坂神社", exact: true }) });
+  await visit.getByTitle("編輯", { exact: true }).click();
+  const form = page.locator(".timeline-day-column.active .item-form");
+  await form.getByRole("textbox", { name: "備註", exact: true }).fill("保留主行程備註");
+  await form.getByRole("button", { name: "更多設定", exact: true }).click();
+  await form.getByRole("button", { name: /建立備案/ }).click();
+  await expect(form.getByRole("textbox", { name: "備案目的地" })).toHaveValue("");
+  await form.getByRole("button", { name: "返回主行程" }).click();
+  await form.getByRole("button", { name: "儲存", exact: true }).click();
+  await expect(form).toHaveCount(0);
+  await expect(visit).toContainText("保留主行程備註");
+  await expect(visit.locator(".item-meta")).not.toContainText("備案");
+});
+
 test("visit editor stages alternative changes and saves them with the main itinerary", async ({ page }) => {
   const failures = collectConsoleFailures(page);
   const supabaseRequests = collectSupabaseRequests(page);
@@ -787,10 +816,8 @@ test("visit editor stages alternative changes and saves them with the main itine
   await visit.getByTitle("編輯").click();
   let form = page.locator(".timeline-day-column.active .item-form:not(.transport-editor-form)");
   await form.locator('input[name="location_name"]').fill("主行程 E");
-  await form.getByRole("button", { name: "更多設定" }).click();
-  await expect(form.locator(".visit-settings-heading")).toHaveText(["地圖點位", "備案"]);
-  await expect(form.locator(".visit-alternative-create-summary")).toHaveCSS("height", "28px");
-  await expect(form.locator(".visit-alternative-create-summary .lucide-chevron-right")).toHaveCount(1);
+  await form.getByRole("button", { name: "更多設定", exact: true }).click();
+  await expect(form.locator(".visit-settings-row strong")).toHaveText(["地圖點位", "關聯住宿", "備案"]);
   await form.getByRole("button", { name: "建立備案" }).click();
 
   await expect(form.locator(".form-mode-label")).toHaveText("新增備案");
@@ -813,14 +840,10 @@ test("visit editor stages alternative changes and saves them with the main itine
 
   await expect(form.locator(".form-mode-label")).toHaveText("編輯行程");
   await expect(form.locator('input[name="location_name"]')).toHaveValue("主行程 E");
-  await form.getByRole("button", { name: "更多設定" }).click();
-  await expect(form.locator(".visit-alternative-summary")).toContainText(/・ 備案 F$/);
-  await expect(form.locator(".visit-alternative-settings .lucide-files")).toHaveCount(1);
-  await expect(form.locator(".visit-alternative-summary")).toHaveCSS("height", "28px");
-  await expect(form.locator(".visit-alternative-summary")).toHaveCSS("font-size", "13px");
-  await expect(form.locator(".visit-alternative-summary .lucide-chevron-right")).toHaveCount(1);
+  await form.getByRole("button", { name: "更多設定", exact: true }).click();
+  await expect(form.getByRole("button", { name: /^備案/ })).toContainText(/・ 備案 F$/);
   await expect(form.getByRole("button", { name: "刪除備案" })).toHaveCount(0);
-  await form.locator(".visit-alternative-summary").click();
+  await form.getByRole("button", { name: /^備案/ }).click();
   await expect(form.locator(".form-mode-label")).toHaveText("新增備案");
   await expect(form.getByRole("textbox", { name: "備案目的地" })).toHaveValue("備案 F");
   await form.getByRole("textbox", { name: "Google Maps URL" }).fill("https://www.google.com/maps/place/not-a-coordinate");
@@ -923,8 +946,8 @@ test("visit editor stages alternative changes and saves them with the main itine
   await alternativeBlock.evaluate((element) => { element.style.width = ""; });
   await visit.getByTitle("編輯").click();
   form = page.locator(".timeline-day-column.active .item-form:not(.transport-editor-form)");
-  await form.getByRole("button", { name: "更多設定" }).click();
-  await form.locator(".visit-alternative-summary").click();
+  await form.getByRole("button", { name: "更多設定", exact: true }).click();
+  await form.getByRole("button", { name: /^備案/ }).click();
   await expect(form.locator(".form-mode-label")).toHaveText("編輯備案");
   const editorDeleteButton = form.getByRole("button", { name: "刪除備案" });
   const editorReturnButton = form.getByRole("button", { name: "返回主行程" });
@@ -938,7 +961,7 @@ test("visit editor stages alternative changes and saves them with the main itine
   await expect(alternativeDeleteDialog).toBeVisible();
   await alternativeDeleteDialog.getByRole("button", { name: "刪除備案" }).click();
   await expect(form.locator(".form-mode-label")).toHaveText("編輯行程");
-  await form.getByRole("button", { name: "更多設定" }).click();
+  await form.getByRole("button", { name: "更多設定", exact: true }).click();
   await expect(form.getByRole("button", { name: "建立備案" })).toBeVisible();
   await form.getByRole("button", { name: "儲存", exact: true }).click();
   await expect(form).toHaveCount(0);
@@ -964,7 +987,7 @@ test("alternative switch preserves slot order, time, transports, and Fixed prote
   await visit.click();
   await visit.getByTitle("編輯").click();
   let form = page.locator(".timeline-day-column.active .item-form:not(.transport-editor-form)");
-  await form.getByRole("button", { name: "更多設定" }).click();
+  await form.getByRole("button", { name: "更多設定", exact: true }).click();
   await form.getByRole("button", { name: "建立備案" }).click();
   await form.getByRole("textbox", { name: "備案目的地" }).fill("備案停車場");
   await form.getByRole("textbox", { name: "備註" }).fill("原子交換測試");

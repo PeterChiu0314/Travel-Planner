@@ -8,6 +8,7 @@ import { bookingStatuses, stayDateLabel, stayNightCount, stayTypes } from "../..
 import { dateToInputValue, formatTimeDisplay } from "../../lib/displayFormat.js";
 import { minutesToTimeValue } from "../../lib/timelineTime.js";
 import { formatHeaderDate, isDateBefore, parseDateOnly, startOfMonth } from "../../lib/tripDateUi.js";
+import "./stay-workspace.css";
 
 const builtInAmenities = ["含早餐", "行李寄放", "Wi-Fi", "自助入住", "免費停車", "洗衣設備", "溫泉", "廚房"];
 const paymentStatuses = { unpaid: "未付款", partial: "部分付款", paid: "已付款" };
@@ -97,7 +98,7 @@ function StayChoices({ label, help, name, value, options, onChange }) {
   </fieldset>;
 }
 
-function StayDialog({ title, submitLabel, formRef, initialFocus, saving, className = "", onClose, onSubmit, children }) {
+export function StayDialog({ title, headerExtra, submitLabel, formRef, initialFocus, saving, submitDisabled = false, className = "", onClose, onSubmit, children }) {
   const titleId = useId();
   const closeButton = useRef(null);
   useEffect(() => {
@@ -129,14 +130,14 @@ function StayDialog({ title, submitLabel, formRef, initialFocus, saving, classNa
       <form ref={formRef} className={`accommodation-form stay-editor ${className}`} role="dialog" aria-modal="true"
         aria-labelledby={titleId} autoComplete="off" onSubmit={onSubmit} onKeyDown={handleKey}>
         <header className="stay-editor-header">
-          <h2 id={titleId}>{title}</h2>
+          <div className="stay-dialog-title"><h2 id={titleId}>{title}</h2>{headerExtra}</div>
           <button ref={closeButton} type="button" className="mini-button" aria-label="關閉住宿表單"
             disabled={saving} onClick={onClose}><X size={19} /></button>
         </header>
         <div className="stay-editor-body">{children}</div>
         <footer className="stay-editor-footer">
           <button className="ghost-button compact" type="button" onClick={onClose} disabled={saving}>取消</button>
-          <button className="primary-button compact" type="submit" disabled={saving}>{submitLabel}</button>
+          <button className="primary-button compact" type="submit" disabled={saving || submitDisabled}>{submitLabel}</button>
         </footer>
       </form>
     </div>, document.body,
@@ -175,10 +176,15 @@ export function StayDeleteDialog({ stay, deleting, onClose, onConfirm }) {
   );
 }
 
-export function StaySwapDialog({ formal, alternate, formalStays, days, saving, onClose, onConfirm }) {
+export function StaySwapDialog({ formal, alternate, alternates, onSelectAlternate, formalStays, days, saving, onClose, onConfirm }) {
   const [dateChoice, setDateChoice] = useState("alternate");
-  const keepFormalDates = dateChoice === "formal";
-  const datesDiffer = ["check_in_date", "check_out_date"].some(field => (formal[field] || "") !== (alternate[field] || ""));
+  const [showHelp, setShowHelp] = useState(false);
+  const helpId = useId();
+  const hasCompleteAlternateStay = timeFields.every(([, dateField, timeField]) =>
+    Boolean(alternate?.[dateField] && alternate?.[timeField]));
+  const datesDiffer = Boolean(alternate && (formal.check_in_date !== alternate.check_in_date ||
+    formal.check_out_date !== alternate.check_out_date));
+  const keepFormalDates = !hasCompleteAlternateStay || dateChoice === "formal";
   const newFormalDates = keepFormalDates ? formal : alternate;
   const coversNight = (stay, day) => stay.check_in_date && stay.check_out_date &&
     stay.check_in_date <= day && day < stay.check_out_date;
@@ -188,21 +194,47 @@ export function StaySwapDialog({ formal, alternate, formalStays, days, saving, o
     !remainingStays.some(stay => coversNight(stay, day)));
   const nightLabels = vacantNights.map(day => day.slice(5).replace("-", "/"));
 
-  return <StayDialog className="stay-swap-dialog" title="切換住宿" submitLabel={saving ? "切換中" : "確認切換"} saving={saving} onClose={onClose}
-    onSubmit={event => { event.preventDefault(); onConfirm(keepFormalDates); }}>
-    <div className="stay-swap-comparison stay-editor-section">
-      <div><span>移為備選</span><strong>{formal.name}</strong><p>{stayDateLabel(formal)}</p></div>
-      <div><span>改為正式</span><strong>{alternate.name}</strong><p>{stayDateLabel(alternate)}</p></div>
+  return <StayDialog className="stay-swap-dialog" title="切換住宿" headerExtra={<div className="stay-swap-help-wrap" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setShowHelp(false); }} onKeyDown={event => { if (event.key === "Escape" && showHelp) { event.preventDefault(); event.stopPropagation(); setShowHelp(false); event.currentTarget.querySelector("button")?.focus(); } }}>
+    <button type="button" className="stay-swap-help" aria-label="切換住宿說明" aria-expanded={showHelp} aria-controls={showHelp ? helpId : undefined} onClick={() => setShowHelp(open => !open)}><CircleHelp size={17} /></button>
+    {showHelp && <div id={helpId} className="stay-swap-help-panel" role="dialog" aria-label="切換住宿說明"><header><strong>切換住宿說明</strong><button type="button" aria-label="關閉切換住宿說明" onClick={() => setShowHelp(false)}><X size={16} /></button></header><p>原正式住宿會移為備選。兩筆住宿會解除行程與支出關聯，並清空參考總額。原行程和支出仍會保留。</p></div>}
+  </div>} submitLabel={saving ? "切換中" : "確認切換"}
+    saving={saving} submitDisabled={!alternate} onClose={onClose}
+    onSubmit={event => { event.preventDefault(); if (alternate && !saving) onConfirm(keepFormalDates); }}>
+    <div className="stay-swap-current stay-editor-section">
+      <div><span>目前的正式住宿</span><strong>{formal.name}</strong></div>
+      <span>{stayDateLabel(formal)}</span>
     </div>
-    {datesDiffer && <section className="stay-editor-section stay-swap-dates">
-      <StayChoices label="切換後的入住／退房日期" name="stay-swap-dates" value={dateChoice}
-        options={{ alternate: "使用備選日期", formal: "沿用原正式住宿日期" }} onChange={setDateChoice} />
-      {nightLabels.length > 0 && <p>切換後 {nightLabels.join("、")} 晚尚無正式住宿（共 {nightLabels.length} 晚）。</p>}
-      {alternate.booking_status === "booked" && <p>備選住宿已預訂，建議使用原訂房日期。</p>}
+    <div className="stay-editor-section">
+      <fieldset className="stay-swap-list" disabled={saving}>
+        <legend>切換為</legend>
+        {alternates.map(stay => <label className="stay-swap-option" key={stay.id}>
+          <input type="radio" name="stay-swap-alternate" checked={alternate?.id === stay.id} onChange={() => {
+            onSelectAlternate(stay);
+            setDateChoice("alternate");
+          }} />
+          <span><strong>{stay.name}</strong><small>{stayDateLabel(stay)}</small></span>
+        </label>)}
+      </fieldset>
+    </div>
+    {alternate && <section className="stay-editor-section stay-swap-dates">
+      {hasCompleteAlternateStay && datesDiffer ? (
+        <fieldset className="stay-swap-list stay-swap-date-options" disabled={saving}>
+          <legend>切換後的日期</legend>
+          {[["formal", "沿用原正式住宿日期", formal], ["alternate", "使用備選日期", alternate]].map(([value, label, stay]) =>
+            <label className="stay-swap-option" key={value}>
+              <input type="radio" name="stay-swap-dates" aria-label={label} aria-describedby={`${helpId}-${value}`}
+                checked={dateChoice === value} onChange={() => setDateChoice(value)} />
+              <span><strong>{label}</strong><small id={`${helpId}-${value}`}>{stayDateLabel(stay)}</small></span>
+            </label>
+          )}
+        </fieldset>
+      ) : <div className="stay-swap-date-summary">
+        <strong>{keepFormalDates ? "沿用原正式住宿日期" : "切換後的日期"}</strong>
+        <span>{stayDateLabel(newFormalDates)}</span>
+      </div>}
+      {nightLabels.length > 0 && <p role="status">切換後 {nightLabels.join("、")} 晚尚無正式住宿（共 {nightLabels.length} 晚）。</p>}
+      {datesDiffer && hasCompleteAlternateStay && alternate.booking_status === "booked" && <p>備選住宿已預訂，建議使用原訂房日期。</p>}
     </section>}
-    <div className="stay-editor-section stay-swap-note">
-      <p>兩筆住宿的價格欄位與行程關聯會清空。原有支出保留在預算頁。</p>
-    </div>
   </StayDialog>;
 }
 
@@ -241,16 +273,41 @@ function StayAmenities({ selected, onChange }) {
   </section>;
 }
 
+export function StayDateTimeFields({ form, tripStartDate, tripEndDate, checkInDateError, checkOutDateError, onChange }) {
+  const dateErrorId = useId();
+  const earliestCheckout = !checkInDateError && form.check_in_date ? form.check_in_date : tripStartDate;
+  const nights = stayNightCount(form);
+  return <>
+    <div className="stay-editor-time-groups">
+      {timeFields.map(([label, dateField, timeField]) => {
+        const isCheckout = dateField === "check_out_date";
+        const error = isCheckout ? checkOutDateError : checkInDateError;
+        return <fieldset key={label}>
+          <legend>{label}</legend>
+          <div className="stay-editor-time-fields">
+            <StayDateField label={`${label}日期`} value={form[dateField]} maxDate={tripEndDate}
+              minDate={isCheckout ? earliestCheckout : tripStartDate} isCheckout={isCheckout}
+              errorId={error ? `${dateErrorId}-${dateField}` : undefined}
+              onChange={value => onChange(dateField, value)} />
+            <MenuSelect label={`${label}時間`} value={formatTimeDisplay(form[timeField])}
+              options={stayTimeOptions} onValueChange={value => onChange(timeField, value)} />
+          </div>
+        </fieldset>;
+      })}
+      <output className="stay-editor-nights" aria-label="住宿晚數">{nights === null ? "" : `共 ${nights} 晚`}</output>
+    </div>
+    {checkInDateError && <p id={`${dateErrorId}-check_in_date`} className="stay-editor-date-error" role="alert">{checkInDateError}</p>}
+    {checkOutDateError && <p id={`${dateErrorId}-check_out_date`} className="stay-editor-date-error" role="alert">{checkOutDateError}</p>}
+  </>;
+}
+
 export default function StayEditorDialog({
   form, setForm, formRef, editing, enableStayPreview, tripStartDate, tripEndDate, checkInDateError, checkOutDateError,
   expensesById, canLinkExpenses, linkedExpenseId,
   conflict, saving, onKeep, onLatest, onClose, onSubmit,
 }) {
   const nameInput = useRef(null);
-  const dateErrorId = useId();
-  const earliestCheckout = !checkInDateError && form.check_in_date ? form.check_in_date : tripStartDate;
   const isAlternate = enableStayPreview && form.stay_type === "alternate";
-  const nights = stayNightCount(form);
   const expenseId = form.expense_id ?? linkedExpenseId;
   const expenses = [...expensesById.values()].sort((a, b) => Number(b.category === "住宿") - Number(a.category === "住宿"));
   const expenseOptions = [
@@ -282,24 +339,8 @@ export default function StayEditorDialog({
           help="正式住宿會顯示在住宿時間軸，備選住宿可用來比較。"
           onChange={value => update("stay_type", value)} />}
       </div>
-      <div className="stay-editor-time-groups">
-        {timeFields.map(([label, dateField, timeField]) => <fieldset key={label}>
-          <legend>{label}</legend>
-          <div className="stay-editor-time-fields">
-            <StayDateField label={`${label}日期`} value={form[dateField]} maxDate={tripEndDate}
-              minDate={dateField === "check_out_date" ? earliestCheckout : tripStartDate}
-              isCheckout={dateField === "check_out_date"} errorId={
-                (dateField === "check_out_date" ? checkOutDateError : checkInDateError) ? `${dateErrorId}-${dateField}` : undefined
-              }
-              onChange={value => update(dateField, value)} />
-            <MenuSelect label={`${label}時間`} value={formatTimeDisplay(form[timeField])}
-              options={stayTimeOptions} onValueChange={value => update(timeField, value)} />
-          </div>
-        </fieldset>)}
-        <output className="stay-editor-nights" aria-label="住宿晚數">{nights === null ? "" : `共 ${nights} 晚`}</output>
-      </div>
-      {checkInDateError && <p id={`${dateErrorId}-check_in_date`} className="stay-editor-date-error" role="alert">{checkInDateError}</p>}
-      {checkOutDateError && <p id={`${dateErrorId}-check_out_date`} className="stay-editor-date-error" role="alert">{checkOutDateError}</p>}
+      <StayDateTimeFields form={form} tripStartDate={tripStartDate} tripEndDate={tripEndDate}
+        checkInDateError={checkInDateError} checkOutDateError={checkOutDateError} onChange={update} />
     </section>
     <section className="stay-editor-section">
       <div className="stay-editor-grid">
