@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { CalendarDays, Check, CircleHelp, Plus, X } from "lucide-react";
+import { CalendarDays, CalendarX, Check, CircleHelp, Plus, X } from "lucide-react";
 import ConflictNotice from "../ConflictNotice.jsx";
 import MenuSelect from "../MenuSelect.jsx";
 import { TripCalendarMonth } from "../trip/TripDateRangeSelector.jsx";
@@ -76,17 +76,53 @@ function StayDateField({ label, value, minDate, maxDate, isCheckout, errorId, on
         nextDisabled={Boolean(maxDate && monthKey >= maxDate.slice(0, 7))}
         startDate={isCheckout ? undefined : value} endDate={isCheckout ? value : undefined} onSelectDate={chooseDate}
         onMonthChange={offset => setMonth(new Date(month.getFullYear(), month.getMonth() + offset, 1))} />
-      {value && <button type="button" className="ghost-button compact stay-date-clear"
-        onClick={() => chooseDate("")}>清除日期</button>}
+      {value && <div className="stay-date-footer">
+        <button type="button" className="stay-date-clear" onClick={() => chooseDate("")}>
+          <CalendarX size={14} aria-hidden="true" />清除日期
+        </button>
+      </div>}
     </div>}
   </div>;
 }
 
+function StayHelp({ title, alignEnd, children }) {
+  const [open, setOpen] = useState(false);
+  const helpId = useId();
+  const trigger = useRef(null);
+
+  function close() {
+    setOpen(false);
+    trigger.current?.focus();
+  }
+
+  return <span className={`stay-help-wrap${alignEnd ? " stay-help-end" : ""}`} onBlur={event => {
+    if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+  }} onKeyDown={event => {
+    if (event.key !== "Escape" || !open) return;
+    event.preventDefault();
+    event.stopPropagation();
+    close();
+  }}>
+    <button ref={trigger} type="button" className="stay-help-button" aria-label={title}
+      aria-expanded={open} aria-controls={open ? helpId : undefined}
+      onClick={() => setOpen(value => !value)}><CircleHelp size={15} aria-hidden="true" /></button>
+    {open && <span id={helpId} className="stay-help-panel" role="group" aria-label={title}>
+      <span className="stay-help-heading"><strong>{title}</strong>
+        <button type="button" className="stay-dialog-close" aria-label={`關閉${title}`} onClick={close}>
+          <X size={15} aria-hidden="true" />
+        </button>
+      </span>
+      {children}
+    </span>}
+  </span>;
+}
+
 function StayChoices({ label, help, name, value, options, onChange }) {
-  return <fieldset className="stay-choices" aria-description={help}>
+  const labelId = useId();
+  return <fieldset className="stay-choices" aria-labelledby={labelId}>
     <legend>
-      <span className="stay-choice-caption">{label}
-        {help && <span className="stay-choice-help" title={help} aria-hidden="true"><CircleHelp size={15} /></span>}
+      <span className="stay-choice-caption"><span id={labelId}>{label}</span>
+        {help && <StayHelp title={`${label}說明`} alignEnd><span className="stay-help-copy">{help}</span></StayHelp>}
       </span>
     </legend>
     <div>{Object.entries(options).map(([key, title]) => (
@@ -131,8 +167,8 @@ export function StayDialog({ title, headerExtra, submitLabel, formRef, initialFo
         aria-labelledby={titleId} autoComplete="off" onSubmit={onSubmit} onKeyDown={handleKey}>
         <header className="stay-editor-header">
           <div className="stay-dialog-title"><h2 id={titleId}>{title}</h2>{headerExtra}</div>
-          <button ref={closeButton} type="button" className="mini-button" aria-label="關閉住宿表單"
-            disabled={saving} onClick={onClose}><X size={19} /></button>
+          <button ref={closeButton} type="button" className="stay-dialog-close" aria-label="關閉住宿表單"
+            disabled={saving} onClick={onClose}><X size={19} aria-hidden="true" /></button>
         </header>
         <div className="stay-editor-body">{children}</div>
         <footer className="stay-editor-footer">
@@ -161,7 +197,11 @@ export function StayDeleteDialog({ stay, deleting, onClose, onConfirm }) {
   return createPortal(
     <dialog ref={dialogRef} className="dialog-card stay-delete-dialog" aria-labelledby={titleId}
       aria-describedby={messageId} onCancel={event => { event.preventDefault(); if (!deleting) onClose(); }}>
-      <h2 id={titleId}>確認刪除住宿？</h2>
+      <header className="stay-dialog-heading">
+        <h2 id={titleId}>確認刪除住宿？</h2>
+        <button type="button" className="stay-dialog-close" aria-label="關閉刪除確認"
+          disabled={deleting} onClick={onClose}><X size={19} aria-hidden="true" /></button>
+      </header>
       <p id={messageId}>「{stay.name}」將從住宿清單移除。此操作無法復原。
         {linkedCount > 0 && ` 將解除 ${linkedCount} 筆行程關聯。`}
       </p>
@@ -178,8 +218,7 @@ export function StayDeleteDialog({ stay, deleting, onClose, onConfirm }) {
 
 export function StaySwapDialog({ formal, alternate, alternates, onSelectAlternate, formalStays, days, saving, onClose, onConfirm }) {
   const [dateChoice, setDateChoice] = useState("alternate");
-  const [showHelp, setShowHelp] = useState(false);
-  const helpId = useId();
+  const dateChoiceId = useId();
   const hasCompleteAlternateStay = timeFields.every(([, dateField, timeField]) =>
     Boolean(alternate?.[dateField] && alternate?.[timeField]));
   const datesDiffer = Boolean(alternate && (formal.check_in_date !== alternate.check_in_date ||
@@ -194,14 +233,18 @@ export function StaySwapDialog({ formal, alternate, alternates, onSelectAlternat
     !remainingStays.some(stay => coversNight(stay, day)));
   const nightLabels = vacantNights.map(day => day.slice(5).replace("-", "/"));
 
-  return <StayDialog className="stay-swap-dialog" title="切換住宿" headerExtra={<div className="stay-swap-help-wrap" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setShowHelp(false); }} onKeyDown={event => { if (event.key === "Escape" && showHelp) { event.preventDefault(); event.stopPropagation(); setShowHelp(false); event.currentTarget.querySelector("button")?.focus(); } }}>
-    <button type="button" className="stay-swap-help" aria-label="切換住宿說明" aria-expanded={showHelp} aria-controls={showHelp ? helpId : undefined} onClick={() => setShowHelp(open => !open)}><CircleHelp size={17} /></button>
-    {showHelp && <div id={helpId} className="stay-swap-help-panel" role="dialog" aria-label="切換住宿說明"><header><strong>切換住宿說明</strong><button type="button" aria-label="關閉切換住宿說明" onClick={() => setShowHelp(false)}><X size={16} /></button></header><p>原正式住宿會移為備選。兩筆住宿會解除行程與支出關聯，並清空參考總額。原行程和支出仍會保留。</p></div>}
-  </div>} submitLabel={saving ? "切換中" : "確認切換"}
+  return <StayDialog className="stay-swap-dialog" title="切換住宿" headerExtra={<StayHelp title="切換住宿說明">
+    <span className="stay-help-list" role="list">
+      <span role="listitem">原預定住宿與選定的備選住宿將互換類型。</span>
+      <span role="listitem">兩筆住宿的行程關聯、支出關聯及參考總額將被清除。</span>
+      <span role="listitem">原有行程及預算支出皆會保留，不受切換影響。</span>
+      <span role="listitem">若備選住宿的入住或退房日期、時間尚未填寫完整，將沿用原預定住宿的日期。</span>
+    </span>
+  </StayHelp>} submitLabel={saving ? "切換中" : "確認切換"}
     saving={saving} submitDisabled={!alternate} onClose={onClose}
     onSubmit={event => { event.preventDefault(); if (alternate && !saving) onConfirm(keepFormalDates); }}>
     <div className="stay-swap-current stay-editor-section">
-      <div><span>目前的正式住宿</span><strong>{formal.name}</strong></div>
+      <div><span>目前的預定住宿</span><strong>{formal.name}</strong></div>
       <span>{stayDateLabel(formal)}</span>
     </div>
     <div className="stay-editor-section">
@@ -220,19 +263,19 @@ export function StaySwapDialog({ formal, alternate, alternates, onSelectAlternat
       {hasCompleteAlternateStay && datesDiffer ? (
         <fieldset className="stay-swap-list stay-swap-date-options" disabled={saving}>
           <legend>切換後的日期</legend>
-          {[["formal", "沿用原正式住宿日期", formal], ["alternate", "使用備選日期", alternate]].map(([value, label, stay]) =>
+          {[["formal", "沿用原預定住宿日期", formal], ["alternate", "使用備選日期", alternate]].map(([value, label, stay]) =>
             <label className="stay-swap-option" key={value}>
-              <input type="radio" name="stay-swap-dates" aria-label={label} aria-describedby={`${helpId}-${value}`}
+              <input type="radio" name="stay-swap-dates" aria-label={label} aria-describedby={`${dateChoiceId}-${value}`}
                 checked={dateChoice === value} onChange={() => setDateChoice(value)} />
-              <span><strong>{label}</strong><small id={`${helpId}-${value}`}>{stayDateLabel(stay)}</small></span>
+              <span><strong>{label}</strong><small id={`${dateChoiceId}-${value}`}>{stayDateLabel(stay)}</small></span>
             </label>
           )}
         </fieldset>
       ) : <div className="stay-swap-date-summary">
-        <strong>{keepFormalDates ? "沿用原正式住宿日期" : "切換後的日期"}</strong>
+        <strong>{keepFormalDates ? "沿用原預定住宿日期" : "切換後的日期"}</strong>
         <span>{stayDateLabel(newFormalDates)}</span>
       </div>}
-      {nightLabels.length > 0 && <p role="status">切換後 {nightLabels.join("、")} 晚尚無正式住宿（共 {nightLabels.length} 晚）。</p>}
+      {nightLabels.length > 0 && <p role="status">切換後 {nightLabels.join("、")} 晚尚無預定住宿（共 {nightLabels.length} 晚）。</p>}
       {datesDiffer && hasCompleteAlternateStay && alternate.booking_status === "booked" && <p>備選住宿已預訂，建議使用原訂房日期。</p>}
     </section>}
   </StayDialog>;
@@ -336,7 +379,7 @@ export default function StayEditorDialog({
       <div className="stay-editor-identity">
         <label><span>住宿名稱 <span className="stay-required" aria-hidden="true">*</span></span>{input("name", { ref: nameInput, "aria-label": "住宿名稱", required: true, placeholder: "如：京都車站旅館" })}</label>
         {enableStayPreview && <StayChoices label="住宿類型" name="stay-type" value={form.stay_type} options={stayTypes}
-          help="正式住宿會顯示在住宿時間軸，備選住宿可用來比較。"
+          help="預定住宿會顯示在住宿日期表，也可以關聯到行程卡。備選住宿可用來比較，暫不列入住宿日期表。"
           onChange={value => update("stay_type", value)} />}
       </div>
       <StayDateTimeFields form={form} tripStartDate={tripStartDate} tripEndDate={tripEndDate}

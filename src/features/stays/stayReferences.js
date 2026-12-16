@@ -1,7 +1,8 @@
 import { isDateBefore } from "../../lib/tripDateUi.js";
 
-export const stayTypes = { formal: "正式住宿", alternate: "備選住宿" };
+export const stayTypes = { formal: "預定住宿", alternate: "備選住宿" };
 export const bookingStatuses = { unbooked: "尚未預訂", booked: "已預訂" };
+export const defaultStayTimes = { check_in_time: "15:00", check_out_time: "11:00" };
 
 export function stayDateErrors(stay, tripStartDate, tripEndDate) {
   const outsideTrip = date => isDateBefore(date, tripStartDate) || isDateBefore(tripEndDate, date);
@@ -14,6 +15,10 @@ export function stayDateErrors(stay, tripStartDate, tripEndDate) {
 
 export function linkedStay(stays, itemId) {
   return stays.find(stay => stay.itinerary_stay_links?.some(link => link.itinerary_item_id === itemId));
+}
+
+export function isScheduledStay(stay) {
+  return Boolean(stay && stay.stay_type !== "alternate");
 }
 
 export function stayNightCount({ check_in_date: arrival, check_out_date: departure }) {

@@ -1,12 +1,32 @@
 # CURRENT_TASK.md
 
-Updated 2026-12-15. This handoff tracks current work, protected behavior, rollout evidence and the next step. See docs/archive/ for completed checkpoint logs.
+Updated 2026-12-16. This handoff tracks current work, protected behavior, rollout evidence and the next step. See docs/archive/ for completed checkpoint logs.
 
-## 2026-12-15 — Accommodation editor and deletion
+## 2026-12-16 — Accommodation dialog polish and Timeline stay choices
+
+The user accepted this update on `codex/accommodation-todo-optimization`. Formal and Demo use the same accommodation dialogs. The UI calls the two types 「預定住宿」 and 「備選住宿」. New stays default to 15:00 check-in and 11:00 checkout in both the accommodation workspace and Timeline quick creation. Times can still be unset, and editing a saved stay preserves its existing values.
+
+Timeline shows only scheduled stays in its link picker and on the itinerary cards. Existing data is preserved, including links hidden when a stay becomes an alternate. The accommodation type help explains where each type appears. Swap help documents the type exchange, link and reference total cleanup, preservation of itinerary and expense records, and the date fallback for incomplete alternates. The date choice and swap transaction follow the December 15 rules below.
+
+The date picker puts 「清除日期」 in a separate footer at the lower right. Create and edit fields use transparent backgrounds for both stay types, with selected options still highlighted. Accommodation dialogs use a circular, borderless close control. Both actions in the delete confirmation have transparent backgrounds.
+
+Local build and 15 targeted Chromium cases passed, including two Formal cases backed by isolated SQL. The Formal Timeline link case passed on a focused rerun after a timeout. Browser checks also covered all four create/edit form variants, date clearing, and the appearance of the delete actions. Preview deployment is tracked against this commit. Hosted Google OAuth return and live two-account Realtime acceptance remain separate checks. The update requires no database migration.
+
+## 2026-12-15 — Accommodation editor, Timeline links and stay switching
+
+December 15 baseline: `10f35da` on `codex/accommodation-todo-optimization`.
 
 Formal and Demo share the updated accommodation editor. The address and Google Maps link share a row, and the calculated night count appears above checkout. Both date fields open the trip calendar across the full control. Dates are optional, stay within the trip's inclusive date range, and allow same-day checkout. Timeline quick creation uses the same date limits. Time fields offer half-hour choices and an unset option, preserving an existing off-grid time until it is changed.
 
-Deleting either stay type requires confirmation and shows the number of itinerary links that will be removed. The swap button now opens one dialog with a list of alternate stays. When the selected alternate has complete check-in and checkout dates and times and its dates differ, choose between the original formal dates and the alternate dates. If any of those four alternate fields are missing, carry over the original formal dates automatically. The date choice changes dates only; the promoted stay keeps its own check-in and checkout times. The existing atomic swap RPC still validates both versions and handles the swap and link cleanup.
+Timeline destination settings list available stays inline. Clicking a stay links it immediately, and clicking the linked stay again removes the link. The New Stay action opens a dialog to create and link a stay using the shared date and time controls.
+
+Deleting either stay type requires confirmation. The dialog shows how many itinerary links will be removed when the stay has links. Formal and Demo share one swap dialog, opened from the current formal stay. Select an alternate, then confirm the switch:
+
+- If the alternate has both dates and both times and its date range differs, the dialog defaults to the alternate's dates and offers the original formal dates as the other choice. For a booked alternate it recommends keeping the booked dates.
+- If any of those four fields is missing, the promoted stay automatically inherits both formal dates. If all four fields are present and the date range matches, the dialog displays the dates without a choice.
+- The promoted stay keeps its own check-in and checkout times, including unset values. Before confirmation the dialog lists any nights that would lose coverage and have no other formal stay.
+
+The Formal RPC checks permissions, trip stage, both versions and peer locks before exchanging the stay types and clearing both stays' itinerary links, expense links and reference totals in one transaction. Demo applies the same changes to local state. The underlying Timeline cards and Native Expense records are preserved.
 
 Local verification for the editor passed the build and 11 Chromium cases covering accommodation, Timeline quick creation, and the Formal trip header. The swap follow-up passed the build, five Formal stay unit cases, and 12 targeted Chromium cases including incomplete alternate dates and times and a two-session SQL-backed swap.
 
@@ -24,17 +44,17 @@ The [protected branch Preview](https://travel-planner-git-codex-accommoda-e7f172
 
 The shared local workspace now uses the full-width date matrix, compact detail header, two-column details and sectioned create/edit dialog. Demo supports stay type, booking status, a booking URL, amenities and an optional TWD quote for alternate stays in local in-memory data. Formal uses the shared layout and existing edit guards. Confirmed stays use the shared menu to link a same-trip Native Expense and show its budget or paid total. Alternate stays show their separate reference total and stay outside the date matrix and budget totals. Moving a stay to alternate clears its expense link and preserves the expense itself. The preview fields have no migration.
 
-In Demo, an expanded formal stay can switch with a same-trip alternate from the shared menu. The confirmation compares both ranges. Different dates default to the alternate's dates and can explicitly use the former formal dates. The dialog flags uncovered nights created by the switch. One state update exchanges the types and clears both stays' expense links, reference quotes and itinerary links. The expense items and Timeline cards retain their own data. The date matrix reorders and focuses the new formal stay. See [Issue #74](https://github.com/PeterChiu0314/Travel-Planner/issues/74).
+This checkpoint introduced Demo switching with a same-trip alternate. The shared Formal and Demo flow and its current date rules are recorded in the December 15 entry above. See [Issue #74](https://github.com/PeterChiu0314/Travel-Planner/issues/74).
 
 Formal stays alternate pine and pale moss green in the date matrix, collapsed card icons and expanded arrival/departure bands. On wide cards the collapsed summary aligns the name, dates, nights and booking status on one row, with long names truncated visually and available in full on hover. Narrow cards place the dates on a second row. The expanded card aligns the arrival/departure band with booking and payment in the right column and includes an icon-only stay switch. The card shows the first three itinerary references by default. The ellipsis expands the remaining links inline and an up arrow collapses the list. The Demo Kyoto Station stay has four references. Notes show up to two rendered lines and open the full text in a read-only dialog when clipped.
 
-The accommodation toolbar combines text search with inline All, Scheduled and Alternate filters in Demo. One button collapses all formal stay cards or expands them again. The Alternate filter moves Add alternate stay into the primary toolbar and hides the expand/collapse control and the divider above the alternate heading. The Timeline accommodation picker retains its own search.
+The accommodation toolbar combines text search with inline All, Scheduled and Alternate filters in Demo. One button collapses all formal stay cards or expands them again. The Alternate filter moves Add alternate stay into the primary toolbar and hides the expand/collapse control and the divider above the alternate heading.
 
 Latest card verification passed the build and 12 targeted Chromium tests. Desktop Demo verified the card against the selected design and exercised note overflow and focus restoration, itinerary overflow, stay switching, date choices, cancellation and budget preservation. The earlier switch verification also passed three Formal stay unit tests.
 
 ## 2026-12-01 — Timeline and accommodation links
 
-[Issue #74](https://github.com/PeterChiu0314/Travel-Planner/issues/74) is implemented locally on `codex/accommodation-todo-optimization`. Destination cards manage the link. Accommodation details reference the current Timeline record. Quick creation requires only a name. Accommodation file upload is disabled. The corrected UI follows the selected preview with a date matrix and detail pane, an inline association row, and explicit selection in the stay picker.
+[Issue #74](https://github.com/PeterChiu0314/Travel-Planner/issues/74) is implemented on `codex/accommodation-todo-optimization`. Destination cards manage the link. Accommodation details reference the current Timeline record. Quick creation requires only a name. Accommodation file upload is disabled. The accommodation workspace has a date matrix and detail pane. The December 15 entry describes the current Timeline link controls.
 
 Build, 49 targeted Playwright cases and 11 isolated PostgreSQL tests passed. The two-account Formal test uses the SQL migration and simulated committed change events. See the Issue #75 entry above for Staging migration and live acceptance status.
 

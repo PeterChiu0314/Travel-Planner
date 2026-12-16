@@ -1,12 +1,12 @@
 import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, Plus } from "lucide-react";
-import { rankedStays, stayDateErrors, stayDateLabel } from "../../features/stays/stayReferences.js";
+import { defaultStayTimes, isScheduledStay, rankedStays, stayDateErrors, stayDateLabel } from "../../features/stays/stayReferences.js";
 import { StayDateTimeFields, StayDialog } from "../workspace/StayEditorDialog.jsx";
 import "./stay-link.css";
 
 function newStayDraft(item) {
-  return { name: item.location_name || item.title || "", address: item.address || "" };
+  return { name: item.location_name || item.title || "", address: item.address || "", ...defaultStayTimes };
 }
 
 function CreateStayDialog({ item, stay, tripStartDate, tripEndDate, onSave, close, disabled }) {
@@ -61,7 +61,7 @@ function InlineStayPicker({ item, stay, stays, date, disabled, onSave }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const pending = useRef(false);
-  const choices = rankedStays(stays, item, date, "");
+  const choices = rankedStays(stays.filter(isScheduledStay), item, date, "");
 
   async function toggle(optionId) {
     if (disabled || pending.current) return;
@@ -83,7 +83,7 @@ function InlineStayPicker({ item, stay, stays, date, disabled, onSave }) {
   return <div className="stay-picker-inline">
     <div className="stay-choice-scroll" role="group" aria-label="選擇住宿" aria-busy={busy}
       style={{ "--stay-visible-choices": Math.max(1, Math.min(choices.length, 4)) }}>
-      {!choices.length && <p>尚無住宿</p>}
+      {!choices.length && <p>尚無預定住宿</p>}
       {choices.map(option => {
         const selected = stay?.id === option.id;
         return <button className="stay-choice-row" key={option.id} type="button" aria-pressed={selected}

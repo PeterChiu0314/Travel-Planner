@@ -147,7 +147,7 @@ function StayReferenceTag({ stay, onView, summary = false }) {
 }
 
 import StayLinkControl from "./StayLinkControl.jsx";
-import { linkedStay } from "../../features/stays/stayReferences.js";
+import { isScheduledStay, linkedStay } from "../../features/stays/stayReferences.js";
 
 export function ItineraryTimeline({
   accommodations = [], stayDate, onSetStay, onViewStay, jumpToCard,
@@ -229,6 +229,7 @@ export function ItineraryTimeline({
       ? foreignCardSelection
       : null;
   const canMutateThisDay = canEdit && !foreignSameDayDragActive;
+  const scheduledStays = accommodations.filter(isScheduledStay);
   function renderStayControl(itemId, draft, editor) {
     const item = dayItems.find(row => row.id === itemId);
     if (!item || !onSetStay) return null;
@@ -277,7 +278,7 @@ export function ItineraryTimeline({
     renderVisitEditorForm,
   } = useTimelineEditor({
     renderStayControl,
-    getLinkedStay: id => linkedStay(accommodations, id),
+    getLinkedStay: id => linkedStay(scheduledStays, id),
     onStartMapSearchReplace,
     alternativeErrorByItem,
     canMutateThisDay,
@@ -908,7 +909,7 @@ export function ItineraryTimeline({
             const locker = memberById.get(item.locked_by);
             const alternative = (alternativesByItem[item.id] || [])[0] || null;
             const isExpanded = expandedId === item.id;
-            const stay = onViewStay ? linkedStay(accommodations, item.id) : null;
+            const stay = onViewStay ? linkedStay(scheduledStays, item.id) : null;
             const isItemFixed = isEffectiveFixedVisit(item);
             const isAlternativeFace = isExpanded && Boolean(alternative) && Boolean(alternativeFaceByItem[item.id]);
             const displayItem =

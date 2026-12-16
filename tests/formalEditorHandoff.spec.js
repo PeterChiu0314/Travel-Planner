@@ -126,7 +126,7 @@ test("Formal accommodation swap confirms dates and refreshes both users after on
     const swaps = () => fixture.db.expenseCalls.filter(call => call.name === "swap_accommodations");
     expect(swaps()).toHaveLength(0);
     await chooseAlternate();
-    await dialog.getByRole("radio", { name: "沿用原正式住宿日期" }).check();
+    await dialog.getByRole("radio", { name: "沿用原預定住宿日期" }).check();
     await dialog.getByRole("button", { name: "確認切換", exact: true }).click();
     await expect(river).toBeFocused();
     await expect(river.locator(".stay-check-in-value")).toContainText("04/05");

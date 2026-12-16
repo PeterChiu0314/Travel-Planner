@@ -70,9 +70,9 @@ test("Timeline quick create preserves empty dates and opens both referenced reco
   await checkInCalendar.getByRole("button", { name: "清除日期" }).click();
   await checkOut.click();
   await checkOutCalendar.getByRole("button", { name: "清除日期" }).click();
-  for (const label of ["入住時間", "退房時間"]) {
+  for (const [label, defaultTime] of [["入住時間", "15:00"], ["退房時間", "11:00"]]) {
     const time = dialog.getByRole("combobox", { name: label, exact: true });
-    await expect(time).toHaveText("時間待定");
+    await expect(time).toHaveText(defaultTime);
     await time.click();
     const options = page.getByRole("listbox", { name: `${label}選項`, exact: true });
     await expect(options.getByRole("option")).toHaveCount(49);
@@ -123,12 +123,13 @@ test("other categories expose the picker in more settings and retain the link af
   const stayChoices = page.locator(".item-form").getByRole("group", { name: "選擇住宿" });
   await expect(page.getByRole("dialog", { name: "關聯住宿", exact: true })).toHaveCount(0);
   const station = stayChoices.getByRole("button", { name: /京都車站旅館/ });
-  const riverside = stayChoices.getByRole("button", { name: /京都河畔旅店/ });
-  await riverside.click();
-  await expect(riverside).toHaveAttribute("aria-pressed", "true");
+  const lakeside = stayChoices.getByRole("button", { name: /近江八幡湖畔旅宿/ });
+  await expect(stayChoices.getByRole("button", { name: /京都河畔旅店/ })).toHaveCount(0);
+  await lakeside.click();
+  await expect(lakeside).toHaveAttribute("aria-pressed", "true");
   await station.click();
   await expect(station).toHaveAttribute("aria-pressed", "true");
-  await expect(riverside).toHaveAttribute("aria-pressed", "false");
+  await expect(lakeside).toHaveAttribute("aria-pressed", "false");
   await page.locator(".item-form").getByRole("button", { name: "取消", exact: true }).click();
   await card.getByRole("button", { name: "查看住宿" }).click();
   await page.getByRole("button", { name: "編輯：京都車站旅館" }).click();
@@ -221,7 +222,7 @@ test("accommodation date table selection and CRUD preserve booking fields", asyn
   await expect(list.locator(".stay-band")).toHaveCount(0);
   await search.clear();
   await expect(cardHeadings).toHaveCount(3);
-  await expect(page.getByText(/正式住宿已覆蓋|晚已安排/)).toHaveCount(0);
+  await expect(page.getByText(/預定住宿已覆蓋|晚已安排/)).toHaveCount(0);
   await expect(page.locator(".trip-header").getByRole("button", { name: "新增住宿", exact: true })).toHaveCount(0);
   await expect(page.locator(".accommodation-list").getByRole("button", { name: "新增住宿", exact: true })).toHaveCount(0);
   await toolbar.getByRole("button", { name: "新增住宿", exact: true }).click();
@@ -229,7 +230,13 @@ test("accommodation date table selection and CRUD preserve booking fields", asyn
   const longStayName = "京都琵琶湖湖畔家庭旅遊度假村景觀雙臥室公寓長住館";
   await form.getByLabel("住宿名稱", { exact: true }).fill(longStayName);
   await form.getByLabel("預約代碼", { exact: true }).fill("BOOK-123");
-  await form.getByRole("combobox", { name: "入住時間", exact: true }).getByText("時間待定", { exact: true }).click();
+  const stayTypeHelp = form.getByRole("button", { name: "住宿類型說明", exact: true });
+  await stayTypeHelp.click();
+  await expect(form.getByRole("group", { name: "住宿類型說明" })).toContainText("也可以關聯到行程卡");
+  await stayTypeHelp.press("Escape");
+  await expect(stayTypeHelp).toHaveAttribute("aria-expanded", "false");
+  await expect(form.getByRole("combobox", { name: "退房時間", exact: true })).toHaveText("11:00");
+  await form.getByRole("combobox", { name: "入住時間", exact: true }).getByText("15:00", { exact: true }).click();
   const checkInTimes = page.getByRole("listbox", { name: "入住時間選項", exact: true });
   await expect(checkInTimes.getByRole("option")).toHaveCount(49);
   await expect(checkInTimes.getByRole("option", { name: "16:32", exact: true })).toHaveCount(0);
@@ -401,12 +408,12 @@ test("accommodation preview separates booking, payment, tags and overlapping sta
   await converted.locator(".stay-reference").filter({ hasText: "起床出發" }).click();
   const linkedItinerary = page.locator('article[data-timeline-item-id="c0624f5f-2a47-4187-94ce-358d05f7c1b3"]');
   await expect(linkedItinerary).toHaveClass(/expanded/);
-  await linkedItinerary.getByRole("button", { name: "查看住宿：京都車站旅館", exact: true }).click();
-  await expect(converted).toBeFocused();
+  await expect(linkedItinerary.getByRole("button", { name: "查看住宿：京都車站旅館", exact: true })).toHaveCount(0);
+  await navigate(page, "住宿資訊");
   await expect(stayToggle(converted)).toHaveCount(0);
   await expect(converted.locator(".stay-expense-amount")).toHaveCount(0);
   await converted.getByRole("button", { name: "編輯：京都車站旅館" }).click();
-  await edit.getByRole("radio", { name: "正式住宿" }).check();
+  await edit.getByRole("radio", { name: "預定住宿" }).check();
   await expect(edit.getByRole("combobox", { name: "關聯支出" })).toHaveText("未關聯");
   await edit.getByRole("button", { name: "儲存住宿" }).click();
   await detail.getByRole("button", { name: "刪除：京都河畔旅店", exact: true }).click();
@@ -499,7 +506,7 @@ test("accommodation filters combine with search and toggle all formal cards", as
   await alternate.click();
   await alternates.getByRole("button", { name: `編輯：${newStayName}`, exact: true }).click();
   const edit = page.getByRole("dialog", { name: "編輯住宿", exact: true });
-  await edit.getByRole("radio", { name: "正式住宿", exact: true }).check();
+  await edit.getByRole("radio", { name: "預定住宿", exact: true }).check();
   await edit.getByRole("button", { name: "儲存住宿", exact: true }).click();
   await expect(all).toHaveAttribute("aria-pressed", "true");
   await expect(stayCard(page, newStayName)).toBeFocused();
@@ -590,9 +597,9 @@ test("accommodation switch uses alternate dates and clears both stays' budget an
   await hotel.click();
   await hotel.getByTitle("編輯", { exact: true }).click();
   await openStaySettings(page.locator(".item-form"));
-  const riverChoice = page.locator(".item-form").getByRole("button", { name: /京都河畔旅店/ });
-  await riverChoice.click();
-  await expect(riverChoice).toHaveAttribute("aria-pressed", "true");
+  const stationChoice = page.locator(".item-form").getByRole("button", { name: /京都車站旅館/ });
+  await stationChoice.click();
+  await expect(stationChoice).toHaveAttribute("aria-pressed", "true");
   await page.locator(".item-form").getByRole("button", { name: "取消", exact: true }).click();
   await hotel.getByRole("button", { name: "查看住宿" }).click();
 
@@ -602,7 +609,7 @@ test("accommodation switch uses alternate dates and clears both stays' budget an
   const candidate = stayCard(page, alternateName);
   const schedule = page.getByLabel("住宿日期表");
   await expect(original.locator(".stay-reference")).toHaveCount(3);
-  await expect(candidate.locator(".stay-reference")).toHaveCount(1);
+  await expect(candidate.locator(".stay-reference")).toHaveCount(0);
   await expect(candidate).toContainText("NT$ 16,800");
   await original.getByRole("button", { name: `編輯：${formalName}` }).click();
   const expenseName = "京都山科山樂酒店・2 晚";
@@ -616,7 +623,12 @@ test("accommodation switch uses alternate dates and clears both stays' budget an
     await expect(radio).toHaveCSS("width", "16px");
     await expect(radio).toHaveCSS("height", "16px");
   }
-  await expect(dialog).toContainText("04/05 晚尚無正式住宿");
+  await expect(dialog).toContainText("04/05 晚尚無預定住宿");
+  await dialog.getByRole("button", { name: "切換住宿說明", exact: true }).click();
+  const swapHelp = dialog.getByRole("group", { name: "切換住宿說明" });
+  await expect(swapHelp.getByRole("listitem")).toHaveCount(4);
+  await expect(swapHelp).toContainText("將沿用原預定住宿的日期");
+  await swapHelp.getByRole("button", { name: "關閉切換住宿說明" }).click();
   await dialog.getByRole("button", { name: "取消" }).click();
   await expect(original).toContainText(expenseName);
   await expect(candidate).toContainText("NT$ 16,800");
@@ -654,8 +666,8 @@ test("accommodation switch supports the original dates and confirms equal dates 
   const formalName = "京都車站旅館";
   const alternateName = "京都河畔旅店";
   const dialog = await openStaySwap(page, formalName, alternateName);
-  await dialog.getByRole("radio", { name: "沿用原正式住宿日期" }).check();
-  await expect(dialog.getByText(/尚無正式住宿/)).toHaveCount(0);
+  await dialog.getByRole("radio", { name: "沿用原預定住宿日期" }).check();
+  await expect(dialog.getByText(/尚無預定住宿/)).toHaveCount(0);
   await dialog.getByRole("button", { name: "確認切換" }).click();
   await expect(page.getByRole("button", { name: /京都河畔旅店 · 2027-04-05 → 2027-04-07/ })).toBeVisible();
   const reverseDialog = await openStaySwap(page, alternateName, formalName);
@@ -682,7 +694,7 @@ for (const missing of ["退房日期", "退房時間"]) {
     await editor.getByRole("button", { name: "儲存住宿" }).click();
     const swap = await openStaySwap(page, formalName, alternateName);
     await expect(swap.getByRole("radio", { name: "使用備選日期" })).toHaveCount(0);
-    await expect(swap.getByText("沿用原正式住宿日期")).toBeVisible();
+    await expect(swap.getByText("沿用原預定住宿日期")).toBeVisible();
     await swap.getByRole("button", { name: "確認切換" }).click();
     await expect(page.getByRole("button", { name: /京都河畔旅店 · 2027-04-05 → 2027-04-07/ })).toBeVisible();
   });
@@ -835,11 +847,11 @@ for (const entry of [
     await expect(page.getByRole("button", { name: `編輯：${updated}`, exact: true })).toHaveCount(0);
     if (entry.route === "accommodation") {
       const emptyTable = page.locator(".accommodation-list");
-      await expect(emptyTable.getByText("沒有正式住宿", { exact: true })).toBeVisible();
+      await expect(emptyTable.getByText("沒有預定住宿", { exact: true })).toBeVisible();
       await page.locator(".stay-toolbar").getByRole("button", { name: "新增住宿", exact: true }).click();
       const createStay = page.getByRole("dialog", { name: "新增住宿", exact: true });
       await expect(createStay.getByLabel("住宿名稱", { exact: true })).toHaveValue("");
-      await expect(createStay.getByRole("radio", { name: "正式住宿", exact: true })).toBeChecked();
+      await expect(createStay.getByRole("radio", { name: "預定住宿", exact: true })).toBeChecked();
       await createStay.getByRole("button", { name: "取消", exact: true }).click();
       const alternates = page.getByRole("region", { name: "備選住宿", exact: true });
       await expect(alternates.getByRole("article")).toHaveCount(0);
@@ -849,7 +861,7 @@ for (const entry of [
       await createStay.getByLabel("住宿名稱", { exact: true }).fill("測試備選旅店");
       await createStay.getByRole("button", { name: "儲存住宿", exact: true }).click();
       await expect(alternates.getByRole("article", { name: "測試備選旅店", exact: true })).toBeVisible();
-      await expect(emptyTable.getByText("沒有正式住宿", { exact: true })).toBeVisible();
+      await expect(emptyTable.getByText("沒有預定住宿", { exact: true })).toBeVisible();
     }
     await page.getByRole("button", { name: "京都琵琶湖之旅-TEST", exact: true }).click();
     await expect(page.getByRole("button", { name: `編輯：${updated}`, exact: true })).toBeVisible();

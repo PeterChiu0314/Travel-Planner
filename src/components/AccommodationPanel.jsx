@@ -16,7 +16,7 @@ import { money, originalMoney } from "../lib/budgetFinance.js";
 import { expenseTimelineCosts } from "../lib/expenseSnapshot.js";
 import { supabase } from "../lib/supabase.js";
 import { notify } from "../lib/notifications.js";
-import { stayDateErrors } from "../features/stays/stayReferences.js";
+import { defaultStayTimes, stayDateErrors } from "../features/stays/stayReferences.js";
 
 const emptyAccommodationForm = {
   name: "",
@@ -288,6 +288,7 @@ export default function AccommodationPanel({
     }
     const nextForm = {
       ...emptyAccommodationForm,
+      ...defaultStayTimes,
       ...(enableStayPreview && { ...newStayFields, stay_type: stayType }),
     };
     flushDraft();
@@ -531,7 +532,7 @@ export default function AccommodationPanel({
           </div>
           {showFormal && <StaySchedule days={days} stayColors={stayColors} visibleStays={visibleFormalStays} selectedId={selectedId}
             stayCardId={stayCardId} onSelect={selectStay} enableStayPreview={enableStayPreview}
-            emptyMessage={query ? "沒有符合條件的正式住宿" : "沒有正式住宿"} />}
+            emptyMessage={query ? "沒有符合條件的預定住宿" : "沒有預定住宿"} />}
         </div>
         {visibleFormalStays.length > 0 && <div className="stay-detail-stack">
           {visibleFormalStays.map(renderStayCard)}

@@ -81,7 +81,7 @@ function StayNotes({ note }) {
       <p ref={previewRef}>{note}</p>
       {moreAt !== null && <button type="button" className="stay-note-more" aria-label="查看完整抵達備註"
         aria-haspopup="dialog" style={{ "--stay-note-end": `${moreAt}px` }}
-        onClick={() => void ask({ title: "抵達備註", message: note, notice: true, confirmLabel: "關閉" })}>
+        onClick={() => void ask({ title: "抵達備註", message: note, notice: true, noticeCloseClassName: "stay-dialog-close" })}>
         <Ellipsis size={17} aria-hidden="true" />
       </button>}
     </div>
