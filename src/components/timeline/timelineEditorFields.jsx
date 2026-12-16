@@ -1,12 +1,12 @@
 import ConflictNotice from "../ConflictNotice.jsx";
 import {
+  Bed,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
   Files,
   MapPin,
   MapPinPen,
-  Plus,
   Search,
   Trash2,
 } from "lucide-react";
@@ -27,6 +27,12 @@ import { defaultTransportCategory, getDurationMinutes } from "./timelineItemRule
 import { FloatingOutlinedField, AutoGrowingTextarea } from "../FormControls.jsx";
 
 export function timelineEditorFields({
+  linkedStayName,
+  isSavingStayLink,
+  setStaySettingsFooter,
+  activeVisitSetting,
+  setActiveVisitSetting,
+  renderStayControl,
   onCancelMapPointPick,
   onCancelMapSearchReplace,
   onStartMapSearchReplace,
@@ -165,6 +171,14 @@ export function timelineEditorFields({
   function renderEditorMapSettings({ includeAlternative = false } = {}) {
     const pendingAlternative = form.alternative_deleted ? null : form.alternative_draft;
     const isMapPointBodyVisible = isAlternativeEditor || isMapPointExpanded;
+    const stayControl = includeAlternative && renderStayControl(editingId, form);
+    const settingTitle = activeVisitSetting === "map" ? "地圖點位" : "關聯住宿";
+    function switchSetting(event, setting) {
+      const section = event.currentTarget.closest(".visit-map-point-section");
+      const focusTarget = setting ? `[data-setting-back="${setting}"]` : `[data-open-setting="${activeVisitSetting}"]`;
+      setActiveVisitSetting(setting);
+      requestAnimationFrame(() => section?.querySelector(focusTarget)?.focus({ preventScroll: true }));
+    }
     return (
       <div className={`visit-map-point-section${isMapPointBodyVisible ? " expanded" : ""}${isAlternativeEditor ? " always-expanded" : ""}`}>
         <div className="visit-map-point-header">
@@ -173,6 +187,13 @@ export function timelineEditorFields({
               <MapPin aria-hidden="true" />
               <span>地圖點位</span>
             </div>
+          ) : includeAlternative && isMapPointBodyVisible && activeVisitSetting ? (
+            <nav className="visit-settings-breadcrumb" aria-label="設定路徑">
+              <button className="visit-settings-parent" type="button" data-setting-back={activeVisitSetting}
+                aria-label="返回更多設定" disabled={isSavingStayLink} onClick={event => switchSetting(event, null)}>更多設定</button>
+              <ChevronRight aria-hidden="true" />
+              <h3 aria-current="page">{settingTitle}</h3>
+            </nav>
           ) : (
             <button className="visit-map-point-toggle" type="button" aria-expanded={isMapPointExpanded} onClick={() => setIsMapPointExpanded((current) => !current)}>
               <ChevronRight aria-hidden="true" />
@@ -192,73 +213,65 @@ export function timelineEditorFields({
           </a>
         </div>
         {isMapPointBodyVisible ? (
-          <div className="visit-map-point-body">
-            {!isAlternativeEditor ? (
-              <div className="visit-settings-heading">
-                <MapPin aria-hidden="true" />
-                <span>地圖點位</span>
+          <div className={includeAlternative ? "visit-settings-stage" : "visit-map-point-body"}>
+            {includeAlternative && <div className="visit-settings-list" hidden={Boolean(activeVisitSetting)}>
+              <button className="visit-settings-row" type="button" data-open-setting="map" onClick={event => switchSetting(event, "map")}>
+                <MapPin aria-hidden="true" /><strong>地圖點位</strong>
+                <span>{mapUrlError ? "請檢查連結" : isPickingMapPoint ? "選取點位中" : isMapSearchReplaceActive ? "搜尋中" : editorMapsUrl ? "已設定" : "設定點位"}</span>
+                <ChevronRight aria-hidden="true" />
+              </button>
+              {stayControl && <button className="visit-settings-row" type="button" data-open-setting="stay" onClick={event => switchSetting(event, "stay")}>
+                <Bed aria-hidden="true" /><strong>關聯住宿</strong><span title={linkedStayName}>{linkedStayName || "選擇住宿"}</span><ChevronRight aria-hidden="true" />
+              </button>}
+              <button className="visit-settings-row" type="button" onClick={openAlternativeEditor}>
+                <Files aria-hidden="true" /><strong>備案</strong>
+                <span>{pendingAlternative ? `${typeLabels[pendingAlternative.type] || typeLabels.attraction} ・ ${alternativeDestination(pendingAlternative)}` : "建立備案"}</span>
+                <ChevronRight aria-hidden="true" />
+              </button>
+            </div>}
+            <div className={includeAlternative ? "visit-settings-panel" : "visit-map-fields"} hidden={includeAlternative && activeVisitSetting !== "map"}>
+              <div className="visit-map-point-actions">
+                <button className={`ghost-button compact map-point-picker-button${isPickingMapPoint ? " active" : ""}`} disabled={!canPickMapPoint} type="button" onClick={toggleMapPointPick}>
+                  <MapPinPen aria-hidden="true" />
+                  <span>{isPickingMapPoint ? "取消選點" : "調整點位"}</span>
+                </button>
+                <button
+                  className={`ghost-button compact visit-map-search-replace-button${isMapSearchReplaceActive ? " active" : ""}`}
+                  disabled={!canPickMapPoint}
+                  type="button"
+                  onClick={() => {
+                    onCancelMapPointPick?.();
+                    if (isMapSearchReplaceActive) onCancelMapSearchReplace?.();
+                    else onStartMapSearchReplace?.();
+                  }}
+                >
+                  <Search aria-hidden="true" />
+                  <span>{isMapSearchReplaceActive ? "取消搜尋" : "搜尋替換"}</span>
+                </button>
               </div>
-            ) : null}
-            <div className="visit-map-point-actions">
-              <button className={`ghost-button compact map-point-picker-button${isPickingMapPoint ? " active" : ""}`} disabled={!canPickMapPoint} type="button" onClick={toggleMapPointPick}>
-                <MapPinPen aria-hidden="true" />
-                <span>{isPickingMapPoint ? "取消選點" : "調整點位"}</span>
-              </button>
-              <button
-                className={`ghost-button compact visit-map-search-replace-button${isMapSearchReplaceActive ? " active" : ""}`}
-                disabled={!canPickMapPoint}
-                type="button"
-                onClick={() => {
-                  onCancelMapPointPick?.();
-                  if (isMapSearchReplaceActive) onCancelMapSearchReplace?.();
-                  else onStartMapSearchReplace?.();
-                }}
-              >
-                <Search aria-hidden="true" />
-                <span>{isMapSearchReplaceActive ? "取消搜尋" : "搜尋替換"}</span>
-              </button>
+              <OutlinedField className="visit-map-url-editor" invalid={Boolean(mapUrlError)} label="Google Maps URL">
+                <input
+                  aria-invalid={Boolean(mapUrlError)}
+                  aria-label="Google Maps URL"
+                  autoComplete="off"
+                  name={includeAlternative ? "map_url" : undefined}
+                  placeholder="貼上 Google Maps 連結"
+                  value={activeVisitForm.map_url || ""}
+                  onChange={(event) => { setMapUrlError(""); updateActiveVisitForm({ map_url: event.target.value }); }}
+                  onBlur={() => { if (!isAlternativeEditor) void applyMapUrlDraft(); }}
+                  onKeyDown={(event) => {
+                    if (event.key !== "Enter") return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    void applyMapUrlDraft();
+                  }}
+                />
+              </OutlinedField>
+              {mapUrlError ? <span className="field-inline-error visit-map-url-error" role="alert">{mapUrlError}</span> : null}
             </div>
-            <OutlinedField className="visit-map-url-editor" invalid={Boolean(mapUrlError)} label="Google Maps URL">
-              <input
-                aria-invalid={Boolean(mapUrlError)}
-                aria-label="Google Maps URL"
-                autoComplete="off"
-                name={includeAlternative ? "map_url" : undefined}
-                placeholder="貼上 Google Maps 連結"
-                value={activeVisitForm.map_url || ""}
-                onChange={(event) => { setMapUrlError(""); updateActiveVisitForm({ map_url: event.target.value }); }}
-                onBlur={() => { if (!isAlternativeEditor) void applyMapUrlDraft(); }}
-                onKeyDown={(event) => {
-                  if (event.key !== "Enter") return;
-                  event.preventDefault();
-                  event.stopPropagation();
-                  void applyMapUrlDraft();
-                }}
-              />
-            </OutlinedField>
-            {mapUrlError ? <span className="field-inline-error visit-map-url-error" role="alert">{mapUrlError}</span> : null}
-            {includeAlternative ? (
-              <div className="visit-alternative-settings">
-                <div className="visit-settings-divider" />
-                <div className="visit-settings-heading">
-                  <Files aria-hidden="true" />
-                  <span>備案</span>
-                </div>
-                {pendingAlternative ? (
-                  <button className="visit-alternative-summary" type="button" onClick={openAlternativeEditor}>
-                    <span>
-                      {`${typeLabels[pendingAlternative.type] || typeLabels.attraction} ・ ${alternativeDestination(pendingAlternative)}`}
-                    </span>
-                    <ChevronRight aria-hidden="true" />
-                  </button>
-                ) : (
-                  <button className="visit-alternative-summary visit-alternative-create-summary" type="button" onClick={openAlternativeEditor}>
-                    <span><Plus aria-hidden="true" />建立備案</span>
-                    <ChevronRight aria-hidden="true" />
-                  </button>
-                )}
-              </div>
-            ) : null}
+            {stayControl && <div className="visit-settings-panel" hidden={activeVisitSetting !== "stay"}>
+              {stayControl}
+            </div>}
           </div>
         ) : includeAlternative ? <input name="map_url" type="hidden" value={form.map_url} /> : null}
       </div>
@@ -342,8 +355,9 @@ export function timelineEditorFields({
             </FloatingOutlinedField>
             {renderEditorMapSettings({ includeAlternative: true })}
             <div className="form-actions">
-              <button className="ghost-button item-form-cancel-button" type="button" onClick={() => closeEditor()}>取消</button>
-              <button className="primary-button compact" disabled={!canMutateThisDay || isResolvingMapUrl} type="submit">儲存</button>
+              <div className="visit-settings-footer-slot" ref={setStaySettingsFooter} />
+              <button className="ghost-button item-form-cancel-button" type="button" disabled={isSavingStayLink} onClick={() => closeEditor()}>取消</button>
+              <button className="primary-button compact" disabled={!canMutateThisDay || isResolvingMapUrl || isSavingStayLink} type="submit">儲存</button>
             </div>
           </>
         )}

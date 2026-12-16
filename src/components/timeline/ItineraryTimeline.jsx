@@ -13,6 +13,7 @@ import { closestCenter, DndContext, DragOverlay } from "@dnd-kit/core";
 import { defaultAnimateLayoutChanges, SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS as DndCSS } from "@dnd-kit/utilities";
 import {
+  Bed,
   ExternalLink,
   Files,
   Lock,
@@ -105,32 +106,51 @@ function TimelineFlowAttachment({ children }) {
   );
 }
 
-function ExpandedBudgetRow({ budgets = [], emptyLabel = "尚未連動預算" }) {
+function ExpandedReferenceRow({ icon: Icon, label, children }) {
   return (
     <div className="linked-budget-list">
       <div className="item-expanded-budget-heading">
-        <Wallet aria-hidden="true" />
-        <strong>{budgets.some(item=>item.expenseScope)?'支出':'預算'}</strong>
+        <Icon aria-hidden="true" />
+        <strong>{label}</strong>
       </div>
       <div className="item-expanded-budget-content">
         <span className="item-expanded-section-divider" aria-hidden="true" />
         <div className="item-expanded-budget-tags">
-          {budgets.length ? (
-            budgets.map((budget) => (
-              <span className="pill" key={budget.id}>
-                {budget.title} · {formatMoney(budget.twd_amount ?? budget.amount)}
-              </span>
-            ))
-          ) : (
-            <span className="pill muted-text">{emptyLabel}</span>
-          )}
+          {children}
         </div>
       </div>
     </div>
   );
 }
 
+function ExpandedBudgetRow({ budgets = [], emptyLabel = "尚未連動預算" }) {
+  return (
+    <ExpandedReferenceRow icon={Wallet} label={budgets.some(budget => budget.expenseScope) ? "支出" : "預算"}>
+      {budgets.length ? budgets.map(budget => (
+        <span className="pill" key={budget.id}>
+          {budget.title} · {formatMoney(budget.twd_amount ?? budget.amount)}
+        </span>
+      )) : <span className="pill muted-text">{emptyLabel}</span>}
+    </ExpandedReferenceRow>
+  );
+}
+
+function StayReferenceTag({ stay, onView, summary = false }) {
+  return (
+    <button type="button" className={`pill timeline-stay-tag${summary ? " timeline-stay-tag-summary" : ""}`}
+      title={stay.name} aria-label={summary ? `查看住宿：${stay.name}` : `前往住宿：${stay.name}`}
+      onClick={event => { event.stopPropagation(); onView(stay.id); }}>
+      {summary && <Bed size={14} aria-hidden="true" />}
+      <span>{stay.name}</span>
+    </button>
+  );
+}
+
+import StayLinkControl from "./StayLinkControl.jsx";
+import { isScheduledStay, linkedStay } from "../../features/stays/stayReferences.js";
+
 export function ItineraryTimeline({
+  accommodations = [], stayDate, onSetStay, onViewStay, jumpToCard,
   activeDay = 0,
   activeTrip,
   alternativesByItem,
@@ -209,6 +229,26 @@ export function ItineraryTimeline({
       ? foreignCardSelection
       : null;
   const canMutateThisDay = canEdit && !foreignSameDayDragActive;
+  const scheduledStays = accommodations.filter(isScheduledStay);
+  function renderStayControl(itemId, draft, editor) {
+    const item = dayItems.find(row => row.id === itemId);
+    if (!item || !onSetStay) return null;
+    const stay = linkedStay(accommodations, itemId);
+    async function saveLink(...args) {
+      editor.setSaving(true);
+      try {
+        return await onSetStay(...args);
+      } finally {
+        editor.setSaving(false);
+      }
+    }
+    return <StayLinkControl key={`${item.id}:${editor.active}`}
+      footer={editor.active ? editor.footer : undefined} saving={editor.saving}
+      item={{ ...item, updated_at: editor.version || item.updated_at, location_name: draft.location_name, address: draft.address }}
+      stay={stay} stays={accommodations} date={stayDate} onSave={saveLink}
+      tripStartDate={activeTrip?.start_date} tripEndDate={activeTrip?.end_date}
+      disabled={!canMutateThisDay || isEffectiveFixedVisit(item) || isLockedByAnotherUser(item, currentUserId)} />;
+  }
   const foreignDragReadOnlyMessage = foreignSameDayDragActive
     ? `${foreignDragUserName} 正在拖曳，暫時鎖定此日編輯。`
     : "";
@@ -237,6 +277,8 @@ export function ItineraryTimeline({
     renderTransportEditorForm,
     renderVisitEditorForm,
   } = useTimelineEditor({
+    renderStayControl,
+    getLinkedStay: id => linkedStay(scheduledStays, id),
     onStartMapSearchReplace,
     alternativeErrorByItem,
     canMutateThisDay,
@@ -277,6 +319,7 @@ export function ItineraryTimeline({
   useEffect(() => {
     setExpandedId((current) => (current && current !== focusedItemId ? null : current));
   }, [focusedItemId]);
+  useEffect(() => { if (jumpToCard?.id) setExpandedId(jumpToCard.id); }, [jumpToCard]);
 
   const hasBlockingTimelineEditor = isOpen;
 
@@ -866,6 +909,7 @@ export function ItineraryTimeline({
             const locker = memberById.get(item.locked_by);
             const alternative = (alternativesByItem[item.id] || [])[0] || null;
             const isExpanded = expandedId === item.id;
+            const stay = onViewStay ? linkedStay(scheduledStays, item.id) : null;
             const isItemFixed = isEffectiveFixedVisit(item);
             const isAlternativeFace = isExpanded && Boolean(alternative) && Boolean(alternativeFaceByItem[item.id]);
             const displayItem =
@@ -891,6 +935,16 @@ export function ItineraryTimeline({
               0,
             );
             const displayCost = (budgetsByItem[item.id] || []).length ? linkedBudgetTotal : Number(displayItem.cost || 0);
+            const itemMeta = (
+              <div className="item-meta">
+                <span className="pill" style={{ background: `${typeColors[displayItem.type]}22`, color: typeColors[displayItem.type] }}>
+                  {typeLabels[displayItem.type]}
+                </span>
+                {displayCost > 0 && <span className="pill">{formatMoney(displayCost)}</span>}
+                {alternative && <span className="pill">備案</span>}
+                {stay && <StayReferenceTag stay={stay} onView={onViewStay} summary />}
+              </div>
+            );
             const nextItem = visitItems[index + 1];
             const isTimedPair = isTimedVisit(item) && isTimedVisit(nextItem);
             const pairKey = isTimedPair ? transportPairKey(item.id, nextItem.id) : "";
@@ -936,7 +990,7 @@ export function ItineraryTimeline({
                 isDisabledDragTarget ? " drag-target-disabled" : ""
               }${remoteSelection ? " timeline-item-remote-selected" : ""}${
                 isForeignDragSource ? " timeline-item-remote-drag-source" : ""
-              }`}
+              }${stay ? " has-linked-stay" : ""}`}
               data-dnd-overlay-source={draggedVisitId === item.id ? "true" : undefined}
               data-remote-selection-label={remoteSelection?.userName || undefined}
               data-timeline-item-id={item.id}
@@ -955,7 +1009,14 @@ export function ItineraryTimeline({
                 <span>{isTimedVisit(item) ? formatTimeDisplay(item.end_time) : ""}</span>
               </TimelineDragHandle>
               <div className="item-main">
-                <h4>{destination}</h4>
+                <h4>{stay ? <button type="button" className="timeline-linked-title" aria-expanded={isExpanded}
+                  onClick={event => {
+                    event.stopPropagation();
+                    if (isPickingMapPoint) return;
+                    setExpandedId(isExpanded ? null : item.id);
+                    onFocusItem(item.id);
+                    onPublishCardSelection?.(item);
+                  }}>{destination}</button> : destination}</h4>
                 {secondaryText ? (
                   <p className="item-summary">{secondaryText}</p>
                 ) : (
@@ -963,21 +1024,10 @@ export function ItineraryTimeline({
                     &nbsp;
                   </p>
                 )}
-                <div className="item-meta">
-                  <span
-                    className="pill"
-                    style={{ background: `${typeColors[displayItem.type]}22`, color: typeColors[displayItem.type] }}
-                  >
-                    {typeLabels[displayItem.type]}
-                  </span>
-                  {displayCost > 0 ? <span className="pill">{formatMoney(displayCost)}</span> : null}
-                  {alternative ? (
-                    <span className="pill">備案</span>
-                  ) : null}
-                </div>
+                {!stay && itemMeta}
                 {lockedByOther ? <div className="lock-note">{memberName(locker)} 正在編輯這筆資料</div> : null}
               </div>
-              <div className="item-actions">
+              {(!stay || isExpanded) && <div className="item-actions">
                 {isTimedVisit(item) && (!isAlternativeFace || isItemFixed) ? (
                   <button
                     className="mini-button lock-button"
@@ -1038,7 +1088,8 @@ export function ItineraryTimeline({
                     <Trash2 aria-hidden="true" />
                   </button>
                 ) : null}
-              </div>
+              </div>}
+              {stay && itemMeta}
               {isExpanded ? (
                 <div className="item-expanded-content">
                   <div className="item-details">
@@ -1048,6 +1099,9 @@ export function ItineraryTimeline({
                     {displayItem.address ? <p>地址：{displayItem.address}</p> : null}
                     {displayItem.transportation_note ? <p>交通：{displayItem.transportation_note}</p> : null}
                     <ExpandedBudgetRow budgets={budgetsByItem[item.id] || []} />
+                    {stay && <ExpandedReferenceRow icon={Bed} label="住宿">
+                      <StayReferenceTag stay={stay} onView={onViewStay} />
+                    </ExpandedReferenceRow>}
                   </div>
                   {renderAlternativeSummary(item, alternative, isAlternativeFace)}
                   {displayItem.map_url ? (

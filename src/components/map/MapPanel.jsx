@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Component, useEffect, useState } from "react";
 import StaticMapProvider from "./providers/StaticMapProvider.jsx";
 import { buildMapProviderAdapterInput } from "../../lib/mapProviderAdapter.js";
 import { DEFAULT_MAP_PROVIDER_ID, getMapProviderConfig } from "../../lib/mapProviderConfig.js";
@@ -9,6 +9,18 @@ import {
 
 export function loadGoogleMapProviderModule() {
   return import("./providers/GoogleMapProvider.lazy.jsx");
+}
+
+class GoogleMapBoundary extends Component {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  render() {
+    return this.state.failed ? <StaticMapProvider {...this.props.providerProps} /> : this.props.children;
+  }
 }
 
 export default function MapPanel({
@@ -143,7 +155,11 @@ export default function MapPanel({
   };
 
   if (GoogleProvider) {
-    return <GoogleProvider {...providerProps} />;
+    return (
+      <GoogleMapBoundary providerProps={providerProps}>
+        <GoogleProvider {...providerProps} />
+      </GoogleMapBoundary>
+    );
   }
 
   return (

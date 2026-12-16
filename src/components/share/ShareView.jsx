@@ -94,7 +94,7 @@ export default function ShareView({ error, loading, snapshot }) {
                 <article className="share-card vertical" key={stay.id}>
                   <h4>{stay.name}</h4>
                   <p>
-                    {stay.check_in_date} - {stay.check_out_date}
+                    {stay.check_in_date || "入住日期待定"} - {stay.check_out_date || "退房日期待定"}
                   </p>
                   {stay.address ? <p>{stay.address}</p> : null}
                   {stay.custom_notes ? <p>{stay.custom_notes}</p> : null}

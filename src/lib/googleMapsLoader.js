@@ -2,6 +2,26 @@ import { importLibrary, setOptions } from "@googlemaps/js-api-loader";
 import { shouldLogMapProviderDiagnostics } from "./mapProviderDiagnostics.js";
 
 let configuredApiKey = null;
+let authFailureHookInstalled = false;
+let authFailed = false;
+const authFailureListeners = new Set();
+
+export function subscribeGoogleMapsAuthFailure(listener) {
+  if (!authFailureHookInstalled) {
+    const previous = window.gm_authFailure;
+    // The Google SDK is shared for the lifetime of the page, even across map mounts.
+    window.gm_authFailure = function (...args) {
+      authFailed = true;
+      for (const notify of authFailureListeners) notify();
+      previous?.apply(this, args);
+    };
+    authFailureHookInstalled = true;
+  }
+
+  authFailureListeners.add(listener);
+  if (authFailed) listener();
+  return () => authFailureListeners.delete(listener);
+}
 
 function normalizeLibraries(libraries = []) {
   if (!Array.isArray(libraries)) return [];

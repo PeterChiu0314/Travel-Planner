@@ -13,16 +13,16 @@ export function isLockedByAnotherUser(record, userId) {
   return isLockActive(record) && record.locked_by !== userId;
 }
 
-export async function acquireEditLock({ record, supabase, table, userId }) {
+export async function acquireEditLock({ record, supabase, table, userId, matchVersion = false }) {
   if (!record?.id || !userId) return { data: record, error: null, lockedByAnotherUser: false };
   if (isLockedByAnotherUser(record, userId)) return { data: record, error: null, lockedByAnotherUser: true };
 
-  const { data, error } = await supabase
+  let query = supabase
     .from(table)
     .update({ locked_by: userId, locked_at: new Date().toISOString() })
-    .eq("id", record.id)
-    .select("*")
-    .single();
+    .eq("id", record.id);
+  if (matchVersion && record.updated_at) query = query.eq("updated_at", record.updated_at);
+  const { data, error } = await query.select("*").single();
 
   return { data: data || record, error, lockedByAnotherUser: false };
 }

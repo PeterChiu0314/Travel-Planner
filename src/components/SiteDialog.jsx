@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { X } from "lucide-react";
 
 // Promise-based prompts keep persistence behind an explicit site-styled choice.
 export function useSiteDialog() {
@@ -21,6 +22,7 @@ export function useSiteDialog() {
 
 function SiteDialog({ request, choose }) {
   const titleId = useId(), descriptionId = useId(), card = useRef(null);
+  const closeIcon = request.notice && request.noticeCloseClassName;
   useEffect(() => {
     const previous = document.activeElement;
     card.current?.querySelector("button")?.focus({ preventScroll: true });
@@ -36,12 +38,17 @@ function SiteDialog({ request, choose }) {
         else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
       }
     }}>
-      <h2 id={titleId}>{request.title}</h2>
+      {closeIcon ? <header className="site-prompt-heading">
+        <h2 id={titleId}>{request.title}</h2>
+        <button className={closeIcon} type="button" aria-label={request.confirmLabel || "關閉"} onClick={() => choose(true)}>
+          <X size={19} aria-hidden="true" />
+        </button>
+      </header> : <h2 id={titleId}>{request.title}</h2>}
       <p id={descriptionId}>{request.message}</p>
-      <div className="form-actions">
+      {!closeIcon && <div className="form-actions">
         {!request.notice ? <button className="ghost-button" type="button" onClick={() => choose(false)}>{request.cancelLabel || "取消"}</button> : null}
         <button className={request.danger ? "primary-button compact site-prompt-danger" : "primary-button compact"} type="button" onClick={() => choose(true)}>{request.confirmLabel || "確定"}</button>
-      </div>
+      </div>}
     </div>
   </div>, document.body);
 }
