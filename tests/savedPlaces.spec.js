@@ -81,9 +81,24 @@ test("saved markers are independent and a collapsed group accepts drops",async({
  await page.mouse.move(to.x+45,to.y+15,{steps:15});
  await page.mouse.up();
  await expect(group).toContainText("3");
- await group.locator("button:last-child").click();
+ // dnd-kit suppresses the release click for 50 ms after a pointer drag.
+ await group.locator("button:last-child").click({delay:80});
  await page.getByLabel("刪除錦市場").click();
  await expect(page.locator(".saved-name")).toHaveCount(2);
+});
+
+test("Demo landmarks support both collecting and opening the regular editor", async ({page}) => {
+  await page.goto("/demo/timeline");
+  await page.locator(".saved-toggle").click();
+  await page.getByRole("button", {name:"京都御苑", exact:true}).click();
+  await page.getByRole("button", {name:"加入收藏", exact:true}).click();
+  await expect(page.locator(".saved-name")).toHaveCount(4);
+  await page.getByRole("button", {name:"清水寺", exact:true}).click();
+  await page.locator(".saved-preview textarea").fill("日落");
+  await page.locator(".saved-preview select").selectOption("food");
+  await page.locator(".saved-preview .places-preview-add-button").click();
+  await expect(page.locator('input[value="清水寺"]').first()).toBeVisible();
+  await expect(page.locator("textarea").filter({hasText:"日落"}).first()).toBeVisible();
 });
 
 test("collapsed board drops onto another day",async({page})=>{

@@ -34,6 +34,10 @@ export default function StaticMapProvider({
   const coordinateMarkers = markers.filter((marker) => marker.hasCoordinates);
   const fallbackMarkers = coordinateMarkers.length ? markers.filter((marker) => !marker.hasCoordinates) : markers;
   const b=useContext(SavedContext);
+  if (b?.DemoMap) {
+    return <b.DemoMap markers={markers} focusedMapState={focusedMapState}
+      onFocusItem={onFocusItem} missingMapPointCount={missingMapPointCount} className={className}/>;
+  }
   const bounds = buildBounds(coordinateMarkers);
   const stops=b?.layers.stops??true;
 

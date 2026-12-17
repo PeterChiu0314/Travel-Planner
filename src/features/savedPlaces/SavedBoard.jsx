@@ -1,6 +1,6 @@
 import {useContext,useEffect,useRef,useState} from "react";
 import {createPortal} from "react-dom";
-import {Bookmark,ChevronDown,ChevronRight,GripVertical,Trash2,X} from "lucide-react";
+import {Bookmark,ChevronDown,ChevronRight,GripVertical,Star,Trash2,X} from "lucide-react";
 import {DndContext,DragOverlay,PointerSensor,useSensor,useSensors,useDraggable} from "@dnd-kit/core";
 import {arrayMove} from "@dnd-kit/sortable";
 import {timelineTypeLabels as labels} from "../../lib/timelineTypeStyles.js";
@@ -23,13 +23,13 @@ function Row({type,place,target}) {
   const row=useRef();
   useEffect(()=>{if(active) row.current?.scrollIntoView({block:"nearest"});},[active]);
   return <div ref={row} data-saved-id={id} data-type={type}
-    className={"saved-row"+(place?"":" group")+(active?" selected":"")+(target===id?" insert":"")+(isDragging?" dragging":"")}>
+    className={"saved-row"+(place?"":" group")+(active?" selected":"")+(target?.id===id?" insert "+target.edge:"")+(isDragging?" dragging":"")}>
     {b.canEdit && <button type="button" ref={setNodeRef} {...attributes} {...listeners} aria-label={"拖曳"+name} className="saved-grip"><GripVertical size={15}/></button>}
     {place ? <>
       <button type="button" title={name} disabled={b.collapsed||b.blocked} className="saved-name" onClick={()=>b.focus(place)}>{name}</button>
       {b.canEdit && <button type="button" className="saved-delete" aria-label={"刪除"+name} disabled={b.busy} onClick={()=>b.remove(place)}><Trash2 size={15}/></button>}
     </> : <button type="button" aria-expanded={!b.folded[type]} onClick={()=>b.change({folded:{...b.folded,[type]:!b.folded[type]}})}>
-      {name}<small>{b.places.filter(p=>p.type===type).length}</small>
+      <span className="saved-category-dot"/>{name}<small>{b.places.filter(p=>p.type===type).length}</small>
       {b.folded[type]?<ChevronRight size={16}/>:<ChevronDown size={16}/>}
     </button>}
   </div>;
@@ -77,7 +77,7 @@ export function SavedBoard() {
   }
   if(!b.open) return null;
   return <aside className="saved-board" aria-label="景點收藏">
-    <header><Bookmark size={17}/>景點收藏<small>{b.places.length}</small>
+    <header><Star size={17} fill="currentColor"/>景點收藏<small>{b.places.length}</small>
       <button type="button" aria-label="關閉景點收藏" onClick={()=>b.change({open:false})}><X size={17}/></button></header>
     {b.error && <p role="alert">{b.error}</p>}
     <DndContext sensors={sensors} onDragStart={e=>{
@@ -91,7 +91,12 @@ export function SavedBoard() {
           highlighted.current=day;
           day.classList.add("saved-drop");
         }
-        setTarget(place?row?.dataset.savedId:row?.dataset.type);
+        const rect = row?.getBoundingClientRect();
+        const after = place && row && !row.classList.contains("group") && y > rect.top + rect.height / 2;
+        setTarget(row ? {
+          id: place ? row.dataset.savedId : row.dataset.type,
+          edge: after ? "after" : "before",
+        } : null);
         const list=row?.parentElement;
         if(list){
           const rect=list.getBoundingClientRect();

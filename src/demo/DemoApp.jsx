@@ -31,6 +31,7 @@ import DayTabs from "../components/timeline/DayTabs.jsx";
 import MultiDayTimelineColumns from "../components/timeline/MultiDayTimelineColumns.jsx";
 import { SavedContext, useSavedPlaces } from "../features/savedPlaces/useSavedPlaces.js";
 import { SavedBoard, SavedToggle } from "../features/savedPlaces/SavedBoard.jsx";
+import KyotoMap from "./KyotoMap.jsx";
 import { sortScheduleItems } from "../lib/timelineUntimedOrdering.js";
 import { desktopNavItems, desktopNavIcons } from "../app/navigation.js";
 import { tripTodayIndex } from "../components/trip/tripDetails.js";
@@ -167,11 +168,13 @@ export function DemoApp({ initialSection }) {
   }
   const [focusedItemId, setFocusedItemId] = useState(null);
   const { isMapClosing, isRouteCollapsed, isRouteLayoutCollapsed, toggleRouteMap } = useTimelineMapTransition();
+  const [demoPoint, setDemoPoint] = useState(null);
+  useEffect(() => setDemoPoint(null), [activeDay, demoActiveTrip.id, activeSection]);
   const demoMapPointPicker = {
     canPickMapPoint: false,
     isPickingMapPoint: false,
     mapPointPickFeedback: "",
-    pickedMapPoint: null,
+    pickedMapPoint: demoPoint,
     onCancelMapPointPick: null,
     onPickMapPoint: null,
     onStartMapPointPick: null,
@@ -500,7 +503,13 @@ export function DemoApp({ initialSection }) {
                 )}
               </button>
             </div>
-            <SavedContext.Provider value={saved}>
+            <SavedContext.Provider value={{
+              ...saved,
+              DemoMap: KyotoMap,
+              addCandidate: point => setDemoPoint({
+                ...point, googleMapsUri: point.mapUrl, pickedAt: Date.now(), source: "places-details",
+              }),
+            }}>
             <div className={`content-grid timeline-workbench${isRouteLayoutCollapsed ? " route-collapsed" : ""}`}>
               {isRouteLayoutCollapsed ? (
                 <button

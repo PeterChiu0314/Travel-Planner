@@ -7,30 +7,69 @@
 .saved-board,.saved-ghost,.saved-layers>div,.saved-preview.places-preview-dialog{
   color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);font-size:14px
 }
-.saved-board{position:absolute;z-index:4;right:10px;top:10px;bottom:14px;width:var(--saved-width);display:flex;flex-direction:column;overflow:hidden}
+.saved-board {
+  position: absolute;
+  z-index: 4;
+  right: 12px;
+  top: 6px;
+  width: var(--saved-width);
+  max-height: calc(100% - 22px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 4px 18px #26372c1c, 0 1px 3px #26372c12;
+}
 .route-collapsed .saved-board{position:relative;inset:auto;grid-area:1/2;min-height:0;border-radius:0;box-shadow:none;border-width:0 0 0 1px}
 .saved-board header,.saved-row,.saved-board button,.saved-preview footer,.saved-preview label,.saved-layers label{
  display:flex;align-items:center;gap:6px
 }
-.saved-board header{padding:12px 10px 12px 14px;border-bottom:1px solid var(--line);font-weight:600}
+.saved-board header {
+  min-height: 54px;
+  padding: 10px 12px 10px 16px;
+  border-bottom: 1px solid var(--line);
+  font-size: 16px;
+  font-weight: 600;
+  gap: 9px;
+}
+.saved-board header > svg {color: var(--color-primary)}
+.saved-board header small {font-size: 13px}
+.saved-board header button:hover {background:var(--color-surface-subtle); border-radius:50%}
 .saved-board small{font-weight:400;color:var(--muted)}
 .saved-board button,.saved-pin{background:none;border:none;min-width:0;padding:5px;color:inherit;font:inherit}
 .saved-board header button,.saved-row svg:last-child{margin-left:auto}
 .saved-board p{padding:0 14px;line-height:1.6;color:var(--muted)}
-.saved-list{overflow-y:auto;overscroll-behavior:contain;padding:6px}
+.saved-list {overflow-y:auto;overscroll-behavior:contain;padding:6px 9px 12px;scrollbar-width:thin}
 .saved-row{height:36px;border-radius:6px;gap:0;transition:background .14s}
-.saved-row.group{font-weight:600;margin-top:6px;background:var(--color-surface-subtle)}
+.saved-row.group {
+  font-weight: 600;
+  height: 40px;
+  margin: 3px 0;
+  color: var(--color-primary);
+}
+.saved-row + .group {border-top:1px solid var(--line); margin-top:8px; padding-top:6px; border-radius:0}
+.saved-row.group small {margin-left: 2px; font-size:12px}
+.saved-category-dot {display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--color-type-attraction)}
+[data-type="food"] .saved-category-dot {background:var(--color-type-food)}
+[data-type="hotel"] .saved-category-dot {background:var(--color-type-hotel)}
+[data-type="note"] .saved-category-dot {background:var(--color-type-note)}
+[data-type="transport"] .saved-category-dot {background:var(--color-type-transport)}
 .saved-row.group button:last-child,.saved-row .saved-name{flex:1}
 .saved-row .saved-name{display:block;text-align:left;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
 .saved-row button:disabled{cursor:default;opacity:1}
 .saved-row .saved-grip{cursor:grab;touch-action:none;color:var(--muted)}
-.saved-row .saved-delete{color:var(--muted);opacity:.65}
+.saved-row .saved-delete {color:var(--muted);opacity:.32}
+.saved-row:hover .saved-delete, .saved-row:focus-within .saved-delete {opacity:1}
+.saved-row:not(.group) .saved-name {padding-left:19px}
+.saved-row .saved-grip {opacity:.55}
+.saved-row.selected {box-shadow:inset 3px 0 var(--color-primary);color:var(--color-primary);font-weight:500}
 .saved-row .saved-delete:hover{color:var(--color-error);opacity:1}
 .saved-row .saved-name:disabled{pointer-events:none}
 .timeline-top-row:has(.saved-toggle) ~ .timeline-workbench:not(.route-collapsed) .places-search-overlay{max-width:calc(100% - var(--timeline-dayboard-width) - 130px)}
 .saved-row:hover,.saved-row.selected{background:var(--color-success-bg)}
 .saved-row.dragging{opacity:.35}
-.saved-row.insert{box-shadow:inset 0 2px var(--color-primary)}
+.saved-row.insert {box-shadow:inset 0 2px var(--color-primary)}
+.saved-row.insert.after {box-shadow:inset 0 -2px var(--color-primary)}
+.saved-row.group.insert {background:var(--color-success-bg)}
 .saved-ghost{padding:8px;width:190px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .itinerary-panel .saved-drop{outline:2px dashed var(--color-primary);outline-offset:-4px;background:var(--color-success-bg)}
 .saved-layers{position:relative;z-index:7}
@@ -41,7 +80,11 @@
 .saved-static>*{pointer-events:auto}
 .saved-static .saved-layers{width:36px;margin-left:auto}
 .saved-pin{position:absolute;color:var(--color-accent);filter:drop-shadow(0 1px 2px white)}
-.saved-preview.places-preview-dialog{
+.saved-preview.places-preview-dialog {
+ padding: 16px;
+ gap: 12px;
+ box-shadow: 0 6px 24px #253f3426;
+ border-radius: 12px;
  --start:calc(var(--timeline-dayboard-width) + 10px);
  --end:var(--saved-inset,12px);
  width:min(270px,calc(100% - var(--start) - var(--end)));
@@ -54,7 +97,102 @@
 .saved-preview label{white-space:nowrap}
 .saved-preview input,.saved-preview strong{width:calc(100% - 27px)}
 .saved-preview footer{justify-content:space-between;flex-wrap:wrap}
-.saved-preview footer button{width:auto;white-space:nowrap}
+.saved-preview footer button {width:auto;white-space:nowrap;font-size:14px;min-height:34px;padding:7px 12px;gap:5px}
+.saved-preview .places-preview-close {border:none;border-radius:50%;background:transparent}
+.saved-preview .places-preview-close:hover {background:var(--color-surface-subtle)}
+.saved-preview strong {font-size:18px;font-weight:600;line-height:1.3}
+.saved-preview footer {border-top:1px solid var(--line);padding-top:12px}
+.saved-meta, .saved-meta span, .saved-meta a {display:flex;align-items:center;gap:6px;font-size:13px}
+.saved-meta a {font-weight:500;text-decoration:none;color:var(--color-primary)}
+.saved-meta a:hover {text-decoration:underline}
+.saved-meta span {border-right:1px solid var(--line);padding-right:12px;margin-right:6px}
+.saved-preview textarea {resize:vertical}
+.timeline-workbench .google-map-surface .map-point-warning {top:auto;bottom:32px;right:var(--saved-inset,12px);font-size:12px}
+.timeline-workbench.route-collapsed .saved-board {max-height:100%}
+.timeline-workbench.route-collapsed:has(.saved-board) .timeline-day-column.active {
+  flex:0 0 clamp(370px,calc(100% - 338px),500px);
+  width:auto;
+}
+@media (min-width: 721px) and (max-width: 1100px) {
+  .timeline-workbench:has(.saved-board) {--saved-width:224px}
+  .timeline-workbench:not(.route-collapsed) .itinerary-panel {
+    width: calc(var(--timeline-dayboard-width) - 12px);
+    margin: 6px;
+    padding: 6px;
+  }
+  .timeline-workbench.route-collapsed:has(.saved-board) .itinerary-panel {
+    align-items:flex-start;
+    display:flex;
+    gap:10px;
+    overflow:auto;
+    width:100%;
+    margin:0;
+    max-width:100%;
+    padding:6px;
+  }
+  .timeline-workbench.route-collapsed:has(.saved-board) .timeline-day-preview {flex:0 0 320px;min-width:0}
+  .timeline-workbench.route-collapsed:has(.saved-board) .timeline-day-column.active {
+    padding:10px;
+    border:1px solid var(--color-primary);
+    border-radius:8px;
+    background:white;
+  }
+  .timeline-workbench .google-map-surface .places-search-overlay {left:calc(var(--timeline-dayboard-width) + 12px)}
+  .timeline-workbench:has(.saved-board) .saved-board {top:0}
+  .timeline-workbench:not(.route-collapsed):has(.saved-board) .saved-board {top:62px;max-height:calc(100% - 76px)}
+  .timeline-workbench .kyoto-map > .saved-layers {right:12px}
+  .app-shell-workspace:has(.timeline-workbench:not(.hidden-section)) .sidebar {height:auto;max-height:none;min-height:0}
+}
+@media (min-width: 960px) and (max-width: 1100px) {
+  .app-shell-workspace:has(.timeline-top-row .saved-toggle) {
+    grid-template-columns: 174px minmax(0,1fr);
+    height: 100dvh;
+    overflow: hidden;
+  }
+  .app-shell-workspace:has(.saved-toggle) .sidebar {
+    height: 100dvh;
+    padding: 16px 7px 8px;
+    border-right: 1px solid var(--line);
+    overflow-y: auto;
+  }
+  .app-shell-workspace:has(.saved-toggle) .sidebar .section-nav,
+  .app-shell-workspace:has(.saved-toggle) .sidebar .trip-list {grid-template-columns:minmax(0,1fr)}
+  .app-shell-workspace:has(.saved-toggle) .sidebar .brand {margin-left:0;gap:8px}
+  .app-shell-workspace:has(.saved-toggle) .sidebar .brand h1 {font-size:17px}
+  .app-shell-workspace:has(.saved-toggle) .workspace {
+    display:flex;
+    flex-direction:column;
+    height:100dvh;
+    overflow:hidden;
+  }
+  .app-shell-workspace:has(.saved-toggle) .trip-editor {
+    display:flex;flex-direction:column;min-height:0;flex:1;
+  }
+  .timeline-top-row:has(.saved-toggle) {padding-right:100px;flex-shrink:0}
+  .timeline-workbench:has(.kyoto-map), .timeline-workbench:has(.saved-board) {
+    --timeline-dayboard-width: 326px;
+    flex: 1;
+    height:auto;
+    max-height:none;
+    margin-inline:-10px;
+  }
+  .timeline-workbench:not(.route-collapsed):has(.saved-board) {--timeline-dayboard-width:326px;--saved-width:212px}
+  .timeline-workbench .kyoto-map .saved-preview {padding:12px}
+  .timeline-workbench .kyoto-map .saved-preview footer button {padding:6px 9px}
+  .app-shell-workspace:has(.saved-toggle) .trip-header {flex-shrink:0}
+  .app-shell-workspace:has(.saved-toggle) .sidebar .trip-card {min-width:0}
+  .timeline-workbench.route-collapsed:has(.saved-board) {--saved-width:236px}
+  .app-shell-workspace:has(.saved-toggle) .sidebar-trip-section {overflow-y:auto}
+  .app-shell-workspace:has(.saved-toggle) .sidebar .sidebar-trip-heading {gap:3px}
+  .app-shell-workspace:has(.saved-toggle) .sidebar .user-box {min-width:0}
+  .app-shell-workspace:has(.saved-toggle) .sidebar .user-box-card {padding-inline:5px}
+  .app-shell-workspace:has(.saved-toggle) .sidebar .brand-copy {min-width:0}
+  .app-shell-workspace:has(.saved-toggle) .sidebar .brand-copy p {font-size:11px}
+  .app-shell-workspace:has(.saved-toggle) .sidebar .sidebar-trip-heading h2 {font-size:16px}
+  .app-shell-workspace:has(.saved-toggle) .sidebar .sidebar-trip-heading-copy {min-width:0}
+  .app-shell-workspace:has(.saved-toggle) .sidebar .section-nav-button {gap:8px}
+  .app-shell-workspace:has(.saved-toggle) .sidebar .section-nav {gap:4px}
+}
 .saved-note{white-space:pre-wrap;max-height:100px;overflow:auto}
 .timeline-workbench:not(.route-collapsed):has(.saved-board) .places-search-overlay{width:min(470px,calc(100% - var(--timeline-dayboard-width) - 130px))}
 @media(max-width:1200px){
