@@ -1,6 +1,12 @@
 # CURRENT_TASK.md
 
-Updated 2026-12-16. This handoff tracks current work, protected behavior, rollout evidence and the next step. See docs/archive/ for completed checkpoint logs.
+Updated 2026-12-17. This handoff tracks current work, protected behavior, rollout evidence and the next step. See docs/archive/ for completed checkpoint logs.
+
+## 2026-12-17 — Issue #76 Timeline saved places
+
+Branch `codex/issue-76-saved-places` starts at main `449d418` after accommodation PR #78. The shared board lives in `src/features/savedPlaces`. Formal uses one revision per trip with RLS reads, Realtime refresh and a guarded RPC. Only the RPC moves a saved point into an Untimed visit. It uses the stored point, locks the trip's itinerary writes and removes the point in the same transaction. Ordinary map additions still use the editor. Demo uses memory and a static map. Public Share is unchanged.
+
+Migration `20261217090000_trip_saved_places` is local. Staging was read at `20261209125940`. No hosted installation or Production change in this checkpoint. Local verification covers isolated SQL with two actors using the same revision, simulated Formal map clicks and desktop Demo. Next verify the branch Preview against Staging, including Google sign-in, live Places, two simultaneous transfers, Realtime and narrow desktop positioning. Local tests do not certify those hosted flows.
 
 ## 2026-12-16 — Accommodation dialog polish and Timeline stay choices
 

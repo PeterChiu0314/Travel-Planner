@@ -882,6 +882,7 @@ export function FormalWorkspace() {
 
         {activeTrip ? (
           <TripWorkspace
+            reloadTimeline={loadTripData}
             activeTrip={activeTrip}
             activeDay={activeDay}
             activeSection={activeSection}

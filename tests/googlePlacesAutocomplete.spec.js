@@ -403,7 +403,7 @@ test("Phase 5.6d places details show a map preview before opening the add editor
   const stylesSource = readRepoFile("src/styles.css");
   const previewDialogCss = stylesSource.match(/\.places-preview-dialog \{[\s\S]*?\n\}/)?.[0] || "";
 
-  expect(googleProviderSource).toContain("const [placesPreview, setPlacesPreview] = useState(null)");
+  expect(googleProviderSource).toContain("const placesPreview = saved?.selected || candidate");
   expect(googleProviderSource).toContain("placesPreviewMarkerRef");
   expect(googleProviderSource).toContain("placesPreviewOverlayRef");
   expect(googleProviderSource).toContain("const [placesPreviewDialogPosition, setPlacesPreviewDialogPosition] = useState(null)");
@@ -416,7 +416,7 @@ test("Phase 5.6d places details show a map preview before opening the add editor
   expect(googleProviderSource).toContain("new OverlayViewConstructor()");
   expect(googleProviderSource).toContain("fromLatLngToContainerPixel");
   expect(googleProviderSource).toContain("fromLatLngToDivPixel");
-  expect(googleProviderSource).toContain("anchoredDialogPosition(pixel, mapElementRef.current)");
+  expect(googleProviderSource).toContain("anchoredDialogPosition(pixel, mapElementRef.current,");
   expect(googleProviderSource).toContain("placesPreviewDialogPosition.left");
   expect(googleProviderSource).toContain("placesPreviewDialogPosition.top");
   expect(googleProviderSource).toContain("anchored-${placesPreviewDialogPosition?.placement");

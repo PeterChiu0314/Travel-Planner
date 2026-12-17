@@ -11,6 +11,9 @@ import RoutePanel from "../components/map/RoutePanel.jsx";
 import DayTabs from "../components/timeline/DayTabs.jsx";
 import useTimelineMapPointPicker from "../components/timeline/useTimelineMapPointPicker.js";
 import MultiDayTimelineColumns from "../components/timeline/MultiDayTimelineColumns.jsx";
+import { SavedContext, useSavedPlaces } from "../features/savedPlaces/useSavedPlaces.js";
+import { SavedBoard, SavedToggle } from "../features/savedPlaces/SavedBoard.jsx";
+import { supabase } from "../lib/supabase.js";
 import { sortScheduleItems } from "../lib/timelineUntimedOrdering.js";
 import { useDayBoardNavigation, useTimelineMapTransition } from "../components/timeline/timelineNavigation.js";
 import { ItineraryTimeline } from "../components/timeline/ItineraryTimeline.jsx";
@@ -105,6 +108,11 @@ export function TripWorkspace(props) {
     [days, items],
   );
   const dayBoardNavigation = useDayBoardNavigation(activeDay, isRouteLayoutCollapsed);
+  const saved = useSavedPlaces({
+    collapsed:isRouteLayoutCollapsed, day:activeDay,
+    trip:activeTrip,user:currentUserId,client:supabase,canEdit,reload:props.reloadTimeline,
+    enabled:activeSection==="timeline",
+  });
 
   const { mapPointPicker, toggleRouteMapWithAddLocationCleanup } = useTimelineMapPointPicker({
     activeDay,
@@ -157,6 +165,7 @@ export function TripWorkspace(props) {
             onActiveDay={selectTimelineDay}
             dayTabPresenceByDay={timelineDayTabPresenceByDay}
           />
+          <SavedToggle board={saved}/>
           <button
             className="ghost-button compact timeline-map-toggle"
             type="button"
@@ -258,6 +267,7 @@ export function TripWorkspace(props) {
         />
       </div>
 
+      <SavedContext.Provider value={saved}>
       <div
         className={`content-grid timeline-workbench${isRouteLayoutCollapsed ? " route-collapsed" : ""}${
           isTodayMode || isBudgetMode || isAccommodationMode || isTodoMode || isLuggageMode || isSettlementMode
@@ -339,7 +349,7 @@ export function TripWorkspace(props) {
             ) : null}
             {isRouteLayoutCollapsed ? null : (
               <aside className={`side-panels${isMapClosing ? " is-closing" : ""}`} ref={sidePanelsRef}>
-                <RoutePanel
+                <RoutePanel key={saved.scope}
                   dayItems={dayItems}
                   focusedItemId={focusedItemId}
                   {...mapPointPicker}
@@ -355,7 +365,9 @@ export function TripWorkspace(props) {
                 />
               </aside>
             )}
+        <SavedBoard key={saved.scope}/>
       </div>
+      </SavedContext.Provider>
     </section>
   );
 }

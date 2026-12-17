@@ -29,6 +29,8 @@ import MembersInviteDialog from "../components/members/MembersInviteDialog.jsx";
 import SidebarTripSection from "../components/sidebar/SidebarTripSection.jsx";
 import DayTabs from "../components/timeline/DayTabs.jsx";
 import MultiDayTimelineColumns from "../components/timeline/MultiDayTimelineColumns.jsx";
+import { SavedContext, useSavedPlaces } from "../features/savedPlaces/useSavedPlaces.js";
+import { SavedBoard, SavedToggle } from "../features/savedPlaces/SavedBoard.jsx";
 import { sortScheduleItems } from "../lib/timelineUntimedOrdering.js";
 import { desktopNavItems, desktopNavIcons } from "../app/navigation.js";
 import { tripTodayIndex } from "../components/trip/tripDetails.js";
@@ -187,6 +189,20 @@ export function DemoApp({ initialSection }) {
     [days, timelineItems],
   );
   const dayBoardNavigation = useDayBoardNavigation(activeDay, isRouteLayoutCollapsed);
+  const saved = useSavedPlaces({
+    collapsed:isRouteLayoutCollapsed, day:activeDay,
+    trip:demoActiveTrip, user:"demo", canEdit:true,
+    onVisit(point,day) {
+      const id=crypto.randomUUID();
+      setTimelineItems(rows=>[...rows,{
+        id,trip_id:demoActiveTrip.id,day_index:day,date:dateToInputValue(days[day]),item_type:"visit",
+        sort_order:Math.max(0,...rows.filter(r=>r.day_index===day).map(r=>r.sort_order||0))+1,
+        title:point.displayName,location:point.displayName,location_name:point.displayName,type:point.type,
+        latitude:point.latitude,longitude:point.longitude,map_url:point.mapUrl,note:point.note,
+        description:point.note,start_time:null,end_time:null,is_fixed:false,
+      }]);
+    },
+  });
   const budgetsByItem = useMemo(() => {
     const byId = new Map(expenseTimelineCosts(finance.expenseGraph).map(item=>[item.id,item]));
     const next = {};
@@ -469,6 +485,7 @@ export function DemoApp({ initialSection }) {
                 layoutMode={isRouteLayoutCollapsed ? "collapsed" : "expanded"}
                 onActiveDay={selectTimelineDay}
               />
+              <SavedToggle board={saved}/>
               <button
                 className="ghost-button compact timeline-map-toggle"
                 type="button"
@@ -483,6 +500,7 @@ export function DemoApp({ initialSection }) {
                 )}
               </button>
             </div>
+            <SavedContext.Provider value={saved}>
             <div className={`content-grid timeline-workbench${isRouteLayoutCollapsed ? " route-collapsed" : ""}`}>
               {isRouteLayoutCollapsed ? (
                 <button
@@ -563,7 +581,9 @@ export function DemoApp({ initialSection }) {
                   />
                 </aside>
               )}
+              <SavedBoard key={saved.scope}/>
             </div>
+            </SavedContext.Provider>
           </>
         ) : null}
         {activeSection === "budget" ? (

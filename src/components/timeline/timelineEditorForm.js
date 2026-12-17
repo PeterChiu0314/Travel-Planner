@@ -18,6 +18,7 @@ export function buildNewVisitForm({ defaultForm, defaultVisitDurationMinutes, in
     start_time: defaultStartTime,
     end_time: defaultEndTime,
     title: placeName,
+    ...(initialPoint?.type ? {type:initialPoint.type,description:initialPoint.note||"",note:initialPoint.note||""} : {}),
     location: placeName,
     location_name: placeName,
     latitude: hasPoint ? latitude : null,
