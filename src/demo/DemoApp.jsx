@@ -57,7 +57,9 @@ export function DemoApp({ initialSection }) {
   const [activeDay, setActiveDay] = useState(0);
   const [isDemoMembersDialogOpen, setIsDemoMembersDialogOpen] = useState(false);
   const [demoActiveTrip, setDemoActiveTrip] = useState(() => demoTrips[0]);
-  const [isDemoSidebarCollapsed, setIsDemoSidebarCollapsed] = useState(false);
+  const [sidebarCollapsed, setIsDemoSidebarCollapsed] = useState(false);
+  const [closeLibrary, setCloseLibrary] = useState(null);
+  const isDemoSidebarCollapsed = sidebarCollapsed || Boolean(closeLibrary);
   const [isDemoSidebarTripMenuOpen, setIsDemoSidebarTripMenuOpen] = useState(false);
   const [timelineItems, setTimelineItems] = useState(() => createDemoTimelineItems());
   const [timelineAlternatives, setTimelineAlternatives] = useState([]);
@@ -364,6 +366,7 @@ export function DemoApp({ initialSection }) {
             aria-label={isDemoSidebarCollapsed ? "展開 Demo 側欄" : "回到登入介面"}
             onClick={() => {
               if (isDemoSidebarCollapsed) {
+                closeLibrary?.();
                 setIsDemoSidebarCollapsed(false);
                 return;
               }
@@ -590,7 +593,7 @@ export function DemoApp({ initialSection }) {
                   />
                 </aside>
               )}
-              <SavedBoard key={saved.scope}/>
+              <SavedBoard key={saved.scope} onDock={setCloseLibrary}/>
             </div>
             </SavedContext.Provider>
           </>

@@ -45,6 +45,35 @@ test("Formal manual selection opens preview before saving, then day switch prese
  await expect(dialog).toContainText("加入 Day 2");
 });
 
+test("Formal library scrolls separately and folds long categories without drag handles", async ({page}) => {
+  const db = backend();
+  db.rows.trip_saved_places = [{
+    trip_id:"trip", categories:["attraction","food","hotel","transport","note"], revision:1,
+    places:Array.from({length:80}, (_,i)=>({
+      key:"place-"+i, displayName:"京都景點 "+i, type:"attraction",
+      latitude:35 + i/1000, longitude:135.75, note:"", id:"", mapUrl:"",
+    })),
+  }];
+  await boot(page,db,"A",{waitForBudget:false});
+  await page.getByRole("button",{name:"行程路線",exact:true}).click();
+  await page.getByLabel("隱藏地圖",{exact:true}).click();
+  await page.locator(".saved-toggle").click();
+  await expect(page.locator(".sidebar")).toHaveClass(/collapsed/);
+  const rows = page.locator(".saved-name");
+  await expect(rows).toHaveCount(80);
+  await expect(rows.last()).not.toBeInViewport();
+  await rows.last().scrollIntoViewIfNeeded();
+  await expect(page.locator(".saved-board header")).toBeInViewport();
+  await expect(page.locator(".saved-row.group .saved-grip")).toHaveCount(0);
+  const group = page.locator(".saved-row.group button");
+  await group.click();
+  await expect(rows).toHaveCount(0);
+  await group.click();
+  await expect(rows).toHaveCount(80);
+  await page.getByLabel("關閉景點收藏").click();
+  await expect(page.locator(".sidebar")).not.toHaveClass(/collapsed/);
+});
+
 test("saved preview survives day changes and transfers once",async({page})=>{
  await page.goto("/demo/timeline");
  await page.getByRole("button",{name:"景點收藏",exact:true}).click();
@@ -73,12 +102,15 @@ test("saved markers are independent and a collapsed group accepts drops",async({
  await expect(page.locator(".saved-preview")).toHaveCount(0);
  await expect(page.locator(".saved-pin")).toHaveCount(0);
  const group=page.locator(".saved-row.group").filter({hasText:"景點"});
- await group.locator("button:last-child").click();
+ await expect(group.locator("button")).toHaveCount(1);
+ await group.locator("button").click();
  const from=await page.locator(".saved-grip[aria-label='拖曳錦市場']").boundingBox();
  const to=await group.boundingBox();
  await page.mouse.move(from.x+8,from.y+8);
  await page.mouse.down();
- await page.mouse.move(to.x+45,to.y+15,{steps:15});
+ await page.mouse.move(from.x+15,from.y+8);
+ await page.mouse.move(to.x+45,to.y+15);
+ await expect(group.locator("+ .saved-insertion")).toContainText("錦市場");
  await page.mouse.up();
  await expect(group).toContainText("3");
  // dnd-kit suppresses the release click for 50 ms after a pointer drag.
@@ -101,6 +133,79 @@ test("Demo landmarks support both collecting and opening the regular editor", as
   await expect(page.locator("textarea").filter({hasText:"日落"}).first()).toBeVisible();
 });
 
+test("Demo map toolbar searches local places and supports point picking", async ({page}) => {
+  await page.goto("/demo/timeline");
+  const search = page.getByRole("search");
+  const query = search.getByRole("textbox");
+  await expect(search.getByRole("button", {name:"地圖圖層"})).toBeVisible();
+  await expect(search.getByRole("button", {name:"編輯地圖路線"})).toBeDisabled();
+  await query.fill("清水");
+  await search.getByRole("button", {name:"清水寺", exact:true}).click();
+  const preview = page.getByRole("dialog", {name:"確認地點"});
+  await expect(preview.getByLabel("地點名稱")).toHaveValue("清水寺");
+  await search.getByRole("button", {name:"清除搜尋"}).click();
+  await query.fill("https://www.google.com/maps?q=35.02,135.76");
+  await query.press("Enter");
+  await expect(preview.getByRole("link", {name:"Google Maps"})).toHaveAttribute("href", /35\.02,135\.76/);
+  await search.getByRole("button", {name:"清除搜尋"}).click();
+  await search.getByRole("button", {name:"在地圖選點新增景點"}).click();
+  await page.locator(".kyoto-area").click({position:{x:80,y:180}});
+  await expect(preview.getByLabel("地點名稱")).toHaveValue("地圖選點");
+});
+
+test("compact left library sorts vertically without moving days", async ({page}) => {
+  await page.setViewportSize({width: 1024, height: 740});
+  await page.goto("/demo/timeline");
+  await page.locator(".saved-toggle").click();
+  await page.getByLabel("隱藏地圖", {exact:true}).click();
+  const board = page.locator(".itinerary-panel");
+  const library = page.locator(".route-collapsed .saved-board");
+  const first = library.getByText("二條城", {exact:true});
+  const second = library.getByText("平安神宮", {exact:true});
+  await expect(first).toBeInViewport();
+  await expect(page.locator(".sidebar")).toHaveClass(/collapsed/);
+  await expect(library.getByRole("searchbox")).toHaveCount(0);
+  await expect(library.locator(".group .saved-grip")).toHaveCount(0);
+  await expect(page.locator(".sidebar .brand-copy")).toBeHidden();
+  const before = await board.boundingBox();
+  const source = await first.boundingBox();
+  const sourceRow = await library.locator(".saved-row").filter({hasText:"二條城"}).boundingBox();
+  const target = await second.boundingBox();
+  expect(source.y).toBeLessThan(target.y);
+  const bounds = await library.boundingBox();
+  expect(bounds.width).toBeCloseTo(208, 0);
+  expect(bounds.x + bounds.width).toBeLessThanOrEqual(before.x + 1);
+  await page.mouse.move(source.x + 5, source.y + 8);
+  await page.mouse.down();
+  await page.mouse.move(source.x + 12, source.y + 8);
+  await page.mouse.move(target.x + 8, target.y + target.height - 1);
+  await expect(library.locator(".saved-row:has-text('平安神宮') + .saved-insertion")).toContainText("二條城");
+  await expect(page.locator(".saved-drag-preview")).toContainText("二條城");
+  expect((await library.locator(".saved-insertion").boundingBox()).height).toBeCloseTo(sourceRow.height, 0);
+  expect((await board.boundingBox()).y).toBeCloseTo(before.y, 0);
+  await page.mouse.up();
+  await expect(library.locator(".saved-name")).toHaveText(["平安神宮", "二條城", "錦市場"]);
+});
+
+test("library restores sidebar preference when closed or switched to map", async ({page}) => {
+  await page.goto("/demo/timeline");
+  const sidebar = page.locator(".sidebar");
+  await page.getByLabel("隱藏地圖",{exact:true}).click();
+  await page.locator(".saved-toggle").click();
+  await expect(sidebar).toHaveClass(/collapsed/);
+  await page.getByLabel("顯示地圖",{exact:true}).click();
+  await expect(sidebar).not.toHaveClass(/collapsed/);
+  await expect(page.locator(".saved-board")).toBeVisible();
+  await page.getByLabel("隱藏地圖",{exact:true}).click();
+  await expect(sidebar).toHaveClass(/collapsed/);
+  await page.getByLabel("關閉景點收藏").click();
+  await expect(sidebar).not.toHaveClass(/collapsed/);
+  await page.getByLabel("收合側欄",{exact:true}).click();
+  await page.locator(".saved-toggle").click();
+  await page.getByLabel("關閉景點收藏").click();
+  await expect(sidebar).toHaveClass(/collapsed/);
+});
+
 test("collapsed board drops onto another day",async({page})=>{
  await page.goto("/demo/timeline");
  await page.locator(".saved-toggle").click();
@@ -112,7 +217,21 @@ test("collapsed board drops onto another day",async({page})=>{
  await page.mouse.move(from.x+8,from.y+8);
  await page.mouse.down();
  await page.mouse.move(to.x+60,to.y+56,{steps:20});
+ const hint = day.locator(".saved-drop-hint");
+ await expect(hint.getByText("放到 Day 2 · 未排時間",{exact:true})).toBeVisible();
+ await expect(hint).toContainText("二條城");
+ await expect(hint).toBeInViewport({ratio: 0.8});
+ await page.keyboard.press("Escape");
  await page.mouse.up();
+ await expect(hint).toHaveCount(0);
+ await expect(page.locator(".saved-name")).toHaveCount(3);
+
+ await page.mouse.move(from.x+8,from.y+8);
+ await page.mouse.down();
+ await page.mouse.move(to.x+60,to.y+56,{steps:20});
+ await expect(hint).toBeVisible();
+ await page.mouse.up();
+ await expect(hint).toHaveCount(0);
  await expect(page.locator(".saved-name")).toHaveCount(2);
  await expect(day).toContainText("二條城");
 });

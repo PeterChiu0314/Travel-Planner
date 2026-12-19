@@ -2,9 +2,31 @@
 .timeline-top-row .saved-toggle[aria-expanded=true]{color:white;background:var(--color-primary)}
 .timeline-top-row.route-collapsed:has(.saved-toggle){padding-right:100px}
 .timeline-workbench:has(.saved-board){--saved-width:clamp(220px,19vw,256px);--saved-inset:calc(var(--saved-width) + 22px)}
-.timeline-workbench.route-collapsed:has(.saved-board){--saved-width:clamp(260px,21vw,298px);grid-template-columns:minmax(0,1fr) var(--saved-width)}
-.timeline-workbench.route-collapsed:has(.saved-board) .board-scroll-button.right{right:calc(var(--saved-width) + 8px)}
-.saved-board,.saved-ghost,.saved-layers>div,.saved-preview.places-preview-dialog{
+.timeline-top-row.route-collapsed:has(.saved-toggle),
+.timeline-workbench.route-collapsed:has(.saved-board) {
+  --library-width: clamp(208px, 16vw, 248px);
+}
+.timeline-top-row.route-collapsed:has(.saved-toggle[aria-expanded=true]) {
+  padding-left: var(--library-width);
+}
+.timeline-workbench.route-collapsed:has(.saved-board) {
+  display: grid;
+  grid-template-columns: 0px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 0;
+  overflow: visible;
+}
+.timeline-workbench.route-collapsed:has(.saved-board[data-open=true]) {
+  grid-template-columns: var(--library-width) minmax(0, 1fr);
+}
+.timeline-workbench.route-collapsed:has(.saved-board) .itinerary-panel,
+.timeline-workbench.route-collapsed:has(.saved-board) .board-scroll-button {
+  grid-area: 1 / 2;
+}
+.timeline-workbench.route-collapsed:has(.saved-board) .timeline-day-column.active {
+  flex-basis: clamp(390px, 29vw, 480px);
+}
+.saved-board,.saved-layers>div,.saved-preview.places-preview-dialog{
   color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);font-size:14px
 }
 .saved-board {
@@ -19,7 +41,64 @@
   overflow: hidden;
   box-shadow: 0 4px 18px #26372c1c, 0 1px 3px #26372c12;
 }
-.route-collapsed .saved-board{position:relative;inset:auto;grid-area:1/2;min-height:0;border-radius:0;box-shadow:none;border-width:0 0 0 1px}
+.route-collapsed .saved-board {
+  position: relative;
+  inset: auto;
+  grid-area: 1 / 1;
+  width: var(--library-width);
+  min-height: 0;
+  max-height: none;
+  margin-top: calc(-1 * var(--timeline-map-lift, 50px));
+  border: 0;
+  border-right: 1px solid var(--line);
+  border-radius: 0;
+  box-shadow: none;
+}
+.route-collapsed .saved-board[data-open=false] {
+  clip-path: inset(0 100% 0 0);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .timeline-top-row.route-collapsed:has(.saved-toggle),
+  .timeline-workbench.route-collapsed:has(.saved-board) {
+    transition: grid-template-columns 240ms cubic-bezier(.22,.68,0,1),
+      padding-left 240ms cubic-bezier(.22,.68,0,1);
+  }
+  .route-collapsed .saved-board {
+    clip-path: inset(0);
+    transition: clip-path 240ms cubic-bezier(.22,.68,0,1), opacity 200ms,
+      visibility 240ms;
+  }
+}
+@media (min-width: 960px) and (prefers-reduced-motion: no-preference) {
+  .app-shell-workspace:has(.timeline-top-row.route-collapsed .saved-toggle) {
+    transition: grid-template-columns 240ms cubic-bezier(.22,.68,0,1);
+  }
+  .app-shell-workspace:has(.timeline-top-row.route-collapsed .saved-toggle) > .sidebar:not(.collapsed) {
+    --expanded-sidebar-content-width: 239px;
+    overflow-x: hidden;
+  }
+  .app-shell-workspace:has(.timeline-top-row.route-collapsed .saved-toggle) > .sidebar:not(.collapsed)
+    > :is(.brand, .section-nav, .sidebar-trip-section, .user-box) {
+    width: var(--expanded-sidebar-content-width);
+    min-width: var(--expanded-sidebar-content-width);
+  }
+  .app-shell-workspace:has(.timeline-top-row.route-collapsed .saved-toggle) > .sidebar:not(.collapsed)
+    :is(.brand-copy, .sidebar-toggle, .nav-label, .sidebar-trip-section, .user-account, .account-menu-arrow) {
+    animation: saved-sidebar-content-in 140ms ease-out 80ms both;
+  }
+}
+@media (min-width: 960px) and (max-width: 1100px) and (prefers-reduced-motion: no-preference) {
+  .app-shell-workspace:has(.timeline-top-row.route-collapsed .saved-toggle) > .sidebar:not(.collapsed) {
+    --expanded-sidebar-content-width: 159px;
+  }
+}
+@keyframes saved-sidebar-content-in {
+  from {opacity:0}
+  to {opacity:1}
+}
 .saved-board header,.saved-row,.saved-board button,.saved-preview footer,.saved-preview label,.saved-layers label{
  display:flex;align-items:center;gap:6px
 }
@@ -38,7 +117,7 @@
 .saved-board button,.saved-pin{background:none;border:none;min-width:0;padding:5px;color:inherit;font:inherit}
 .saved-board header button,.saved-row svg:last-child{margin-left:auto}
 .saved-board p{padding:0 14px;line-height:1.6;color:var(--muted)}
-.saved-list {overflow-y:auto;overscroll-behavior:contain;padding:6px 9px 12px;scrollbar-width:thin}
+.saved-list {position:relative;overflow-y:auto;overscroll-behavior:contain;padding:6px 9px 12px;scrollbar-width:thin}
 .saved-row{height:36px;border-radius:6px;gap:0;transition:background .14s}
 .saved-row.group {
   font-weight: 600;
@@ -53,7 +132,8 @@
 [data-type="hotel"] .saved-category-dot {background:var(--color-type-hotel)}
 [data-type="note"] .saved-category-dot {background:var(--color-type-note)}
 [data-type="transport"] .saved-category-dot {background:var(--color-type-transport)}
-.saved-row.group button:last-child,.saved-row .saved-name{flex:1}
+.saved-row.group button,.saved-row .saved-name{flex:1}
+.saved-row.group button {height:100%}
 .saved-row .saved-name{display:block;text-align:left;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
 .saved-row button:disabled{cursor:default;opacity:1}
 .saved-row .saved-grip{cursor:grab;touch-action:none;color:var(--muted)}
@@ -67,11 +147,157 @@
 .timeline-top-row:has(.saved-toggle) ~ .timeline-workbench:not(.route-collapsed) .places-search-overlay{max-width:calc(100% - var(--timeline-dayboard-width) - 130px)}
 .saved-row:hover,.saved-row.selected{background:var(--color-success-bg)}
 .saved-row.dragging{opacity:.35}
-.saved-row.insert {box-shadow:inset 0 2px var(--color-primary)}
-.saved-row.insert.after {box-shadow:inset 0 -2px var(--color-primary)}
-.saved-row.group.insert {background:var(--color-success-bg)}
-.saved-ghost{padding:8px;width:190px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.itinerary-panel .saved-drop{outline:2px dashed var(--color-primary);outline-offset:-4px;background:var(--color-success-bg)}
+.saved-row.saved-row-concealed {display:none}
+.saved-insertion,
+.saved-drag-preview {
+  display:flex;
+  align-items:center;
+  pointer-events:none;
+  border-radius:4px;
+  overflow:hidden;
+  color:var(--ink);
+}
+.saved-insertion {
+  min-height:33px;
+  outline:1px dashed var(--color-primary);
+  outline-offset:-1px;
+  background:color-mix(in srgb, var(--color-primary) 9%, var(--panel));
+  pointer-events:auto;
+}
+.saved-insertion > *,
+.saved-drop-hint .saved-place-preview {opacity:.6;pointer-events:none}
+.saved-drag-preview {
+  min-height:33px;
+  background:var(--panel);
+  box-shadow:0 4px 16px #0002, inset 0 0 0 1px var(--line);
+  font-size:14px;
+}
+.saved-place-preview {
+  display:flex;
+  align-items:center;
+  min-width:0;
+  gap:9px;
+  padding-inline:5px;
+}
+.saved-place-preview svg {flex:none;color:var(--muted)}
+.saved-place-preview span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.route-collapsed .saved-board header {
+  min-height:calc(var(--timeline-map-lift, 50px) + var(--library-board-inset, 0px));
+  /* Center the heading on the date tabs while keeping the divider at the day board. */
+  padding-block-start:calc(19px - var(--library-board-inset, 0px));
+  flex:none;
+}
+.route-collapsed .saved-board header small {
+  padding:0 7px;
+  border-radius:10px;
+  background:color-mix(in srgb, var(--color-primary) 9%, var(--paper));
+  font-size:12px;
+}
+.saved-instruction {
+  display:flex;
+  align-items:center;
+  gap:6px;
+  padding:13px;
+  color:var(--muted);
+  border-top:1px solid var(--line);
+  font-size:12px;
+}
+.route-collapsed .saved-board [role=alert] {color:var(--color-error)}
+.route-collapsed .saved-list {flex:1;padding:9px 9px 12px}
+.route-collapsed .saved-row.group {
+  --category-fill:var(--color-type-attraction-fill);
+  --category-text:var(--color-type-attraction-text);
+  color:var(--category-text);
+  height:36px;
+  margin:9px 0 3px;
+  padding:0;
+  border:0;
+  border-radius:6px;
+  background:color-mix(in srgb, var(--category-fill) 75%, var(--paper));
+}
+.route-collapsed .saved-row.group:first-child {margin-top:0}
+.route-collapsed .saved-row.group[data-type="food"] {
+  --category-fill:var(--color-type-food-fill);
+  --category-text:var(--color-type-food-text);
+}
+.route-collapsed .saved-row.group[data-type="hotel"] {
+  --category-fill:var(--color-type-hotel-fill);
+  --category-text:var(--color-type-hotel-text);
+}
+.route-collapsed .saved-row.group[data-type="note"] {
+  --category-fill:var(--color-type-note-fill);
+  --category-text:var(--color-type-note-text);
+}
+.route-collapsed .saved-row.group[data-type="transport"] {
+  --category-fill:var(--color-type-transport-fill);
+  --category-text:var(--color-type-transport-text);
+}
+.route-collapsed .saved-row.group button {
+  gap:8px;
+  padding-inline:8px;
+  border-radius:inherit;
+}
+.route-collapsed .saved-row.group button:hover {
+  background:color-mix(in srgb, var(--category-text) 6%, transparent);
+}
+.route-collapsed .saved-row.group small {
+  margin:0;
+  padding:0 6px;
+  border-radius:10px;
+  color:inherit;
+  font-weight:600;
+  background:color-mix(in srgb, var(--category-text) 9%, transparent);
+}
+.route-collapsed .saved-row.group button svg:last-child {color:var(--muted)}
+.route-collapsed .saved-row:not(.group) {height:33px}
+.route-collapsed .saved-row:not(.group):has(+ .saved-row:not(.group)) {
+  box-shadow:inset 0 -1px color-mix(in srgb, var(--line) 65%, transparent);
+}
+.route-collapsed .saved-row:not(.group) .saved-grip {
+  flex:1;
+  height:100%;
+  gap:8px;
+  padding-inline-start:8px;
+  opacity:1;
+  color:var(--ink);
+}
+.route-collapsed .saved-grip svg { color: var(--muted); flex: none; }
+.route-collapsed .saved-row:not(.group) .saved-name { padding: 0; font-weight: 500; }
+.route-collapsed .saved-row > span.saved-name { margin-inline: 10px; }
+.route-collapsed .saved-row .saved-delete { padding: 7px; opacity: 0; }
+.route-collapsed .saved-row:is(:hover,:focus-within) .saved-delete { opacity: 1; }
+@media (hover: none) {
+  .route-collapsed .saved-row .saved-delete { opacity: 1; }
+}
+.saved-drop-indicator {
+  position: sticky;
+  bottom: 12px;
+  z-index: 2;
+  height: 0;
+  pointer-events: none;
+}
+.saved-drop-hint {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-height: 52px;
+  padding: 8px 12px;
+  border: 1px dashed var(--color-primary);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--color-primary) 9%, var(--panel));
+  color: var(--color-primary);
+  font-size: 14px;
+  font-weight: 600;
+  transform: translateY(-100%);
+}
+.saved-drop-hint svg { flex: none; }
+.saved-drop-hint .saved-place-preview {flex-basis:100%;color:var(--ink);font-weight:400}
+.route-collapsed .itinerary-panel [data-day-index]:has(> .saved-drop-indicator) {
+  outline: 1px solid color-mix(in srgb, var(--color-primary) 58%, transparent);
+  outline-offset: -1px;
+}
 .saved-layers{position:relative;z-index:7}
 .saved-layers>div{position:absolute;right:0;top:42px;padding:8px;width:140px}
 .saved-layers label{padding:6px;cursor:pointer}
@@ -108,13 +334,12 @@
 .saved-meta span {border-right:1px solid var(--line);padding-right:12px;margin-right:6px}
 .saved-preview textarea {resize:vertical}
 .timeline-workbench .google-map-surface .map-point-warning {top:auto;bottom:32px;right:var(--saved-inset,12px);font-size:12px}
-.timeline-workbench.route-collapsed .saved-board {max-height:100%}
-.timeline-workbench.route-collapsed:has(.saved-board) .timeline-day-column.active {
-  flex:0 0 clamp(370px,calc(100% - 338px),500px);
-  width:auto;
-}
 @media (min-width: 721px) and (max-width: 1100px) {
   .timeline-workbench:has(.saved-board) {--saved-width:224px}
+  .timeline-workbench.route-collapsed:has(.saved-board) {
+    /* The day column starts after the itinerary panel's border and padding. */
+    --library-board-inset:7px;
+  }
   .timeline-workbench:not(.route-collapsed) .itinerary-panel {
     width: calc(var(--timeline-dayboard-width) - 12px);
     margin: 6px;
@@ -132,15 +357,14 @@
   }
   .timeline-workbench.route-collapsed:has(.saved-board) .timeline-day-preview {flex:0 0 320px;min-width:0}
   .timeline-workbench.route-collapsed:has(.saved-board) .timeline-day-column.active {
+    flex: 0 0 390px;
     padding:10px;
     border:1px solid var(--color-primary);
     border-radius:8px;
     background:white;
   }
   .timeline-workbench .google-map-surface .places-search-overlay {left:calc(var(--timeline-dayboard-width) + 12px)}
-  .timeline-workbench:has(.saved-board) .saved-board {top:0}
   .timeline-workbench:not(.route-collapsed):has(.saved-board) .saved-board {top:62px;max-height:calc(100% - 76px)}
-  .timeline-workbench .kyoto-map > .saved-layers {right:12px}
   .app-shell-workspace:has(.timeline-workbench:not(.hidden-section)) .sidebar {height:auto;max-height:none;min-height:0}
 }
 @media (min-width: 960px) and (max-width: 1100px) {
@@ -149,6 +373,10 @@
     height: 100dvh;
     overflow: hidden;
   }
+  .app-shell-workspace.sidebar-collapsed:has(.saved-toggle) {grid-template-columns:66px minmax(0,1fr)}
+  .app-shell-workspace:has(.saved-toggle) .sidebar.collapsed .brand {justify-content:center}
+  .app-shell-workspace:has(.saved-toggle) .sidebar.collapsed :is(.brand-copy,.nav-label,.sidebar-trip-heading-copy,.user-account,.account-menu-arrow) {display:none}
+  .app-shell-workspace:has(.saved-toggle) .sidebar.collapsed .user-box-card {grid-template-columns:1fr;justify-items:center}
   .app-shell-workspace:has(.saved-toggle) .sidebar {
     height: 100dvh;
     padding: 16px 7px 8px;
@@ -181,7 +409,6 @@
   .timeline-workbench .kyoto-map .saved-preview footer button {padding:6px 9px}
   .app-shell-workspace:has(.saved-toggle) .trip-header {flex-shrink:0}
   .app-shell-workspace:has(.saved-toggle) .sidebar .trip-card {min-width:0}
-  .timeline-workbench.route-collapsed:has(.saved-board) {--saved-width:236px}
   .app-shell-workspace:has(.saved-toggle) .sidebar-trip-section {overflow-y:auto}
   .app-shell-workspace:has(.saved-toggle) .sidebar .sidebar-trip-heading {gap:3px}
   .app-shell-workspace:has(.saved-toggle) .sidebar .user-box {min-width:0}

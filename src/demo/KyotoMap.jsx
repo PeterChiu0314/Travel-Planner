@@ -1,8 +1,8 @@
 import { useContext, useEffect, useState } from "react";
-import { Landmark, MapPin, Star, TrainFront } from "lucide-react";
+import { Landmark, MapPin, Route, Search, Star, TrainFront, X } from "lucide-react";
 import { SavedContext, samePoint } from "../features/savedPlaces/useSavedPlaces.js";
 import { LayersMenu, PlacePreview } from "../features/savedPlaces/PlacePreview.jsx";
-import { googleMapsPointUrl } from "../lib/mapPoint.js";
+import { googleMapsPointUrl, isGoogleMapsUrl, parseMapUrlToPoint } from "../lib/mapPoint.js";
 import "./kyotoMap.css";
 
 // Local schematic. The map and both marker layers use the same coordinate space.
@@ -68,6 +68,15 @@ function CityPlan({ route }) {
 
 export default function KyotoMap({ markers, focusedMapState, onFocusItem, missingMapPointCount, className }) {
   const board = useContext(SavedContext);
+  const [query, setQuery] = useState("");
+  const [showResults, setShowResults] = useState(false);
+  const [searchMessage, setSearchMessage] = useState("");
+  const [picking, setPicking] = useState(false);
+  const searchText = query.trim().toLocaleLowerCase();
+  const matches = searchText && !isGoogleMapsUrl(query)
+    ? [...board.places, ...landmarks.filter(place => !board.places.some(saved => samePoint(saved, place)))]
+      .filter(place => place.displayName.toLocaleLowerCase().includes(searchText))
+    : [];
   const [candidate, setCandidate] = useState(null);
   useEffect(() => {
     if (board.selected) setCandidate(null);
@@ -89,10 +98,53 @@ export default function KyotoMap({ markers, focusedMapState, onFocusItem, missin
     if (saved) board.focus(saved);
     else board.change({ selected: null });
   }
+  function chooseCoordinates({latitude, longitude}) {
+    choose({latitude, longitude, displayName: "地圖選點", type: "attraction",
+      mapUrl: googleMapsPointUrl(latitude, longitude)});
+  }
+  function submitSearch(event) {
+    event.preventDefault();
+    if (!searchText) return;
+    if (isGoogleMapsUrl(query)) {
+      const coordinates = parseMapUrlToPoint(query);
+      if (coordinates) {
+        chooseCoordinates(coordinates);
+        setShowResults(false);
+        setSearchMessage("");
+      } else {
+        setSearchMessage("請貼上含座標的 Google Maps 連結。");
+      }
+      return;
+    }
+    setShowResults(true);
+  }
+  function resetTools() {
+    setPicking(false);
+    setQuery("");
+    setShowResults(false);
+    setSearchMessage("");
+  }
   return <div className={className + " kyoto-map"} onClick={event => {
-    if (!event.target.closest("button, .saved-layers, .saved-preview")) close();
-  }} onKeyDown={event => { if(event.key === "Escape") close(); }}>
-    <div className="kyoto-area">
+    if (!event.target.closest("button, .places-search-overlay, .saved-preview")) {
+      setShowResults(false);
+      close();
+    }
+  }} onKeyDown={event => {
+    if (event.key === "Escape") {
+      resetTools();
+      close();
+    }
+  }}>
+    <div className={"kyoto-area" + (picking ? " is-picking" : "")} onClick={event => {
+      if (!picking || event.target.closest("button")) return;
+      event.stopPropagation();
+      const bounds = event.currentTarget.getBoundingClientRect();
+      chooseCoordinates({
+        latitude: 35.05 - (event.clientY - bounds.top) / bounds.height / 10,
+        longitude: 135.73 + (event.clientX - bounds.left) / bounds.width / 10,
+      });
+      setPicking(false);
+    }}>
       <CityPlan route={board.layers.route ? route : []}/>
       <span className="kyoto-district">京都市</span>
       <span className="kyoto-river">鴨川</span>
@@ -121,7 +173,53 @@ export default function KyotoMap({ markers, focusedMapState, onFocusItem, missin
         </button>;
       })}
     </div>
-    <LayersMenu/>
+    <form className="places-search-overlay" role="search" onSubmit={submitSearch}>
+      <div className="places-search-row">
+        <div className="places-search-control">
+          <input className="places-search-input" aria-label="搜尋地點或貼上 Google Maps 連結"
+            autoComplete="off" placeholder="搜尋地點或貼上 Google Maps 連結" value={query} disabled={picking}
+            onChange={event => {
+              setQuery(event.target.value);
+              setSearchMessage("");
+              setShowResults(!isGoogleMapsUrl(event.target.value));
+            }}/>
+          <button className="places-search-button" type="submit" aria-label="搜尋地點" disabled={picking}>
+            <Search aria-hidden="true" size={16} strokeWidth={2.2}/>
+          </button>
+        </div>
+        <div className="map-area-tools in-search-row">
+          <LayersMenu/>
+          {board.canEdit && <button type="button"
+            className={"mini-button map-area-point-button" + (picking ? " active" : searchText ? " search-cancel" : "")}
+            aria-label={searchText ? "清除搜尋" : picking ? "取消選點" : "在地圖選點新增景點"}
+            onClick={() => {
+              close();
+              if (searchText || picking) resetTools();
+              else setPicking(true);
+            }}>
+            {searchText || picking ? <X aria-hidden="true"/> : <MapPin aria-hidden="true"/>}
+          </button>}
+          <button type="button" className="mini-button map-route-edit-button" aria-label="編輯地圖路線"
+            title="路線編輯可在正式地圖使用" disabled>
+            <Route aria-hidden="true"/>
+          </button>
+        </div>
+      </div>
+      {(searchMessage || picking || (showResults && searchText && !matches.length)) &&
+        <div className="places-search-message" role="status">
+          {searchMessage || (picking ? "請在地圖上點選位置" : "示意圖找不到符合的地點")}
+        </div>}
+      {showResults && matches.length > 0 && <div className="places-prediction-list">
+        {matches.map(place => <button type="button" className="places-prediction-option"
+          key={place.key || place.displayName} onClick={() => {
+            choose(place);
+            setQuery(place.displayName);
+            setShowResults(false);
+          }}>
+          <span>{place.displayName}</span>
+        </button>)}
+      </div>}
+    </form>
     <div className="kyoto-caption">
       京都示意圖
       {missing.length && board.layers.stops ? <details>

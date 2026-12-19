@@ -1,3 +1,9 @@
+# Issue #76 — Saved places in the collapsed map layout
+
+The saved places library opens beside the icon sidebar. Closing it restores the previous sidebar width. Category headers use light fills and counts. Places can be reordered, moved between categories, or dropped onto a day as an untimed visit. The drop preview follows the budget interaction. Demo map search and point picking use the local Kyoto schematic.
+
+Desktop Demo checks covered the header and day board alignment at 1024 and 1503 px, sidebar motion with and without reduced motion, and dropping onto another day. The focused Chromium suite also covers the shared Formal interface with 80 mocked places. These checks use local Demo and mocked Formal data.
+
 # Luggage search/progress and same-row editing QA — 2026-10-23
 
 final result: passed

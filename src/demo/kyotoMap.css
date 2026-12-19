@@ -22,18 +22,8 @@
   fill: none;
 }
 
-.kyoto-map > .saved-layers {
-  position: absolute;
-  top: 18px;
-  right: 98px;
-}
-
-.kyoto-map .saved-layers .mini-button {
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
-  background: var(--paper);
-  box-shadow: 0 2px 8px #233b301a;
+.kyoto-area.is-picking {
+  cursor: crosshair;
 }
 
 .kyoto-map .saved-layers label {

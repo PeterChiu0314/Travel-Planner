@@ -365,7 +365,7 @@ export function TripWorkspace(props) {
                 />
               </aside>
             )}
-        <SavedBoard key={saved.scope}/>
+        <SavedBoard key={saved.scope} onDock={activeSection === "timeline" ? props.onLibraryDock : undefined}/>
       </div>
       </SavedContext.Provider>
     </section>

@@ -1,4 +1,4 @@
-import { createContext, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useEffect, useRef, useState } from "react";
 import { timelineTypeLabels } from "../../lib/timelineTypeStyles.js";
 import { googleMapsPointUrl } from "../../lib/mapPoint.js";
 
@@ -28,9 +28,9 @@ export function useSavedPlaces({ trip, user, client, canEdit, collapsed, day, re
   const current = state.scope === scope ? state.board : null;
   const board = current || empty;
   const view = ui.scope === scope ? ui : defaults;
-  function change(patch) {
+  const change = useCallback((patch) => {
     setUi(old => ({ ...(old.scope===scope ? old : defaults), scope, ...patch }));
-  }
+  }, [scope]);
   const runtime = useRef(null);
   useEffect(() => {
     if (!enabled || !trip?.id) return;
