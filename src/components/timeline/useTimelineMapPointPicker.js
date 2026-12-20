@@ -145,7 +145,7 @@ export default function useTimelineMapPointPicker({
 
     function handleDocumentPointerDown(event) {
       const target = event.target;
-      if (target?.closest?.(".google-map-surface") || target?.closest?.(".map-point-picker-button")) return;
+      if (target?.closest?.(".google-map-surface, .map-point-picker-button, .saved-preview-category-menu")) return;
       if (target?.closest?.(".map-area-point-button")) return;
       cancelMapPointPick();
     }

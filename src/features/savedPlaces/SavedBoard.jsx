@@ -1,18 +1,11 @@
 import {Fragment,useContext,useLayoutEffect,useEffect,useRef,useState} from "react";
 import {createPortal} from "react-dom";
-import {BedDouble,Bookmark,BusFront,ChevronDown,ChevronRight,GripVertical,Landmark,MapPinPlus,Star,StickyNote,Trash2,Utensils,X} from "lucide-react";
+import {Bookmark,ChevronDown,ChevronRight,GripVertical,MapPinPlus,X} from "lucide-react";
 import {DndContext,DragOverlay,PointerSensor,useSensor,useSensors,useDraggable} from "@dnd-kit/core";
 import {timelineTypeLabels as labels} from "../../lib/timelineTypeStyles.js";
 import {SavedContext} from "./useSavedPlaces.js";
+import {categoryIcons} from "./categoryIcons.js";
 import "./saved.css";
-
-const categoryIcons = {
-  attraction: Landmark,
-  food: Utensils,
-  hotel: BedDouble,
-  note: StickyNote,
-  transport: BusFront,
-};
 
 export function SavedToggle({board}) {
   return <button type="button" className="ghost-button compact timeline-map-toggle saved-toggle"
@@ -29,11 +22,9 @@ function CategoryRow({type, count}) {
     className="saved-row group">
     <button type="button" aria-expanded={!folded}
       onClick={() => b.change({folded: {...b.folded, [type]: !folded}})}>
-      {b.collapsed && CategoryIcon
-        ? <CategoryIcon className="saved-category-icon" size={17} aria-hidden="true"/>
-        : <span className="saved-category-dot"/>}
+      {CategoryIcon && <CategoryIcon className="saved-category-icon" size={14} aria-hidden="true"/>}
       {labels[type]}<small>{count}</small>
-      {folded ? <ChevronRight size={16}/> : <ChevronDown size={16}/>}
+      {folded ? <ChevronRight size={14} aria-hidden="true"/> : <ChevronDown size={14} aria-hidden="true"/>}
     </button>
   </div>;
 }
@@ -48,18 +39,18 @@ function PlaceRow({place, concealed}) {
   return <div ref={node => {row.current = node; setNodeRef(node);}} data-saved-id={id} data-type={type}
     className={"saved-row"+(active?" selected":"")+(concealed?" saved-row-concealed":"")+(isDragging?" dragging":"")}>
     {b.canEdit && <button type="button" ref={setActivatorNodeRef} {...attributes} {...listeners} aria-label={"拖曳"+name} className="saved-grip">
-      <GripVertical size={15}/>
+      <GripVertical size={14} aria-hidden="true"/>
       {b.collapsed && <span className="saved-name" title={name}>{name}</span>}
     </button>}
       {b.collapsed ? (!b.canEdit && <span className="saved-name" title={name}>{name}</span>) :
         <button type="button" title={name} disabled={b.blocked} className="saved-name" onClick={()=>b.focus(place)}>{name}</button>}
-      {b.canEdit && <button type="button" className="saved-delete" aria-label={"刪除"+name} disabled={b.busy} onClick={()=>b.remove(place)}><Trash2 size={15}/></button>}
+      {b.canEdit && <button type="button" className="saved-delete" aria-label={"刪除"+name} disabled={b.busy} onClick={()=>b.remove(place)}><X size={14} aria-hidden="true"/></button>}
   </div>;
 }
 
 function PlacePreview({place}) {
   return <span className="saved-place-preview" aria-hidden="true">
-    <GripVertical size={15}/>
+    <GripVertical size={14} aria-hidden="true"/>
     <span>{place.displayName}</span>
   </span>;
 }
@@ -161,7 +152,7 @@ export function SavedBoard({onDock}) {
   // Keep existing targets in place when empty categories become available.
   if (place) groups.sort((a, c) => Number(!a.entries.length) - Number(!c.entries.length));
   return <aside className="saved-board" data-open={open} inert={!open} aria-hidden={!open} aria-label="景點收藏">
-    <header>{b.collapsed ? <Bookmark size={18} fill="currentColor"/> : <Star size={17} fill="currentColor"/>}
+    <header><Bookmark size={18} fill="currentColor" aria-hidden="true"/>
       景點收藏<small>{b.places.length}</small>
       <button type="button" aria-label="關閉景點收藏" onClick={()=>b.change({open:false})}><X size={17}/></button></header>
     {b.error && <p role="alert">{b.error}</p>}

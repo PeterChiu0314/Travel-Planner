@@ -1713,7 +1713,10 @@ export default function GoogleMapProvider(props) {
       const pixel =
         projection?.fromLatLngToContainerPixel?.(anchor) ||
         projection?.fromLatLngToDivPixel?.(anchor);
-      setPlacesPreviewDialogPosition(anchoredDialogPosition(pixel, mapElementRef.current, 270, 256));
+      setPlacesPreviewDialogPosition(pixel ? {
+        ...anchoredDialogPosition(pixel, mapElementRef.current, 270, 256),
+        pixel: {x:pixel.x, y:pixel.y},
+      } : null);
     };
     overlay.onRemove = function onRemove() {
       setPlacesPreviewDialogPosition(null);
@@ -1905,7 +1908,7 @@ export default function GoogleMapProvider(props) {
 
     function handleDocumentPointerDown(event) {
       const target = event.target;
-      if (target?.closest?.(".google-map-surface")) return;
+      if (target?.closest?.(".google-map-surface, .saved-preview-category-menu")) return;
       if (placesPreview?.key) return;
       clearPendingPoi();
       if (placesPreview) {
@@ -2207,7 +2210,7 @@ export default function GoogleMapProvider(props) {
         <PlacePreview key={placesPreview.key||JSON.stringify(placesPreview)} point={placesPreview}
           close={cancelPlacesPreview}
           add={value=>{onSelectPlaceDetails?.(value);cancelPlacesPreview();}}
-          style={{"--anchor-x":(placesPreviewDialogPosition?.left??0)+"px","--anchor-y":(placesPreviewDialogPosition?.top??100)+"px"}}/>
+          mapPixel={placesPreviewDialogPosition?.pixel}/>
       ) : placesPreview ? (
         <div
           className={`places-preview-dialog anchored-${placesPreviewDialogPosition?.placement || "pending"}`}

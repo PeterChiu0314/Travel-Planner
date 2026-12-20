@@ -2704,6 +2704,19 @@ textarea {
   }
 }
 
+.timeline-top-row:where(.route-collapsed) .timeline-map-toggle {
+  border-color: var(--line);
+  background: var(--paper);
+  box-shadow: none;
+  color: var(--ink);
+}
+
+.timeline-top-row.route-collapsed .timeline-map-toggle:hover:not(:disabled, [aria-expanded="true"]) {
+  border-color: var(--line);
+  background: var(--color-surface-subtle);
+  color: var(--ink);
+}
+
 .timeline-workbench {
   --timeline-dayboard-width: clamp(380px, calc(30% + 6px), 550px);
   --timeline-dayboard-glass-background: var(--map-glass-bg-fallback);
@@ -5161,7 +5174,7 @@ textarea {
   box-shadow: none;
   color: inherit;
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 400;
   outline: 0;
 }
 

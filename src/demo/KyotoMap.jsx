@@ -99,7 +99,7 @@ export default function KyotoMap({ markers, focusedMapState, onFocusItem, missin
     else board.change({ selected: null });
   }
   function chooseCoordinates({latitude, longitude}) {
-    choose({latitude, longitude, displayName: "地圖選點", type: "attraction",
+    choose({latitude, longitude, displayName: "地圖選點", type: "attraction", source: "map-point",
       mapUrl: googleMapsPointUrl(latitude, longitude)});
   }
   function submitSearch(event) {
@@ -232,7 +232,7 @@ export default function KyotoMap({ markers, focusedMapState, onFocusItem, missin
         )}</div>
       </details> : null}
     </div>
-    {point && <PlacePreview key={point.key || point.displayName} point={point} close={close}
+    {point && <PlacePreview key={point.key || point.mapUrl} point={point} close={close}
       anchor={project(point)}
       add={value=>{board.addCandidate(value);close();}}/>}
   </div>;
