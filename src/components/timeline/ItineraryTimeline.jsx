@@ -1,3 +1,4 @@
+import { PreviewDragContext, useCrossDayDrag } from "./useCrossDayDrag.jsx";
 import { memberName } from "../../lib/memberName.js";
 import { formatMoney, formatTimeDisplay } from "../../lib/displayFormat.js";
 import {
@@ -168,6 +169,9 @@ export function ItineraryTimeline({
   isMapSearchReplaceActive = false,
   pickedMapPoint = null,
   foreignCardSelection = null,
+  children,
+  foreignDrags,
+  onMoveBetweenDays,
   foreignDragPresence = null,
   foreignSameDayDragActive = false,
   headingEyebrow = "行程",
@@ -350,7 +354,7 @@ export function ItineraryTimeline({
     handleSortableDragCancel,
     handleSortableDragEnd,
     confirmMoveReorder,
-    activeDragItem,
+    activeDragItem: activeDayDragItem,
   } = useTimelineReorder({
     activeTrip,
     currentUserId,
@@ -379,6 +383,15 @@ export function ItineraryTimeline({
     timedVisitItems,
     visitDestination,
   });
+
+  const multiDay = Boolean(children && onMoveBetweenDays);
+  const OverlayHost = multiDay ? BodyPortal : Fragment;
+  const cross = useCrossDayDrag({
+    enabled: multiDay, tripId:activeTrip?.id, activeDay, userId:currentUserId, foreignDrags, foreignSameDayDragActive,
+    blocked: !canEdit || hasBlockingTimelineEditor || isReorderingDestination || isReorderingUntimed || Boolean(reorderPreview),
+    move:onMoveBetweenDays, onPublishDragPresence, onClearDragPresence, onClearCardSelection,
+  });
+  const activeDragItem = activeDayDragItem || cross.source;
 
   async function flipAlternativeFace(item, alternative) {
     if (foreignSameDayDragActive) {
@@ -736,6 +749,7 @@ export function ItineraryTimeline({
   return (
     <>
     <BodyPortal>
+    {cross.dialog}
     {isAlternativeDeleteConfirmOpen ? (
       <div className="modal-backdrop">
         <div className="dialog-card" role="dialog" aria-modal="true" aria-labelledby="alternative-delete-confirm-title">
@@ -830,6 +844,23 @@ export function ItineraryTimeline({
       </div>
     ) : null}
     </BodyPortal>
+    <DndContext
+      collisionDetection={multiDay ? cross.collision : closestCenter}
+      modifiers={multiDay ? undefined : [restrictTimelineDragToDayColumn]}
+      autoScroll={multiDay ? {threshold:{x:0.07,y:0.12}} : true}
+      onDragCancel={() => { cross.reset(); handleSortableDragCancel(); }}
+      onDragEnd={event => {
+        if (cross.finish(event)) handleSortableDragCancel();
+        else handleSortableDragEnd(event);
+      }}
+      onDragOver={event => { if (!event.active.data.current?.visit) handleSortableDragOver(event); }}
+      onDragStart={event => {
+        const preview = event.active.data.current?.visit;
+        cross.start(event, preview || dayItems.find(item => item.id === event.active.id));
+        if (!preview) handleSortableDragStart(event);
+      }}
+      sensors={dndSensors}
+    >
     <div className="timeline-day-column active" data-day-index={activeDay} ref={activeDayColumnRef} style={{ order: activeDay }}>
       <div className="panel-heading timeline-column-header">
         <div className="timeline-column-title">
@@ -885,15 +916,6 @@ export function ItineraryTimeline({
 
       {isOpen && isTransportEditor && !editingId && !insertionPair ? renderTransportEditorForm() : null}
 
-      <DndContext
-        collisionDetection={closestCenter}
-        modifiers={[restrictTimelineDragToDayColumn]}
-        onDragCancel={handleSortableDragCancel}
-        onDragEnd={handleSortableDragEnd}
-        onDragOver={handleSortableDragOver}
-        onDragStart={handleSortableDragStart}
-        sensors={dndSensors}
-      >
       <SortableContext items={visitItemIds} strategy={verticalListSortingStrategy}>
       <div
         className="timeline"
@@ -960,7 +982,7 @@ export function ItineraryTimeline({
               insertionPair?.fromId === item.id &&
               insertionPair?.toId === nextItem.id;
             const isEditingVisitHere = isOpen && !isTransportEditor && editingId === item.id;
-            const isDragEnabled = canDragVisit(item);
+            const isDragEnabled = !cross.busy && canDragVisit(item);
             const isDisabledDragTarget = dragTarget?.itemId === item.id && dragTarget.disabled;
             const isForeignDragSource = foreignDragSourceItemId === item.id;
             const remoteSelection = visibleForeignCardSelection?.itemId === item.id ? visibleForeignCardSelection : null;
@@ -1148,7 +1170,7 @@ export function ItineraryTimeline({
         )}
       </div>
       </SortableContext>
-      <DragOverlay dropAnimation={null}>
+      <OverlayHost><DragOverlay dropAnimation={null} style={{pointerEvents:"none"}}>
         {activeDragItem ? (
           <article
             className="timeline-item timeline-drag-overlay-card"
@@ -1190,14 +1212,16 @@ export function ItineraryTimeline({
             </div>
           </article>
         ) : null}
-      </DragOverlay>
-      </DndContext>
+      </DragOverlay></OverlayHost>
       {isOpen && !isTransportEditor && !editingId ? (
         <div className="timeline-add-editor-anchor" data-timeline-add-editor="true" ref={newVisitEditorRef}>
           {renderVisitEditorForm()}
         </div>
       ) : null}
     </div>
+    <PreviewDragContext.Provider value={cross.canDrag}>{children}</PreviewDragContext.Provider>
+    {cross.indicator}
+    </DndContext>
     </>
   );
 }

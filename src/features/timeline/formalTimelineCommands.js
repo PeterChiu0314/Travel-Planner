@@ -1,5 +1,6 @@
 import { dateToInputValue } from "../../lib/displayFormat.js";
-import { submitTimelineSchedule } from "../../lib/timelineScheduleService.js";
+import { planCrossDayMove } from "../../lib/timelineCrossDay.js";
+import { submitCrossDayMove, submitTimelineSchedule } from "../../lib/timelineScheduleService.js";
 import { notify } from "../../lib/notifications.js";
 import { releaseEditLock } from "../../lib/editLocks.js";
 import { supabase } from "../../lib/supabase.js";
@@ -410,7 +411,52 @@ export function createTimelineCommands({
     });
   }
 
+  async function moveBetweenDays(intent, confirmed, available) {
+    const current = () => requestGuard.sameContext(tripDataContext);
+    if (!activeTrip || !canEditActiveTripContent || !current()) return;
+    const tripId = activeTrip.id;
+    const {source, target} = intent;
+    const readDays = () => readTimelineItems(supabase, tripId).in("day_index", [source, target]);
+    const fresh = await readDays();
+    if (!current()) return;
+    if (fresh.error || !available()) {
+      notify.warning("目前無法移動，請稍後再試。");
+      return;
+    }
+    const itemsByDay = Object.fromEntries([source,target].map(day => [day, fresh.data.filter(row => row.day_index === day)]));
+    const move = planCrossDayMove({...intent, itemsByDay, userId:session.user.id});
+    if (!move.ok) {
+      notify.warning(move.validationError === "item_locked" ? "其他成員正在編輯受影響的行程，請稍後再試。" :
+        "行程已變更或時間衝突，請重新確認放置位置。");
+      await loadTripData(tripId);
+      return;
+    }
+    if (move.requiresConfirmation && JSON.stringify(confirmed) !== JSON.stringify(move.effects)) return move;
+    // A lost response is reconciled by read-back, never by another write.
+    let result;
+    try {
+      result = await submitCrossDayMove(supabase, tripId, move);
+    } catch {
+      result = null;
+    }
+    if (!current()) return;
+    if (!result?.data?.ok) {
+      if (result?.error?.code) {
+        notify.warning(result.error.message === "item_locked" ? "其他成員正在編輯受影響的行程。" :
+          "無法移動行程，請確認兩天的最新資料後再試。");
+      } else {
+        const check = await readDays();
+        if (!current()) return;
+        if (!check.data?.some(row => row.id === intent.itemId && row.day_index === target)) {
+          notify.warning("未能確認移動結果，請重新載入後確認。");
+        }
+      }
+    }
+    await loadTripData(tripId);
+  }
+
   return {
+    moveBetweenDays,
     saveItem,
     saveAlternative,
     deleteAlternative,

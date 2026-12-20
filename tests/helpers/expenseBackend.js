@@ -46,6 +46,7 @@ export async function expenseBackend({timeline=false,legacyBudget=false,wholePla
  let chain=Promise.resolve();db.expenseCalls=[];db.dropAck=false;
  const signatures={create_named_expense_item:['p_trip_id','p_id','p_session_id','p_request_id','p_title'],expense_rates_lease:['p_trip_id','p_session_id','p_token','p_action','p_base','p_epoch'],update_expense_rates:['p_trip_id','p_session_id','p_token','p_epoch','p_base','p_value','p_request_id'],read_expense_snapshot:['p_trip_id','p_session_id'],read_expense_collaboration:['p_trip_id','p_session_id'],update_expense_selection:['p_trip_id','p_session_id','p_kind','p_id','p_activity_id','p_action'],expense_group_lease:['p_id','p_group','p_session_id','p_token','p_action','p_base','p_epoch','p_seq','p_dirty'],mutate_expense_group:['p_id','p_group','p_session_id','p_token','p_epoch','p_base','p_value','p_request_id'],create_expense_item:['p_trip_id','p_id','p_session_id','p_request_id','p_view']};
  if(timeline)Object.assign(signatures,{
+  move_timeline_visit:['p_trip','p_source','p_target','p_item','p_before','p_source_ids','p_target_ids','p_versions','p_effects'],
   set_itinerary_stay:['p_trip','p_item','p_expected_stay','p_item_version','p_stay','p_new'],
   swap_accommodations:['p_trip','p_formal','p_alternate','p_formal_version','p_alternate_version','p_keep_formal_dates'],
   copy_expense_item:['p_trip_id','p_source_id','p_id','p_request_id'],
@@ -87,6 +88,7 @@ export async function expenseBackend({timeline=false,legacyBudget=false,wholePla
    return {data:rows,error:null};
   }
   const keys=signatures[req.name];const args=keys.map(k=>req.args[k]??(k==='p_seq'?0:['p_dirty','p_confirm'].includes(k)?false:null));
+  if(req.name==='move_timeline_visit')args[8]=JSON.stringify(args[8]);
   const r=(await sql.query(`select public.${req.name}(${keys.map((_,i)=>'$'+(i+1)).join(',')}) d`,args)).rows[0].d;
   if(req.name==='set_itinerary_stay'){
     await syncStays();
@@ -96,7 +98,7 @@ export async function expenseBackend({timeline=false,legacyBudget=false,wholePla
     await syncStays();
     await db.emit('accommodations',{eventType:'UPDATE',new:{trip_id:trip}});
   }
-  else if(req.name.startsWith('apply_timeline_schedule_operation')||req.name==='apply_trip_date_change'||req.name==='delete_itinerary_item_budget_safe')await syncItinerary();
+  else if(req.name==='move_timeline_visit'||req.name.startsWith('apply_timeline_schedule_operation')||req.name==='apply_trip_date_change'||req.name==='delete_itinerary_item_budget_safe')await syncItinerary();
   else if(req.name==='delete_trip_with_expenses'){
    db.trips.splice(0,db.trips.length,...db.trips.filter(t=>t.id!==r));
    db.members.splice(0,db.members.length,...db.members.filter(m=>m.trip_id!==r));

@@ -1,6 +1,14 @@
 # CURRENT_TASK.md
 
-Updated 2026-12-17. This handoff tracks current work, protected behavior, rollout evidence and the next step. See docs/archive/ for completed checkpoint logs.
+Updated 2026-12-20. This handoff tracks current work, protected behavior, rollout evidence and the next step. See docs/archive/ for completed checkpoint logs.
+
+## 2026-12-20 — Issue #77 Timeline cross-day moves
+
+Branch `codex/issue-77-cross-day` starts at #76 commit `3055cc8`. With the map collapsed, drag a visit by its time handle between day boards, including preview columns. The selected day stays put. Both days use the existing scheduler and share one confirmation for removed transports or automatic conversions to Untimed. Formal submits one version-checked `move_timeline_visit` transaction. Visit IDs and existing expense, alternative and #75 stay links survive. Accommodation dates and amounts stay unchanged. Demo updates memory only.
+
+Staging migration `20261220145027_issue77_cross_day` was applied after a rollback rehearsal. The RPC uses SECURITY DEFINER with an empty search path, authenticated execution and explicit trip edit checks. Anonymous execution is denied. Two real accounts on a local build connected to Staging verified a preview-to-preview move with Day 3 selected. Editing E blocked the move. Editing unaffected D allowed it and kept D's editor open. Realtime reflected B at 10:00–11:30 and both rescheduled days. The isolated fixture was removed and trip and visit counts returned to baseline.
+
+Local build, 6 Node/SQL tests and 93 targeted Chromium cases passed. Branch Preview is generated from pushes to this branch. Production has no #77 migration or release.
 
 ## 2026-12-17 — Issue #76 Timeline saved places
 

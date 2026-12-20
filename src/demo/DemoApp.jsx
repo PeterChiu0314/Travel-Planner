@@ -1,3 +1,5 @@
+import { applyCrossDayMove, planCrossDayMove } from "../lib/timelineCrossDay.js";
+import { notify } from "../lib/notifications.js";
 import { linkedStay } from "../features/stays/stayReferences.js";
 import AccommodationPanel from "../components/AccommodationPanel.jsx";
 import TodoGuidePanel from "../components/TodoGuidePanel.jsx";
@@ -193,6 +195,15 @@ export function DemoApp({ initialSection }) {
     () => days.map((_, index) => sortScheduleItems(timelineItems.filter((item) => item.day_index === index))),
     [days, timelineItems],
   );
+  function moveBetweenDays(intent, confirmed) {
+    const move = planCrossDayMove({...intent, itemsByDay, userId:"demo-peter"});
+    if (!move.ok) {
+      notify.warning("行程已變更或時間衝突，請重新確認放置位置。");
+      return;
+    }
+    if (move.requiresConfirmation && JSON.stringify(confirmed) !== JSON.stringify(move.effects)) return move;
+    setTimelineItems(rows => applyCrossDayMove(rows, move, dateToInputValue(days[move.target])));
+  }
   const dayBoardNavigation = useDayBoardNavigation(activeDay, isRouteLayoutCollapsed);
   const saved = useSavedPlaces({
     collapsed:isRouteLayoutCollapsed, day:activeDay,
@@ -531,6 +542,7 @@ export function DemoApp({ initialSection }) {
                   accommodations={accommodations} onViewStay={viewStay} onSetStay={setDemoStayLink}
                   stayDate={days[activeDay] && dateToInputValue(days[activeDay])} jumpToCard={jumpToCard}
                   activeDay={activeDay}
+                  onMoveBetweenDays={moveBetweenDays}
                   activeTrip={demoActiveTrip}
                   alternativesByItem={alternativesByItem}
                   budgetsByItem={budgetsByItem}
@@ -557,7 +569,7 @@ export function DemoApp({ initialSection }) {
                   onToggleItemFixed={toggleTimelineItemFixed}
                   restoreDrafts={false}
                   useEditLocks={false}
-                />
+                >
                 {isRouteLayoutCollapsed ? (
                   <MultiDayTimelineColumns
                     activeDay={activeDay}
@@ -569,6 +581,7 @@ export function DemoApp({ initialSection }) {
                     onFocusItem={setFocusedItemId}
                   />
               ) : null}
+                </ItineraryTimeline>
               </section>
               {isRouteLayoutCollapsed ? (
                 <button

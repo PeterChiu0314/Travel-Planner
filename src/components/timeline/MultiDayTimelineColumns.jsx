@@ -1,3 +1,4 @@
+import { PreviewVisit } from "./useCrossDayDrag.jsx";
 import { Fragment } from "react";
 import { timelineCardSelectionColor } from "../../lib/collaboratorColors.js";
 import { formatDate, formatMoney, formatTimeDisplay } from "../../lib/displayFormat.js";
@@ -94,15 +95,12 @@ export default function MultiDayTimelineColumns({
                 const transportItem = pairKey ? adjacentTransportByPair[pairKey] : null;
                 return (
                   <Fragment key={item.id}>
-                  <button
-                    className="timeline-preview-card"
-                    type="button"
+                  <PreviewVisit item={item} time={isTimedVisit(item) ? formatTimeDisplay(item.start_time) : "--:--"}
                     onClick={() => {
                       onActiveDay(day.index);
                       onFocusItem(item.id);
                     }}
                   >
-                    <span className="time-block">{isTimedVisit(item) ? formatTimeDisplay(item.start_time) : "--:--"}</span>
                     <span className="timeline-preview-content">
                       <strong>{destination}</strong>
                       {secondaryText ? <em>{secondaryText}</em> : null}
@@ -119,7 +117,7 @@ export default function MultiDayTimelineColumns({
                         {hasAlternative ? <span className="pill">備案</span> : null}
                       </span>
                     </span>
-                  </button>
+                  </PreviewVisit>
                   {transportItem ? (
                     <button
                       className="timeline-preview-card transport-preview-card"

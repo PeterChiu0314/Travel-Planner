@@ -24,6 +24,7 @@ export function useTimelinePresence({
   activeDay,
   items,
   activeSection,
+  setSourceDrag,
   setTripPresenceSelectedItem,
   timelineDragPresenceSessionIdRef,
   activeMembership,
@@ -328,7 +329,7 @@ export function useTimelinePresence({
             sessionId,
             summary: timelineDragPresenceChannelSummary(channel, true, status),
           });
-          if (localDragPresenceRef.current) {
+          if (localDragPresenceRef.current?.dayIndex === activeDay) {
             trackTimelineDragPresence(channel, localDragPresenceRef.current, "track start payload");
             broadcastTimelineDragPresence(
               channel,
@@ -392,6 +393,7 @@ export function useTimelinePresence({
       if (timelineDragPresenceChannelRef.current === channel) timelineDragPresenceChannelRef.current = null;
       timelineDragPresenceReadyRef.current = false;
       if (!isReconnectCleanup) {
+        setSourceDrag(null);
         localDragPresenceRef.current = null;
         localDragStartedAtRef.current = null;
         localCardSelectionRef.current = null;
@@ -441,6 +443,7 @@ export function useTimelinePresence({
   }, [foreignCardSelection]);
 
   const clearDragPresence = useCallback((reason = "manual") => {
+    setSourceDrag(null);
     const currentPayload = localDragPresenceRef.current;
     const channel = timelineDragPresenceChannelRef.current;
     const channelStatus = timelineDragPresenceStatusRef.current;
@@ -576,7 +579,7 @@ export function useTimelinePresence({
         sessionId: timelineDragPresenceSessionIdRef.current,
         dragId,
         tripId: activeTripId,
-        dayIndex: activeDay,
+        dayIndex: payload.dayIndex ?? existing?.dayIndex ?? activeDay,
         itemId: payload.itemId || existing?.itemId || null,
         itemTitle: payload.itemTitle || existing?.itemTitle || "",
         startedAt,
@@ -590,6 +593,8 @@ export function useTimelinePresence({
       };
       localDragPresenceRef.current = nextPayload;
       localDragStartedAtRef.current = Date.parse(startedAt) || Date.now();
+      if (resetDrag || payload.forceTrack) setSourceDrag(nextPayload);
+      if (nextPayload.dayIndex !== activeDay) return;
       if (resetDrag) {
         timelineDragPresenceDebug("channel status on dragStart", {
           summary: timelineDragPresenceChannelSummary(channel, channelReady, channelStatus),

@@ -15,7 +15,7 @@ import {
   tripPresenceDebug,
   tripPresenceDebugPayload,
 } from "./tripPresence.js";
-import { timelineCollaboratorColorKey } from "../components/timeline/timelinePresence.js";
+import { timelineCollaboratorColorKey, timelineDragPresenceStaleMs } from "../components/timeline/timelinePresence.js";
 
 export function useTripPresence({
   activeTripId,
@@ -29,6 +29,9 @@ export function useTripPresence({
   timelineDragPresenceUserName,
 }) {
   const [remoteTripPresences, setRemoteTripPresences] = useState([]);
+  // Mirror the actual source on existing trip presence so preview boards
+  // need no extra channel per day. Keep the member's viewing day unchanged.
+  const [sourceDrag, setSourceDrag] = useState(null);
   const [tripPresenceSelectedItem, setTripPresenceSelectedItem] = useState(null);
   const tripPresenceChannelRef = useRef(null);
   const tripPresenceChannelKeyRef = useRef("");
@@ -47,13 +50,14 @@ export function useTripPresence({
       sessionId: timelineDragPresenceSessionIdRef.current,
       colorKey: timelineCollaboratorColorKey(activeUserId, timelineDragPresenceSessionIdRef.current),
       pageKey,
+      sourceDrag: pageKey === "timeline" && sourceDrag?.tripId === activeTripId ? sourceDrag : null,
       dayIndex: pageKey === "timeline" ? activeDay : null,
       selectedItemId: selectedItem?.itemId || null,
       selectedItemType: selectedItem?.itemType || null,
       selectedItemTitle: selectedItem?.itemTitle || "",
       updatedAt: new Date().toISOString(),
     };
-  }, [activeDay, activeSection, activeTripId, activeUserId, timelineDragPresenceUserName, tripPresenceSelectedItem]);
+  }, [activeDay, activeSection, activeTripId, activeUserId, timelineDragPresenceUserName, tripPresenceSelectedItem, sourceDrag]);
 
   const remoteTripPresenceByUser = useMemo(() => {
     const byUser = new Map();
@@ -300,7 +304,7 @@ export function useTripPresence({
   useEffect(() => {
     if (!activeTripId || !activeUserId || activeMembership?.status !== "approved") return;
     publishTripPresence("location-change");
-  }, [activeDay, activeMembership?.status, activeSection, activeTripId, activeUserId, publishTripPresence, tripPresenceSelectedItem]);
+  }, [activeDay, activeMembership?.status, activeSection, activeTripId, activeUserId, publishTripPresence, tripPresenceSelectedItem, sourceDrag]);
 
   useEffect(() => {
     const intervalId = window.setInterval(() => {
@@ -360,5 +364,21 @@ export function useTripPresence({
     };
   }, [activeMembership?.status, activeTripId, activeUserId, publishTripPresence, requestTripPresenceReconnect]);
 
-  return { setTripPresenceSelectedItem, remoteTripPresenceByUser, timelineDayTabPresenceByDay, navigateToTripPresence };
+  const foreignDrags = useMemo(() => new Map(remoteTripPresences
+    .map(presence => presence.sourceDrag)
+    .filter(drag => drag && drag.tripId === activeTripId && Number.isInteger(drag.dayIndex) &&
+      Date.now() - Date.parse(drag.sentAt) <= timelineDragPresenceStaleMs)
+    .map(drag => [drag.dayIndex, drag])), [activeTripId, remoteTripPresences]);
+
+  useEffect(() => {
+    if (!foreignDrags.size) return;
+    const timer = window.setInterval(() => {
+      if ([...foreignDrags.values()].some(drag => Date.now() - Date.parse(drag.sentAt) > timelineDragPresenceStaleMs)) {
+        setRemoteTripPresences(current => [...current]);
+      }
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [foreignDrags]);
+
+  return { foreignDrags, setSourceDrag, setTripPresenceSelectedItem, remoteTripPresenceByUser, timelineDayTabPresenceByDay, navigateToTripPresence };
 }

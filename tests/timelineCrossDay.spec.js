@@ -1,0 +1,93 @@
+import {test,expect} from "@playwright/test";
+import {randomUUID} from "node:crypto";
+import {expenseBackend,boot} from "./helpers/expenseBackend.js";
+
+function boards(page) {
+  const day = n => page.locator(`.itinerary-panel [data-day-index="${n}"]`);
+  const rows = n => day(n).locator("[data-preview-visit-id],[data-sortable-visit-id]");
+  async function drag(from,index,to,before,whileDragging) {
+    const a = await rows(from).nth(index).locator("[data-drag-handle]").first().boundingBox();
+    const b = await (before == null ? day(to).locator(".timeline-empty") : rows(to).nth(before)).boundingBox();
+    await page.mouse.move(a.x+a.width/2,a.y+a.height/2);
+    await page.mouse.down();
+    await page.mouse.move(b.x+70,b.y+14,{steps:18});
+    await expect(day(to).locator(".timeline-cross-insertion")).toBeVisible();
+    await expect(page.locator(".timeline-drag-overlay-card")).toHaveCount(1);
+    await whileDragging?.();
+    await page.mouse.up();
+  }
+  return {day,rows,drag};
+}
+
+test("collapsed boards allow preview sources, preserve active day and combine both effects",async({page})=>{
+  await page.setViewportSize({width:1600,height:920});
+  await page.goto("/demo/timeline");
+  await page.getByRole("button",{name:"隱藏地圖",exact:true}).click();
+  const {day,rows,drag}=boards(page);
+  await expect(rows(1)).toHaveCount(7);
+  await expect(rows(1).nth(2).locator("[data-drag-handle]")).toHaveCount(0);
+  await drag(0,1,2,2);
+  const dialog=page.getByRole("dialog");
+  await expect(dialog).toContainText("Day 1　移除 1 張交通卡");
+  await expect(dialog).toContainText("Day 3　移除 1 張交通卡");
+  await dialog.getByText("取消").click();
+  await expect(rows(0)).toHaveCount(6);
+  await expect(rows(2)).toHaveCount(7);
+  await drag(1,0,2,1);
+  await expect(rows(2).nth(1)).toContainText("11:00伏見稻荷大社");
+  await expect(rows(1).first()).toContainText("07:00伏見十石舟");
+  await expect(day(0)).toHaveClass(/active/);
+  await drag(1,0,0,1);
+  await expect(rows(0).nth(1)).toContainText("伏見十石舟");
+  await expect(day(0)).toHaveClass(/active/);
+});
+
+test("edge scroll reaches far day, Escape keeps visit, confirming applies both sides",async({page})=>{
+  await page.setViewportSize({width:1500,height:930});
+  await page.goto("/demo/timeline");
+  await page.getByRole("button",{name:"隱藏地圖",exact:true}).click();
+  const {day,rows,drag}=boards(page);
+  const handle=rows(1).first().locator("[data-drag-handle]");
+  await handle.hover();
+  await page.mouse.down();
+  await page.mouse.move(1478,260,{steps:16});
+  await expect(day(5).locator(".timeline-cross-insertion")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await expect(page.locator(".timeline-cross-insertion")).toHaveCount(0);
+  await expect(rows(1)).toHaveCount(7);
+  await page.locator(".itinerary-panel").evaluate(node=>node.scrollLeft=0);
+  await expect(day(0)).toBeInViewport();
+  await drag(0,1,2,2);
+  await page.getByRole("button",{name:"確認移動"}).click();
+  await expect(rows(0)).toHaveCount(5);
+  await expect(rows(2).nth(2)).toContainText("桃園機場");
+});
+
+test("Formal preview to empty day sends one atomic request and reloads",async({page})=>{
+  test.skip(!process.env.PGLITE_MODULE);
+  const {db,sql,trip,A,syncItinerary}=await expenseBackend({timeline:true});
+  try {
+    const id=randomUUID();
+    await sql.query("update public.trips set start_date=current_date+1,end_date=current_date+4 where id=$1",[trip]);
+    const [dates]=(await sql.query("select start_date::text,end_date::text from public.trips where id=$1",[trip])).rows;
+    Object.assign(db.trips[0],dates);
+    await sql.query("insert into public.itinerary_items(id,trip_id,day_index,title,start_time,end_time,sort_order,type) values($1,$2,1,'Morning','09:00','10:30',1,'attraction')",[id,trip]);
+    await syncItinerary();
+    await boot(page,db,A,{waitForBudget:false});
+    await page.getByRole("button",{name:"行程路線",exact:true}).click();
+    await page.getByRole("button",{name:"隱藏地圖",exact:true}).click();
+    const {day,rows,drag}=boards(page);
+    await expect(rows(1)).toHaveCount(1);
+    const presence = () => page.evaluate(() => window.budgetMock.lastTripPresence);
+    await drag(1,0,2,null, async () => {
+      await expect.poll(presence).toMatchObject({dayIndex:0,sourceDrag:{dayIndex:1,itemId:id}});
+    });
+    await expect.poll(presence).toMatchObject({dayIndex:0,sourceDrag:null});
+    await expect(day(2)).toContainText("Morning");
+    await expect(day(0)).toHaveClass(/active/);
+    expect(db.expenseCalls.filter(call=>call.name==="move_timeline_visit")).toHaveLength(1);
+    expect(db.rows.itinerary_items.find(row=>row.id===id)).toMatchObject({day_index:2,start_time:"09:00:00",end_time:"10:30:00"});
+    expect(page.qaErrors).toEqual([]);
+  } finally {await sql.close();}
+});

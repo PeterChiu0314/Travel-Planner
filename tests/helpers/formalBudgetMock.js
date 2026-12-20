@@ -194,7 +194,10 @@ export async function boot(page, db, actor = "A", { waitForBudget = true } = {})
       rpc: (name, args) => window.budgetBackend({ op: "rpc", name, args, actor }),
       storage:{from:()=>({upload:async path=>window.budgetBackend({op:"storage",action:"upload",path,actor}),remove:async paths=>window.budgetBackend({op:"storage",action:"remove",paths,actor})})},
       channel(name) {
-        const c = { name, closed: false, handlers: [], on(type, config, callback) { this.handlers.push({ type, config, callback }); return this; }, subscribe(callback) { this.statusCallback=callback; queueMicrotask(() => callback?.("SUBSCRIBED")); return this; }, presenceState() { return {}; }, track: async () => "ok", untrack: async () => "ok", send: async () => "ok" };
+        const c = { name, closed: false, handlers: [], on(type, config, callback) { this.handlers.push({ type, config, callback }); return this; }, subscribe(callback) { this.statusCallback=callback; queueMicrotask(() => callback?.("SUBSCRIBED")); return this; }, presenceState() { return {}; }, track: async payload => {
+          if (name.startsWith("trip-presence:")) mock.lastTripPresence = payload;
+          return "ok";
+        }, untrack: async () => "ok", send: async () => "ok" };
         channels.push(c); return c;
       },
       removeChannel: async channel => { channel.closed = true; },

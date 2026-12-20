@@ -3,6 +3,7 @@ import { isTransportationCard } from "./timelineTransportationRoles.js";
 import { roundMinutesUpToStep } from "./timelineTime.js";
 
 export const timelineScheduleOperationTypes = Object.freeze({
+  moveDay: "move_day",
   clearTime: "clear_time",
   deleteTransport: "delete_transport",
   editTime: "edit_time",
@@ -360,6 +361,18 @@ export function planTimelineSchedule({ items = [], operation, orderedVisitIds } 
     operationStartIndex = toIndex;
     if (visitTimeState(visits[fromIndex]).state === "timed" && visitTimeState(visits[toIndex]).state === "timed" && !visits[toIndex].is_fixed) {
       scheduleSegment(context, toIndex);
+    }
+  } else if (operation.type === timelineScheduleOperationTypes.moveDay) {
+    // Membership has already changed. Repack just the changed suffix, with
+    // the old day's first start as the anchor when there is no predecessor.
+    operationStartIndex = operation.index;
+    if (!Number.isInteger(operationStartIndex) || operationStartIndex < 0 || operationStartIndex > visits.length) {
+      return resultError("invalid_target");
+    }
+    if (operation.timed) {
+      const anchorStart = precedingTimedIndex(visits, operationStartIndex) < 0
+        ? timelineTimeToMinutes(operation.firstStart) : null;
+      scheduleSegment(context, operationStartIndex, { anchorStart });
     }
   } else if (operation.type === timelineScheduleOperationTypes.reorder) {
     const nextIds = operation.orderedVisitIds;
