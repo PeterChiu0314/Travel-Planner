@@ -32,7 +32,7 @@ import MultiDayTimelineColumns from "../components/timeline/MultiDayTimelineColu
 import { SavedContext, useSavedPlaces } from "../features/savedPlaces/useSavedPlaces.js";
 import { SavedBoard, SavedToggle } from "../features/savedPlaces/SavedBoard.jsx";
 import KyotoMap from "./KyotoMap.jsx";
-import { sortScheduleItems } from "../lib/timelineUntimedOrdering.js";
+import { nextUntimedAppendOrder, sortScheduleItems } from "../lib/timelineUntimedOrdering.js";
 import { desktopNavItems, desktopNavIcons } from "../app/navigation.js";
 import { tripTodayIndex } from "../components/trip/tripDetails.js";
 import { useDayBoardNavigation, useTimelineMapTransition } from "../components/timeline/timelineNavigation.js";
@@ -198,10 +198,11 @@ export function DemoApp({ initialSection }) {
     collapsed:isRouteLayoutCollapsed, day:activeDay,
     trip:demoActiveTrip, user:"demo", canEdit:true,
     onVisit(point,day) {
+      const order = nextUntimedAppendOrder(itemsByDay[day]);
       const id=crypto.randomUUID();
       setTimelineItems(rows=>[...rows,{
         id,trip_id:demoActiveTrip.id,day_index:day,date:dateToInputValue(days[day]),item_type:"visit",
-        sort_order:Math.max(0,...rows.filter(r=>r.day_index===day).map(r=>r.sort_order||0))+1,
+        sort_order:order,
         title:point.displayName,location:point.displayName,location_name:point.displayName,type:point.type,
         latitude:point.latitude,longitude:point.longitude,map_url:point.mapUrl,note:point.note,
         description:point.note,start_time:null,end_time:null,is_fixed:false,

@@ -62,6 +62,24 @@ export function isUntimedVisit(item) {
   return Boolean(item) && !isTransportationCard(item) && !isTimedVisit(item);
 }
 
+// Match change_saved_places: append only within the last visual slot.
+export function nextUntimedAppendOrder(items) {
+  const slot = items.filter(isTimedVisit).length;
+  let lastRank = legacyRankBase;
+  for (const item of items) {
+    if (!isUntimedVisit(item)) continue;
+    const placement = untimedPlacement(item, slot);
+    if (placement.slot === slot) lastRank = Math.max(lastRank, placement.rank);
+  }
+  // Leave room for later drag insertions without halving the free tail on every append.
+  const gap = Math.min(1024, Math.floor((untimedSortStride - lastRank) / 2));
+  const order = encodeUntimedSortOrder(slot, lastRank + gap);
+  if (!gap || order === null || !decodeUntimedSortOrder(order)) {
+    throw new Error("order_space_exhausted");
+  }
+  return order;
+}
+
 export function sortScheduleItems(items) {
   return [...items].sort((a, b) => {
     const timeSort = (isTimedVisit(a) ? a.start_time : "99:99").localeCompare(isTimedVisit(b) ? b.start_time : "99:99");
