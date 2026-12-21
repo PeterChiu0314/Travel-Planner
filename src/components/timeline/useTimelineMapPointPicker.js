@@ -102,6 +102,7 @@ export default function useTimelineMapPointPicker({
     const isMapUrlPoint = details.source === "map-url";
     setPickedMapPoint({
       displayName: details.displayName || "",
+      type: details.type, note: details.note,
       googleMapsUri: isMapUrlPoint
         ? details.googleMapsUri || googleMapsPointUrl(latitude, longitude)
         : googleMapsPointUrl(latitude, longitude),
@@ -111,6 +112,7 @@ export default function useTimelineMapPointPicker({
       placeId: details.id || "",
       source: isMapUrlPoint || !isMapSearchReplaceActive ? "places-details" : "places-replace",
     });
+    if (mapPickingMode === "map-add") cancelMapPointPick();
     if (isMapAddLocationActive) finishMapAddLocation();
   }
 
@@ -143,7 +145,7 @@ export default function useTimelineMapPointPicker({
 
     function handleDocumentPointerDown(event) {
       const target = event.target;
-      if (target?.closest?.(".google-map-surface") || target?.closest?.(".map-point-picker-button")) return;
+      if (target?.closest?.(".google-map-surface, .map-point-picker-button, .saved-preview-category-menu")) return;
       if (target?.closest?.(".map-area-point-button")) return;
       cancelMapPointPick();
     }

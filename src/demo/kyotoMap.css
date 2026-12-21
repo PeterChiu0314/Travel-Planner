@@ -1,0 +1,128 @@
+.timeline-workbench .side-panels .route-panel:has(.kyoto-map) > .panel-heading {
+  display: none;
+}
+
+.timeline-workbench .side-panels .route-panel > .kyoto-map {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  background: #efede6;
+  --map-start: var(--timeline-dayboard-width);
+}
+
+.kyoto-area, .kyoto-plan {
+  position: absolute;
+  inset: 0 0 0 var(--map-start);
+}
+
+.kyoto-plan {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+}
+
+.kyoto-area.is-picking {
+  cursor: crosshair;
+}
+
+.kyoto-map .saved-layers label {
+  white-space: nowrap;
+}
+
+.kyoto-area > span, .kyoto-landmark, .kyoto-area .saved-pin, .kyoto-area .static-map-marker {
+  position: absolute;
+  transform: translate(-50%,-50%);
+  white-space: nowrap;
+}
+
+.kyoto-area > span {
+  font-size: 14px;
+  letter-spacing: .25em;
+  font-weight: 500;
+  color: #74816e;
+  text-shadow: 0 1px 2px white;
+}
+
+.kyoto-area .kyoto-district { left: 22%; top: 52%; font-size: 21px; }
+.kyoto-area .kyoto-east { left: 66%; top: 70%; }
+.kyoto-area .kyoto-river { left: 38%; top: 34%; writing-mode: vertical-rl; color: #48829b; }
+.kyoto-area button { cursor: pointer; }
+.kyoto-landmark {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border: none;
+  color: #53684e;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 500;
+  text-shadow: 0 0 4px white, 1px 1px white;
+}
+
+.kyoto-landmark:hover { color: var(--ink); text-decoration: underline; }
+.kyoto-area .saved-pin, .kyoto-area .static-map-marker {
+  display: grid;
+  place-items: center;
+  grid-template-columns: 1fr;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 50%;
+  box-shadow: 0 2px 6px #22332938;
+}
+
+.kyoto-area .saved-pin {
+  background: var(--color-primary);
+  color: white;
+  border: 2px solid white;
+  filter: none;
+}
+
+.kyoto-area .saved-pin span, .kyoto-area .static-map-marker-label {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: #fffffff5;
+  padding: 3px 7px;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 5px;
+  border: 1px solid #3449371c;
+  color: var(--color-primary);
+  box-shadow: 0 1px 4px #233b3012;
+}
+
+.kyoto-area button:hover, .kyoto-area button:focus-visible, .kyoto-area button[aria-pressed=true] {z-index: 2;}
+.kyoto-area .saved-pin:is(:hover,[aria-pressed=true]) {box-shadow: 0 0 0 6px #32524833; background:var(--color-accent);}
+@media (min-width: 960px) and (max-width: 1180px) {
+  .kyoto-area {right: 52px}
+  .kyoto-plan {width:calc(100% + 52px);padding-right:52px;background:#dce9d5}
+}
+.kyoto-caption {
+  position: absolute;
+  bottom: 10px;
+  left: calc(var(--map-start) + 12px);
+  color: var(--muted);
+  background: #ffffffdc;
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding: 5px 9px;
+  font-size: 12px;
+  border-radius: 5px;
+}
+.kyoto-caption summary {cursor:pointer}
+.kyoto-caption details div {
+  position:absolute;
+  bottom:calc(100% + 6px);
+  background:var(--paper);
+  box-shadow:var(--shadow);
+  border-radius:8px;
+  display:grid;
+  padding:6px;
+  left:0;
+}
+.kyoto-caption button {border:0;background:none;padding:8px;text-align:left}
+.kyoto-caption button:hover {background:var(--color-surface-subtle)}

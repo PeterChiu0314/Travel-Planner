@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {useContext} from "react";
+import {SavedContext,samePoint} from "../../../features/savedPlaces/useSavedPlaces.js";
+import {LayersMenu,PlacePreview} from "../../../features/savedPlaces/PlacePreview.jsx";
 import { createPortal } from "react-dom";
 import { MapPin, Route, Search, X } from "lucide-react";
 import {
@@ -332,7 +335,9 @@ export default function GoogleMapProvider(props) {
   const [selectedPlacePrediction, setSelectedPlacePrediction] = useState(null);
   const [pendingPoi, setPendingPoi] = useState(null);
   const [pendingPoiHintPosition, setPendingPoiHintPosition] = useState(null);
-  const [placesPreview, setPlacesPreview] = useState(null);
+  const saved = useContext(SavedContext);
+  const [candidate, setPlacesPreview] = useState(null);
+  const placesPreview = saved?.selected || candidate;
   const [placesPreviewDialogPosition, setPlacesPreviewDialogPosition] = useState(null);
   const [placesSearchStatus, setPlacesSearchStatus] = useState("idle");
   const [placesDetailsStatus, setPlacesDetailsStatus] = useState("idle");
@@ -421,6 +426,7 @@ export default function GoogleMapProvider(props) {
   }
 
   function clearPlacesPreview() {
+    if (saved?.selected) saved.change({selected:null});
     placesPreviewMarkerRef.current?.setMap?.(null);
     placesPreviewMarkerRef.current = null;
     placesPreviewOverlayRef.current?.setMap?.(null);
@@ -451,12 +457,20 @@ export default function GoogleMapProvider(props) {
       mapUrl: googleMapsPointUrl(latitude, longitude),
       source: details.source || "",
     };
+    if(saved?.selected) saved.change({selected:null});
     setPlacesPreview(nextPreview);
     runProgrammaticViewportUpdate(() => {
       mapRef.current?.setZoom?.(PLACES_PREVIEW_ZOOM);
       mapRef.current?.panTo?.({ lat: latitude, lng: longitude });
+      if (!isMapSearchReplaceActive) offsetPreview();
     });
     return true;
+  }
+
+  function offsetPreview() {
+    const grid=mapElementRef.current?.closest(".timeline-workbench");
+    const offset=(grid?.querySelector(".saved-board")?.offsetWidth||0)-(grid?.querySelector(".itinerary-panel")?.offsetWidth||0);
+    mapRef.current?.panBy?.(offset/2,-100);
   }
 
   async function requestPlacesAutocomplete(rawInput) {
@@ -537,7 +551,7 @@ export default function GoogleMapProvider(props) {
     setPlacesUrlStatus("idle");
     clearPendingPoi();
     showPlacesPreview({
-      displayName: "Google Maps 地點",
+      displayName: "",
       googleMapsUri: result.expandedUrl || input,
       id: "",
       latitude: result.point.latitude,
@@ -1623,6 +1637,45 @@ export default function GoogleMapProvider(props) {
   }, [customRoutePointsBySegment, isRouteEditMode, markersKey, onRouteEditCollaborationEvent, status]);
 
   useEffect(() => {
+    if (!saved || status!=="ready" || !mapRef.current) return;
+    markerInstancesRef.current.forEach(marker=>marker.setVisible?.(saved.layers.stops));
+    routeLineRef.current?.setVisible?.(saved.layers.route);
+  },[saved?.layers,markersKey,status,isPickingMapPoint,isRouteEditMode,viewportSignature,onFocusItem]);
+
+  useEffect(()=>{
+    if(!saved) return;
+    const blocked=isRouteEditMode || isPickingMapPoint || isMapSearchReplaceActive || isMapAddLocationActive;
+    saved.change({blocked,...(blocked?{selected:null}:{})});
+    return ()=>saved.change({blocked:false});
+  },[isRouteEditMode,isPickingMapPoint,isMapSearchReplaceActive,isMapAddLocationActive]);
+  useEffect(()=>{
+    if(!saved?.layers.saved || status!=="ready" || !mapRef.current) return;
+    const pins=saved.places.filter(p=>!saved.layers.stops || !coordinateMarkers.some(m=>samePoint({...m,id:""},p))).map(p=>{
+      const pin=new window.google.maps.Marker({
+        position:{lat:p.latitude,lng:p.longitude},map:mapRef.current,title:p.displayName,
+        clickable:!saved.blocked,zIndex:0,
+        icon:{path:"M 0 -11 L 3 -4 L 11 -3 L 5 2 L 7 10 L 0 6 L -7 10 L -5 2 L -11 -3 L -3 -4 Z",
+          fillColor: saved.selected===p?designColors.primary:designColors.accent,fillOpacity:1,
+          strokeColor:"#fff",strokeWeight:2,scale:saved.selected===p?1.35:1}
+      });
+      pin.addListener("click",()=>{if(!saved.blocked) saved.focus(p);});
+      return pin;
+    });
+    return ()=>pins.forEach(pin=>pin.setMap(null));
+  },[saved?.places,saved?.layers,saved?.selected,saved?.blocked,saved?.folded,markersKey,status]);
+
+  useEffect(()=>{
+    if(!saved?.selected || !mapRef.current || status!=="ready") return;
+    clearPendingPoi();
+    setPlacesPreview(null);
+    const {latitude:lat,longitude:lng}=saved.selected;
+    runProgrammaticViewportUpdate(()=>{
+      mapRef.current?.panTo?.({lat,lng});
+      offsetPreview();
+    });
+  },[saved?.selected?.key,viewportSignature,status]);
+
+  useEffect(() => {
     if (status !== "ready" || !mapRef.current || !placesPreview) {
       placesPreviewMarkerRef.current?.setMap?.(null);
       placesPreviewMarkerRef.current = null;
@@ -1640,7 +1693,7 @@ export default function GoogleMapProvider(props) {
 
     const position = { lat: placesPreview.latitude, lng: placesPreview.longitude };
     placesPreviewMarkerRef.current?.setMap?.(null);
-    placesPreviewMarkerRef.current = new MarkerConstructor({
+    if (!placesPreview.key) placesPreviewMarkerRef.current = new MarkerConstructor({
       map: mapRef.current,
       position,
       title: placesPreview.displayName || "",
@@ -1660,7 +1713,10 @@ export default function GoogleMapProvider(props) {
       const pixel =
         projection?.fromLatLngToContainerPixel?.(anchor) ||
         projection?.fromLatLngToDivPixel?.(anchor);
-      setPlacesPreviewDialogPosition(anchoredDialogPosition(pixel, mapElementRef.current));
+      setPlacesPreviewDialogPosition(pixel ? {
+        ...anchoredDialogPosition(pixel, mapElementRef.current, 270, 256),
+        pixel: {x:pixel.x, y:pixel.y},
+      } : null);
     };
     overlay.onRemove = function onRemove() {
       setPlacesPreviewDialogPosition(null);
@@ -1801,7 +1857,8 @@ export default function GoogleMapProvider(props) {
         event.stop?.();
         if (isPickingMapPoint) {
           if (Number.isFinite(latitude) && Number.isFinite(longitude)) {
-            onPickMapPoint?.({ latitude, longitude });
+            if(mapPickingMode==="map-add" && saved) showPlacesPreview({latitude,longitude,id:placeId,displayName:event.name||""});
+            else onPickMapPoint?.({ latitude, longitude });
           }
           return;
         }
@@ -1828,7 +1885,8 @@ export default function GoogleMapProvider(props) {
       }
       if (!isPickingMapPoint) return;
       if (Number.isFinite(latitude) && Number.isFinite(longitude)) {
-        onPickMapPoint?.({ latitude, longitude });
+        if(mapPickingMode==="map-add" && saved) showPlacesPreview({latitude,longitude});
+        else onPickMapPoint?.({ latitude, longitude });
       }
     });
 
@@ -1840,7 +1898,7 @@ export default function GoogleMapProvider(props) {
 
   useEffect(() => {
     clearPendingPoi();
-    clearPlacesPreview();
+    if (!saved?.selected) clearPlacesPreview();
     setPlacesPredictions([]);
     setPlacesSearchStatus("idle");
   }, [isPickingMapPoint, isRouteEditMode, viewportKey]);
@@ -1850,7 +1908,8 @@ export default function GoogleMapProvider(props) {
 
     function handleDocumentPointerDown(event) {
       const target = event.target;
-      if (target?.closest?.(".google-map-surface")) return;
+      if (target?.closest?.(".google-map-surface, .saved-preview-category-menu")) return;
+      if (placesPreview?.key) return;
       clearPendingPoi();
       if (placesPreview) {
         cancelPlacesPreview();
@@ -1979,6 +2038,7 @@ export default function GoogleMapProvider(props) {
 
   const renderMapAreaTools = (extraClassName = "") => (
     <div className={`map-area-tools${extraClassName ? ` ${extraClassName}` : ""}`}>
+      <LayersMenu/>
       {canPickMapPoint ? (
         <button
           className={`mini-button map-area-point-button${isPickingMapPoint || isMapAddLocationActive ? " active" : ""}${showPlacesSearchCancel ? " search-cancel" : ""}`}
@@ -2146,7 +2206,12 @@ export default function GoogleMapProvider(props) {
           {"\u9ede\u64ca\u52a0\u5165\u5730\u9ede"}
         </button>
       ) : null}
-      {placesPreview ? (
+      {placesPreview && saved && !isMapSearchReplaceActive ? (
+        <PlacePreview key={placesPreview.key||JSON.stringify(placesPreview)} point={placesPreview}
+          close={cancelPlacesPreview}
+          add={value=>{onSelectPlaceDetails?.(value);cancelPlacesPreview();}}
+          mapPixel={placesPreviewDialogPosition?.pixel}/>
+      ) : placesPreview ? (
         <div
           className={`places-preview-dialog anchored-${placesPreviewDialogPosition?.placement || "pending"}`}
           role="dialog"

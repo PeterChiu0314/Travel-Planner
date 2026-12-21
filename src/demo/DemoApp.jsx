@@ -29,7 +29,10 @@ import MembersInviteDialog from "../components/members/MembersInviteDialog.jsx";
 import SidebarTripSection from "../components/sidebar/SidebarTripSection.jsx";
 import DayTabs from "../components/timeline/DayTabs.jsx";
 import MultiDayTimelineColumns from "../components/timeline/MultiDayTimelineColumns.jsx";
-import { sortScheduleItems } from "../lib/timelineUntimedOrdering.js";
+import { SavedContext, useSavedPlaces } from "../features/savedPlaces/useSavedPlaces.js";
+import { SavedBoard, SavedToggle } from "../features/savedPlaces/SavedBoard.jsx";
+import KyotoMap from "./KyotoMap.jsx";
+import { nextUntimedAppendOrder, sortScheduleItems } from "../lib/timelineUntimedOrdering.js";
 import { desktopNavItems, desktopNavIcons } from "../app/navigation.js";
 import { tripTodayIndex } from "../components/trip/tripDetails.js";
 import { useDayBoardNavigation, useTimelineMapTransition } from "../components/timeline/timelineNavigation.js";
@@ -54,7 +57,9 @@ export function DemoApp({ initialSection }) {
   const [activeDay, setActiveDay] = useState(0);
   const [isDemoMembersDialogOpen, setIsDemoMembersDialogOpen] = useState(false);
   const [demoActiveTrip, setDemoActiveTrip] = useState(() => demoTrips[0]);
-  const [isDemoSidebarCollapsed, setIsDemoSidebarCollapsed] = useState(false);
+  const [sidebarCollapsed, setIsDemoSidebarCollapsed] = useState(false);
+  const [closeLibrary, setCloseLibrary] = useState(null);
+  const isDemoSidebarCollapsed = sidebarCollapsed || Boolean(closeLibrary);
   const [isDemoSidebarTripMenuOpen, setIsDemoSidebarTripMenuOpen] = useState(false);
   const [timelineItems, setTimelineItems] = useState(() => createDemoTimelineItems());
   const [timelineAlternatives, setTimelineAlternatives] = useState([]);
@@ -165,11 +170,13 @@ export function DemoApp({ initialSection }) {
   }
   const [focusedItemId, setFocusedItemId] = useState(null);
   const { isMapClosing, isRouteCollapsed, isRouteLayoutCollapsed, toggleRouteMap } = useTimelineMapTransition();
+  const [demoPoint, setDemoPoint] = useState(null);
+  useEffect(() => setDemoPoint(null), [activeDay, demoActiveTrip.id, activeSection]);
   const demoMapPointPicker = {
     canPickMapPoint: false,
     isPickingMapPoint: false,
     mapPointPickFeedback: "",
-    pickedMapPoint: null,
+    pickedMapPoint: demoPoint,
     onCancelMapPointPick: null,
     onPickMapPoint: null,
     onStartMapPointPick: null,
@@ -187,6 +194,21 @@ export function DemoApp({ initialSection }) {
     [days, timelineItems],
   );
   const dayBoardNavigation = useDayBoardNavigation(activeDay, isRouteLayoutCollapsed);
+  const saved = useSavedPlaces({
+    collapsed:isRouteLayoutCollapsed, day:activeDay,
+    trip:demoActiveTrip, user:"demo", canEdit:true,
+    onVisit(point,day) {
+      const order = nextUntimedAppendOrder(itemsByDay[day]);
+      const id=crypto.randomUUID();
+      setTimelineItems(rows=>[...rows,{
+        id,trip_id:demoActiveTrip.id,day_index:day,date:dateToInputValue(days[day]),item_type:"visit",
+        sort_order:order,
+        title:point.displayName,location:point.displayName,location_name:point.displayName,type:point.type,
+        latitude:point.latitude,longitude:point.longitude,map_url:point.mapUrl,note:point.note,
+        description:point.note,start_time:null,end_time:null,is_fixed:false,
+      }]);
+    },
+  });
   const budgetsByItem = useMemo(() => {
     const byId = new Map(expenseTimelineCosts(finance.expenseGraph).map(item=>[item.id,item]));
     const next = {};
@@ -345,6 +367,7 @@ export function DemoApp({ initialSection }) {
             aria-label={isDemoSidebarCollapsed ? "展開 Demo 側欄" : "回到登入介面"}
             onClick={() => {
               if (isDemoSidebarCollapsed) {
+                closeLibrary?.();
                 setIsDemoSidebarCollapsed(false);
                 return;
               }
@@ -469,6 +492,7 @@ export function DemoApp({ initialSection }) {
                 layoutMode={isRouteLayoutCollapsed ? "collapsed" : "expanded"}
                 onActiveDay={selectTimelineDay}
               />
+              <SavedToggle board={saved}/>
               <button
                 className="ghost-button compact timeline-map-toggle"
                 type="button"
@@ -483,6 +507,13 @@ export function DemoApp({ initialSection }) {
                 )}
               </button>
             </div>
+            <SavedContext.Provider value={{
+              ...saved,
+              DemoMap: KyotoMap,
+              addCandidate: point => setDemoPoint({
+                ...point, googleMapsUri: point.mapUrl, pickedAt: Date.now(), source: "places-details",
+              }),
+            }}>
             <div className={`content-grid timeline-workbench${isRouteLayoutCollapsed ? " route-collapsed" : ""}`}>
               {isRouteLayoutCollapsed ? (
                 <button
@@ -563,7 +594,9 @@ export function DemoApp({ initialSection }) {
                   />
                 </aside>
               )}
+              <SavedBoard key={saved.scope} onDock={setCloseLibrary}/>
             </div>
+            </SavedContext.Provider>
           </>
         ) : null}
         {activeSection === "budget" ? (

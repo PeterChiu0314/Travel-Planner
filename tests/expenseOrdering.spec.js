@@ -7,9 +7,9 @@ const groupHandle=(page,name)=>page.getByRole('button',{name:`拖曳分類「${n
 const category=(page,name)=>page.locator(`tbody[data-expense-category="${name}"]`);
 const row=(page,id)=>page.locator(`.bw-row[data-expense-id="${id}"]`);
 async function pickUp(page,handle){
- await handle.scrollIntoViewIfNeeded();
+ // A keyboard reorder can still be animating the row through the viewport.
+ await handle.hover();
  const box=await handle.boundingBox();
- await page.mouse.move(box.x+box.width/2,box.y+box.height/2);
  await page.mouse.down();
  await page.mouse.move(box.x+box.width/2+8,box.y+box.height/2,{steps:3});
  await expect(page.locator('.bw-drag-preview')).toBeVisible();
@@ -36,6 +36,17 @@ test('item Ghost transfers one row of space and animates adjacent rows across ta
  expect(await height(sourceRow)).toBe(sourceHeight);
  await expect(ghost).toHaveCount(0);
  const first=tableRow(page,'關西機場 → 京都巴士');
+ // Observe the movement as it starts, before the layout assertions can outlast it.
+ const movement = first.evaluate(node => new Promise(resolve => {
+   const deadline = performance.now() + 5000;
+   function sample() {
+     if (node.getAnimations().some(animation => animation.playState === 'running' &&
+       animation.effect.getKeyframes().some(frame => frame.transform))) return resolve(true);
+     if (performance.now() >= deadline) return resolve(false);
+     requestAnimationFrame(sample);
+   }
+   sample();
+ }));
  await aim(page,first,'before',1);
  await expect(ghost).toHaveCount(1);
  await expect(ghost.locator('xpath=following-sibling::tr[1]')).toContainText('關西機場 → 京都巴士');
@@ -43,7 +54,7 @@ test('item Ghost transfers one row of space and animates adjacent rows across ta
  expect(await height(ghost)).toBeCloseTo(sourceHeight,0);
  await expect(ghost).toContainText(source);
  expect(await scroller.evaluate(node=>node.scrollHeight)).toBe(originalHeight);
- expect(await first.evaluate(node=>node.getAnimations().some(animation=>animation.playState==='running'))).toBe(true);
+ expect(await movement).toBe(true);
 
  const destination=tableRow(page,'京都山科山樂酒店・2 晚');
  await aim(page,destination,'after',1);

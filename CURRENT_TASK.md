@@ -1,6 +1,16 @@
 # CURRENT_TASK.md
 
-Updated 2026-12-16. This handoff tracks current work, protected behavior, rollout evidence and the next step. See docs/archive/ for completed checkpoint logs.
+Updated 2026-12-17. This handoff tracks current work, protected behavior, rollout evidence and the next step. See docs/archive/ for completed checkpoint logs.
+
+## 2026-12-17 — Issue #76 Timeline saved places
+
+Branch `codex/issue-76-saved-places` starts at main `449d418` after accommodation PR #78. The shared board lives in `src/features/savedPlaces`. Formal uses one revision per trip with RLS reads, Realtime refresh and a guarded RPC. Only the RPC moves a saved point into an Untimed visit. It uses the stored point, locks the trip's itinerary writes and removes the point in the same transaction. Ordinary map additions still use the editor. Demo uses memory and a static map. Public Share is unchanged.
+
+Migration `20261217090000_trip_saved_places` is installed on Staging after a rollback rehearsal. Readback confirmed the new migration head, RLS, authenticated reads, denied anonymous RPC execution, and unchanged trip and itinerary row counts. No Production migration was applied.
+
+The [fixed branch Preview](https://travel-planner-git-codex-issue-76-c8894e-peter-chiu-s-projects.vercel.app/) uses Staging Supabase and real Google Maps with Places. Its exact origin is allowed in both Staging OAuth Redirect URLs and the Staging Maps key's website restrictions. Google login returned to the Preview. In the Staging test trip, a real Places search for 清水寺 opened the preview, the test bookmark was saved and survived reload, and the test bookmark was removed.
+
+Local verification covers isolated SQL with two actors using the same revision, simulated Formal map clicks and desktop Demo. Hosted two-account Realtime and simultaneous transfers are still pending.
 
 ## 2026-12-16 — Accommodation dialog polish and Timeline stay choices
 
