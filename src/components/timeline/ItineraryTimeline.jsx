@@ -233,6 +233,20 @@ export function ItineraryTimeline({
       ? foreignCardSelection
       : null;
   const canMutateThisDay = canEdit && !foreignSameDayDragActive;
+  function getRemoteCardSelection(item, lockedByOther) {
+    const selection = visibleForeignCardSelection?.itemId === item.id ? visibleForeignCardSelection : null;
+    if (!lockedByOther) return selection;
+
+    // The row lock identifies the editor even if another user's selection arrives later.
+    const editorSelection = selection?.userId === item.locked_by ? selection : null;
+    const editor = memberById.get(item.locked_by);
+    const editorName = editorSelection?.userName || (editor ? memberName(editor) : "其他成員");
+    return {
+      userName: `${editorName} · 編輯中`,
+      colorKey: timelineCollaboratorColorKey(item.locked_by),
+    };
+  }
+
   const scheduledStays = accommodations.filter(isScheduledStay);
   function renderStayControl(itemId, draft, editor) {
     const item = dayItems.find(row => row.id === itemId);
@@ -562,7 +576,7 @@ export function ItineraryTimeline({
     const note = item.transport_note || item.transportation_note || item.description || item.note;
     const { fromItem, toItem } = transportEndpointItems(item);
     const navigationUrl = buildGoogleMapsDirectionsUrl({ fromItem, toItem, transportCategory: category });
-    const remoteSelection = visibleForeignCardSelection?.itemId === item.id ? visibleForeignCardSelection : null;
+    const remoteSelection = getRemoteCardSelection(item, lockedByOther);
     const remoteSelectionColor = remoteSelection ? timelineCardSelectionColor(remoteSelection.colorKey) : "";
     const remoteSelectionStyle = remoteSelection
       ? {
@@ -928,7 +942,6 @@ export function ItineraryTimeline({
         {visitItems.length ? (
           visitItems.map((item, index) => {
             const lockedByOther = useEditLocks && isLockedByAnotherUser(item, currentUserId);
-            const locker = memberById.get(item.locked_by);
             const alternative = (alternativesByItem[item.id] || [])[0] || null;
             const isExpanded = expandedId === item.id;
             const stay = onViewStay ? linkedStay(scheduledStays, item.id) : null;
@@ -985,7 +998,7 @@ export function ItineraryTimeline({
             const isDragEnabled = !cross.busy && canDragVisit(item);
             const isDisabledDragTarget = dragTarget?.itemId === item.id && dragTarget.disabled;
             const isForeignDragSource = foreignDragSourceItemId === item.id;
-            const remoteSelection = visibleForeignCardSelection?.itemId === item.id ? visibleForeignCardSelection : null;
+            const remoteSelection = getRemoteCardSelection(item, lockedByOther);
             const remoteSelectionColor = remoteSelection ? timelineCardSelectionColor(remoteSelection.colorKey) : "";
             const remoteSelectionStyle = remoteSelection
               ? {
@@ -1047,7 +1060,6 @@ export function ItineraryTimeline({
                   </p>
                 )}
                 {!stay && itemMeta}
-                {lockedByOther ? <div className="lock-note">{memberName(locker)} 正在編輯這筆資料</div> : null}
               </div>
               {(!stay || isExpanded) && <div className="item-actions">
                 {isTimedVisit(item) && (!isAlternativeFace || isItemFixed) ? (

@@ -1,6 +1,7 @@
 import {test,expect} from "@playwright/test";
 import {randomUUID} from "node:crypto";
 import {expenseBackend,boot} from "./helpers/expenseBackend.js";
+import {backend} from "./helpers/formalBudgetMock.js";
 
 function boards(page) {
   const day = n => page.locator(`.itinerary-panel [data-day-index="${n}"]`);
@@ -18,6 +19,32 @@ function boards(page) {
   }
   return {day,rows,drag};
 }
+
+test("a peer edit uses the existing hover nameplate without shifting the card", async ({page}) => {
+  const db = backend();
+  const item = {
+    id: "hover-lock-visit", trip_id: db.trips[0].id, day_index: 0, sort_order: 1,
+    item_type: "visit", type: "attraction", title: "Hover lock visit",
+    start_time: "09:00:00", end_time: "10:00:00",
+  };
+  db.rows.itinerary_items = [item];
+  await boot(page, db, "A", {waitForBudget:false});
+  await page.getByRole("button", {name:"行程路線", exact:true}).click();
+  const card = page.locator('[data-timeline-item-id="hover-lock-visit"]');
+  await expect(card).toBeVisible();
+  const originalHeight = (await card.boundingBox()).height;
+
+  Object.assign(item, {locked_by:"B", locked_at:new Date().toISOString()});
+  await db.emit("itinerary_items");
+  await expect(card).toHaveAttribute("data-remote-selection-label", / · 編輯中$/);
+  await expect(card.getByRole("button", {name:"編輯", exact:true})).toBeDisabled();
+  await expect(card.locator(".lock-note")).toHaveCount(0);
+  expect((await card.boundingBox()).height).toBe(originalHeight);
+  const nameplateOpacity = () => card.evaluate(el => getComputedStyle(el, "::after").opacity);
+  await expect.poll(nameplateOpacity).toBe("0");
+  await card.hover();
+  await expect.poll(nameplateOpacity).toBe("1");
+});
 
 test("collapsed boards allow preview sources, preserve active day and combine both effects",async({page})=>{
   await page.setViewportSize({width:1600,height:920});
