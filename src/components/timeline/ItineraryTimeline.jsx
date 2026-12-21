@@ -513,6 +513,11 @@ export function ItineraryTimeline({
     }
     const target = deleteTarget;
     setDeleteTarget(null);
+    const latestItem = dayItems.find(item => item.id === target.id);
+    if (useEditLocks && isLockedByAnotherUser(latestItem, currentUserId)) {
+      setFixedNotice("其他成員正在編輯這筆行程，暫時無法刪除。");
+      return;
+    }
     await onDeleteItem(target.id);
   }
 
@@ -659,7 +664,7 @@ export function ItineraryTimeline({
               </button>
               <button
                 className="mini-button"
-                disabled={!canMutateThisDay}
+                disabled={!canMutateThisDay || lockedByOther}
                 type="button"
                 title="刪除"
                 onClick={(event) => {
@@ -1107,7 +1112,7 @@ export function ItineraryTimeline({
                 {!isItemFixed ? (
                   <button
                     className="mini-button"
-                    disabled={!canMutateThisDay}
+                    disabled={!canMutateThisDay || lockedByOther}
                     type="button"
                     title="刪除"
                     onClick={(event) => {

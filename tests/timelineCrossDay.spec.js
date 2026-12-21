@@ -33,17 +33,24 @@ test("a peer edit uses the existing hover nameplate without shifting the card", 
   const card = page.locator('[data-timeline-item-id="hover-lock-visit"]');
   await expect(card).toBeVisible();
   const originalHeight = (await card.boundingBox()).height;
+  const deleteButton = card.getByRole("button", {name:"刪除", exact:true});
+  await expect(deleteButton).toBeEnabled();
 
   Object.assign(item, {locked_by:"B", locked_at:new Date().toISOString()});
   await db.emit("itinerary_items");
   await expect(card).toHaveAttribute("data-remote-selection-label", / · 編輯中$/);
   await expect(card.getByRole("button", {name:"編輯", exact:true})).toBeDisabled();
+  await expect(deleteButton).toBeDisabled();
   await expect(card.locator(".lock-note")).toHaveCount(0);
   expect((await card.boundingBox()).height).toBe(originalHeight);
   const nameplateOpacity = () => card.evaluate(el => getComputedStyle(el, "::after").opacity);
   await expect.poll(nameplateOpacity).toBe("0");
   await card.hover();
   await expect.poll(nameplateOpacity).toBe("1");
+
+  Object.assign(item, {locked_by:null, locked_at:null});
+  await db.emit("itinerary_items");
+  await expect(deleteButton).toBeEnabled();
 });
 
 test("collapsed boards allow preview sources, preserve active day and combine both effects",async({page})=>{
