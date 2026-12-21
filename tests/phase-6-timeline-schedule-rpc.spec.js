@@ -138,7 +138,7 @@ test("App callers use the unified RPC and no longer call legacy continuation or 
 
 test("confirmed previews stay bound to their full material plan and original Day revision", () => {
   expect(appSource).toContain("updatedItems: [...(plan?.updatedItems || [])]");
-  expect(appSource).toContain("suspendedTransportIds: [...(plan?.suspendedTransportIds || [])].sort()");
+  expect(appSource).not.toContain("suspendedTransportIds");
   expect(appSource).toContain("timelineScheduleItemBaselines = timelineScheduleUpdatedAtBaselines(");
   expect(appSource).toContain("itemUpdatedAtBaselines: meta.timelineScheduleItemBaselines");
   expect(appSource).toContain("itemUpdatedAtBaselines: timelineScheduleUpdatedAtBaselines(dayItems)");

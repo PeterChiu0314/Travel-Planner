@@ -34,7 +34,7 @@ test("two suffixes preserve duration, round after transport and stop at fixed an
   assert.equal(move(items,"EF").ok,false);
 });
 
-test("empty and Untimed-only boards, suspended pairs, midnight and both days' effects",()=>{
+test("empty and Untimed-only boards, invalid pairs, midnight and both days' effects",()=>{
   const [from,to]=sample();
   assert.equal(result([from,[]],move([from,[]],"B",null)).B.start_time,"10:00");
   const untimed=[visit("U"),visit("V")];
@@ -144,18 +144,93 @@ test("server applies combined transport effects, fixed overflow, Untimed and emp
       return plan;
     }
     const plan=await transfer(0,1,ids.B,ids.E);
-    assert.deepEqual(plan.days.map(p=>p.removedTransportIds.length),[1,1]);
+    assert.deepEqual(plan.days.map(p=>p.removedTransportIds.length),[1,2]);
     assert.deepEqual(plan.days[1].automaticUntimedItemIds,[ids.B,ids.E]);
     const after=await read();
     assert.equal(after.find(r=>r.id===ids.B).start_time,null);
     assert.equal(after.find(r=>r.id===ids.F).start_time,"11:00:00");
-    assert.equal(after.filter(r=>r.item_type==="transport").length,1);
+    assert.equal(after.filter(r=>r.item_type==="transport").length,0);
     await transfer(1,2,ids.B,null);
-    const suspended=await transfer(1,2,ids.E,ids.B);
-    assert.equal(suspended.days[0].removedTransportIds.length,1);
+    const subsequent=await transfer(1,2,ids.E,ids.B);
+    assert.equal(subsequent.days[0].removedTransportIds.length,0);
     await transfer(0,3,ids.C,null);
     const last=await read();
     assert.deepEqual(buildTimelineVisitDisplayOrder(last.filter(r=>r.day_index===2)).map(r=>r.title),["E","B"]);
     assert.equal(last.find(r=>r.id===ids.C).start_time,"10:00:00");
   } finally {await sql.close();}
+});
+
+test("cross-day inserts preserve legacy Untimed ranks and a peer's edit lock in JS and SQL", async () => {
+  const {sql, trip, A, B} = await expenseBackend({timeline:true});
+  try {
+    await sql.query("update public.trips set start_date=current_date+1,end_date=current_date+4 where id=$1", [trip]);
+    await sql.query(`insert into public.itinerary_items
+      (trip_id,day_index,title,type,sort_order,start_time,end_time,locked_by,locked_at) values
+      ($1,0,'M','note',1,null,null,null,null),
+      ($1,2,'T','note',1,'08:00','09:00',null,null),
+      ($1,1,'A','note',1,'09:00','10:00',null,null),
+      ($1,1,'U1','note',10,null,null,$2,now()),
+      ($1,1,'U2','note',20,null,null,null,null),
+      ($1,1,'U3','note',30,null,null,null,null),
+      ($1,1,'U4','note',40,null,null,null,null)`, [trip,B]);
+    await sql.query("select set_config('request.jwt.claim.sub',$1,false)", [A]);
+    await sql.exec("set role authenticated");
+    async function read() {
+      const {rows} = await sql.query("select to_jsonb(i) as item from public.itinerary_items i where trip_id=$1", [trip]);
+      return [0,1,2].map(day => rows.map(row => row.item).filter(item => item.day_index === day));
+    }
+    const original = (await read())[1];
+    const untimed = rows => rows.filter(row => row.title.startsWith("U")).sort((a,b) => a.sort_order-b.sort_order);
+    for (const source of [0,2]) {
+      const itemsByDay = await read();
+      const itemId = itemsByDay[source][0].id;
+      const beforeId = source === 0 ? null : original.find(row => row.title === "U1").id;
+      const plan = planCrossDayMove({itemsByDay,source,target:1,itemId,beforeId,userId:A});
+      assert.ok(plan.ok,plan.validationError);
+      const preview = result(itemsByDay,plan);
+      await sql.query("select public.move_timeline_visit($1,$2,1,$3,$4,$5,$6,$7,$8)",
+        [trip,source,itemId,beforeId,...plan.days.map(day => day.expectedIds),JSON.stringify(plan.baselines),JSON.stringify(plan.effects)]);
+      const target = (await read())[1];
+      const expected = ["A","U1","U2","U3","U4","M"];
+      if (source === 2) expected.splice(1,0,"T");
+      for (const rows of [target,target.map(row => preview[row.id])]) {
+        assert.deepEqual(buildTimelineVisitDisplayOrder(rows).map(row => row.title),expected);
+        assert.deepEqual(untimed(rows),untimed(original));
+      }
+      for (const row of target) assert.equal(row.sort_order,preview[row.id].sort_order);
+    }
+  } finally {
+    await sql.close();
+  }
+});
+
+test("a dense insertion shifts only the unlocked neighbor before a locked rank", async () => {
+  const {sql, trip, A, B} = await expenseBackend({timeline:true});
+  try {
+    await sql.query("update public.trips set start_date=current_date+1,end_date=current_date+4 where id=$1", [trip]);
+    await sql.query(`insert into public.itinerary_items
+      (trip_id,day_index,title,type,sort_order,locked_by,locked_at) values
+      ($1,0,'M','note',1,null,null),
+      ($1,1,'U1','note',10,null,null),
+      ($1,1,'U2','note',11,$2,now()),
+      ($1,1,'U3','note',12,null,null)`, [trip,B]);
+    await sql.query("select set_config('request.jwt.claim.sub',$1,false)", [A]);
+    await sql.exec("set role authenticated");
+    async function read() {
+      const {rows} = await sql.query("select to_jsonb(i) as item from public.itinerary_items i where trip_id=$1 order by title", [trip]);
+      return rows.map(row => row.item);
+    }
+    const [moved,left,locked,right] = await read();
+    const itemsByDay = [[moved],[left,locked,right]];
+    const plan = move(itemsByDay,moved.id,locked.id);
+    const preview = result(itemsByDay,plan);
+    await sql.query("select public.move_timeline_visit($1,0,1,$2,$3,$4,$5,$6,$7)",
+      [trip,moved.id,locked.id,...plan.days.map(day => day.expectedIds),JSON.stringify(plan.baselines),JSON.stringify(plan.effects)]);
+    const after = await read();
+    assert.deepEqual(after.slice(2),[locked,right]);
+    assert.deepEqual(buildTimelineVisitDisplayOrder(after).map(row => row.title),["U1","M","U2","U3"]);
+    for (const row of after) assert.equal(row.sort_order,preview[row.id].sort_order);
+  } finally {
+    await sql.close();
+  }
 });

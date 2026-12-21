@@ -114,18 +114,6 @@ export function buildTimelineVisitDisplayOrder(items = []) {
     ordered.push(...(untimedBySlot.get(slot) || []).map((entry) => entry.item));
     if (slot < timedVisits.length) ordered.push(timedVisits[slot]);
   }
-  items
-    .filter((item) => isTransportationCard(item) && item.from_item_id && item.to_item_id)
-    .forEach((transport) => {
-      const fromIndex = ordered.findIndex((item) => item.id === transport.from_item_id);
-      const toIndex = ordered.findIndex((item) => item.id === transport.to_item_id);
-      if (fromIndex < 0 || toIndex < 0 || fromIndex !== toIndex + 1) return;
-      const fromItem = ordered[fromIndex];
-      const toItem = ordered[toIndex];
-      if (!isUntimedVisit(fromItem) && !isUntimedVisit(toItem)) return;
-      ordered[toIndex] = fromItem;
-      ordered[fromIndex] = toItem;
-    });
   return ordered;
 }
 
@@ -163,7 +151,50 @@ export function planTimelineTimingChangeSortOrders({ items = [], replacements = 
   return { ok: true, sortOrders };
 }
 
-export function planUntimedSortOrdersForVisualOrder({ items = [], nextVisitIds = [], replacements = [] }) {
+// Preserve ranks in their final visual slot. A peer lock or the end of the
+// slot takes precedence over an earlier unlocked rank when space is tight.
+function crossDaySlotOrders(entries, slot, timedCount, { movedId, locked }, sortOrders) {
+  const anchors = [{ index: -1, rank: 0 }];
+  for (let index = 0; index <= entries.length; index++) {
+    const item = entries[index];
+    const required = !item || locked.has(item.id);
+    let rank = untimedSortStride;
+    if (item) {
+      if (item.id === movedId || isTimedVisit(item)) continue;
+      const placement = untimedPlacement(item, timedCount);
+      if (placement.slot !== slot) {
+        if (required) return "item_locked";
+        continue;
+      }
+      rank = placement.rank;
+    }
+    while (anchors.length) {
+      const previous = anchors.at(-1);
+      const distance = index - previous.index;
+      // Adjacent existing ties retain their created_at/id order.
+      if (rank - previous.rank >= distance || (distance === 1 && rank === previous.rank)) {
+        anchors.push({ index, rank, required });
+        break;
+      }
+      if (!required) break;
+      if (previous.required) return "item_locked";
+      if (previous.index === -1) return "order_space_exhausted";
+      anchors.pop();
+    }
+  }
+  for (let i = 1; i < anchors.length; i++) {
+    const left = anchors[i - 1];
+    const right = anchors[i];
+    const step = Math.floor((right.rank - left.rank) / (right.index - left.index));
+    for (let j = left.index + 1; j < right.index; j++) {
+      const order = encodeUntimedSortOrder(slot, left.rank + step * (j - left.index));
+      if (order === null || !decodeUntimedSortOrder(order)) return "order_space_exhausted";
+      sortOrders[entries[j].id] = order;
+    }
+  }
+}
+
+export function planUntimedSortOrdersForVisualOrder({ items = [], nextVisitIds = [], replacements = [], crossDay }) {
   const replacementById = new Map(replacements.map((replacement) => [replacement.id, replacement]));
   const visits = items.filter((item) => !isTransportationCard(item));
   const visitById = new Map(visits.map((item) => [item.id, item]));
@@ -191,6 +222,11 @@ export function planUntimedSortOrdersForVisualOrder({ items = [], nextVisitIds =
 
   const sortOrders = {};
   for (const [slot, entries] of untimedBySlot.entries()) {
+    if (crossDay) {
+      const errorCode = crossDaySlotOrders(entries, slot, timedBefore, crossDay, sortOrders);
+      if (errorCode) return { ok: false, errorCode, sortOrders: {} };
+      continue;
+    }
     const rankStep = Math.floor(untimedSortStride / (entries.length + 1));
     if (rankStep <= 0) return { errorCode: "order_space_exhausted", ok: false, sortOrders: {} };
     for (let index = 0; index < entries.length; index += 1) {

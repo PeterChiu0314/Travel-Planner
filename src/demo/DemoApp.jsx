@@ -141,7 +141,10 @@ export function DemoApp({ initialSection }) {
     }));
     return { ok: true };
   }
-  function moveDemoReferences(mapping) {
+  function moveDemoReferences(mapping, removedIds = []) {
+    if (!mapping.size && !removedIds.length) return;
+    mapping = new Map(mapping);
+    for (const id of removedIds) mapping.set(id, null);
     setAccommodations(current => current.map(stay => ({
       ...stay, itinerary_stay_links: (stay.itinerary_stay_links || []).flatMap(link => {
         const id = link.itinerary_item_id;
@@ -202,6 +205,7 @@ export function DemoApp({ initialSection }) {
       return;
     }
     if (move.requiresConfirmation && JSON.stringify(confirmed) !== JSON.stringify(move.effects)) return move;
+    moveDemoReferences(new Map(), move.days.flatMap(day => day.removedTransportIds));
     setTimelineItems(rows => applyCrossDayMove(rows, move, dateToInputValue(days[move.target])));
   }
   const dayBoardNavigation = useDayBoardNavigation(activeDay, isRouteLayoutCollapsed);

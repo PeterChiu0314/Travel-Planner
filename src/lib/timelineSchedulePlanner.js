@@ -1,4 +1,4 @@
-import { planUntimedSortOrdersForVisualOrder } from "./timelineUntimedOrdering.js";
+import { buildTimelineVisitDisplayOrder, isTimedVisit, planUntimedSortOrdersForVisualOrder } from "./timelineUntimedOrdering.js";
 import { isTransportationCard } from "./timelineTransportationRoles.js";
 import { roundMinutesUpToStep } from "./timelineTime.js";
 
@@ -190,62 +190,40 @@ function scheduleSegment(context, startIndex, { anchorStart = null } = {}) {
   if (fixedIndex >= 0) context.stoppedAtFixedItemId = visits[fixedIndex].id;
 }
 
-function collectBrokenTransportIds(transports, originalVisits, nextVisits) {
-  const originalIndexById = new Map(originalVisits.map((item, index) => [item.id, index]));
-  const nextIndexById = new Map(nextVisits.map((item, index) => [item.id, index]));
-  const originalById = new Map(originalVisits.map((item) => [item.id, item]));
-  return transports
-    .filter(normalTransport)
-    .filter((item) => {
-      const originalFromIndex = originalIndexById.get(item.from_item_id);
-      const originalToIndex = originalIndexById.get(item.to_item_id);
-      const wasActive =
-        Number.isInteger(originalFromIndex) &&
-        Number.isInteger(originalToIndex) &&
-        originalToIndex === originalFromIndex + 1 &&
-        visitTimeState(originalById.get(item.from_item_id)).state === "timed" &&
-        visitTimeState(originalById.get(item.to_item_id)).state === "timed";
-      if (!wasActive) return false;
-      const nextFromIndex = nextIndexById.get(item.from_item_id);
-      const nextToIndex = nextIndexById.get(item.to_item_id);
-      return !Number.isInteger(nextFromIndex) || !Number.isInteger(nextToIndex) || nextToIndex !== nextFromIndex + 1;
-    })
-    .map((item) => item.id)
-    .sort();
+// The original pair must already be active. Moving a gap away or restoring
+// times must never revive an old card.
+export function invalidTransportIds(transports, visits) {
+  const indexById = new Map(visits.map((visit, index) => [visit.id, index]));
+  return transports.filter(normalTransport).filter(transport => {
+    const index = indexById.get(transport.from_item_id);
+    if (index === undefined) return true;
+    const from = visits[index];
+    const to = visits[index + 1];
+    return !isTimedVisit(from) || !isTimedVisit(to) || to.id !== transport.to_item_id ||
+      from.day_index !== to.day_index ||
+      (transport.day_index != null && transport.day_index !== from.day_index);
+  }).map(transport => transport.id);
+}
+
+export function planVisitInsertion(items, visit) {
+  const visits = buildTimelineVisitDisplayOrder([...items, visit]);
+  const removedTransportIds = invalidTransportIds(items, visits).sort();
+  return {
+    ok: true, updatedItems: [], automaticUntimedItemIds: [],
+    affectedItemIds: removedTransportIds, removedTransportIds,
+    requiresConfirmation: removedTransportIds.length > 0,
+    orderedVisitIds: visits.map(item => item.id),
+  };
 }
 
 function collectTransportEffects(context) {
   const { removedIds, transports, visits } = context;
-  const indexById = new Map(visits.map((item, index) => [item.id, index]));
-  const visitById = new Map(visits.map((item) => [item.id, item]));
-  const suspended = new Set();
+  for (const id of invalidTransportIds(transports, visits)) removedIds.add(id);
+  const visitById = new Map(visits.map(item => [item.id, item]));
   for (const transport of transports) {
     if (removedIds.has(transport.id) || !normalTransport(transport)) continue;
     const fromItem = visitById.get(transport.from_item_id);
     const toItem = visitById.get(transport.to_item_id);
-    const fromIndex = indexById.get(transport.from_item_id);
-    const toIndex = indexById.get(transport.to_item_id);
-    const validAdjacency = Number.isInteger(fromIndex) && Number.isInteger(toIndex) && toIndex === fromIndex + 1;
-    const blockedByUntimed =
-      Number.isInteger(fromIndex) &&
-      Number.isInteger(toIndex) &&
-      toIndex > fromIndex + 1 &&
-      visits.slice(fromIndex + 1, toIndex).some((item) => visitTimeState(item).state === "untimed");
-    const active =
-      validAdjacency &&
-      visitTimeState(fromItem).state === "timed" &&
-      visitTimeState(toItem).state === "timed";
-    if (
-      !active &&
-      fromItem &&
-      toItem &&
-      (
-        blockedByUntimed ||
-        visitTimeState(fromItem).state !== "timed" ||
-        visitTimeState(toItem).state !== "timed"
-      )
-    ) suspended.add(transport.id);
-    if (!validAdjacency || !fromItem || !toItem) continue;
     const snapshotUpdate = {
       from_snapshot_destination: destinationLabel(fromItem) || null,
       from_snapshot_end_time: fromItem.end_time || null,
@@ -258,7 +236,6 @@ function collectTransportEffects(context) {
     const changed = Object.entries(snapshotUpdate).some(([key, value]) => key !== "id" && (transport[key] || null) !== value);
     if (changed) context.updatedById.set(transport.id, { ...(context.updatedById.get(transport.id) || { id: transport.id }), ...snapshotUpdate });
   }
-  context.suspendedIds = suspended;
 }
 
 export function planTimelineSchedule({ items = [], operation, orderedVisitIds } = {}) {
@@ -282,9 +259,8 @@ export function planTimelineSchedule({ items = [], operation, orderedVisitIds } 
   const context = {
     automaticUntimedIds: new Set(),
     overflowReason: null,
-    removedIds: new Set(),
+    removedIds: new Set(invalidTransportIds(transports, originalVisits)),
     stoppedAtFixedItemId: null,
-    suspendedIds: new Set(),
     transports,
     untimedIds: new Set(),
     updatedById: new Map(),
@@ -333,7 +309,8 @@ export function planTimelineSchedule({ items = [], operation, orderedVisitIds } 
     if (transportDuration(transport) === null) return resultError("invalid_transport");
     const fromIndex = visits.findIndex((item) => item.id === transport.from_item_id);
     const toIndex = visits.findIndex((item) => item.id === transport.to_item_id);
-    if (fromIndex < 0 || toIndex !== fromIndex + 1) return resultError("invalid_transport");
+    if (fromIndex < 0 || toIndex !== fromIndex + 1 || !isTimedVisit(visits[fromIndex]) ||
+        !isTimedVisit(visits[toIndex]) || context.removedIds.has(transport.id)) return resultError("invalid_transport");
     const existingIndex = transports.findIndex((item) => item.id === transport.id);
     if (existingIndex >= 0) transports[existingIndex] = { ...transports[existingIndex], ...transport };
     else transports.push(transport);
@@ -342,12 +319,10 @@ export function planTimelineSchedule({ items = [], operation, orderedVisitIds } 
     operationStartIndex = toIndex;
     const fromState = visitTimeState(visits[fromIndex]);
     const toState = visitTimeState(visits[toIndex]);
-    if (fromState.state === "timed" && toState.state === "timed") {
-      if (visits[toIndex].is_fixed) {
-        if (fromState.end + transportDuration(transport) > toState.start) return resultError("fixed_boundary_conflict");
-      } else {
-        scheduleSegment(context, toIndex);
-      }
+    if (visits[toIndex].is_fixed) {
+      if (fromState.end + transportDuration(transport) > toState.start) return resultError("fixed_boundary_conflict");
+    } else {
+      scheduleSegment(context, toIndex);
     }
   } else if (operation.type === timelineScheduleOperationTypes.deleteTransport) {
     const transportId = operation.transportId || operation.targetItemId;
@@ -403,14 +378,13 @@ export function planTimelineSchedule({ items = [], operation, orderedVisitIds } 
         removedTransportIds: [],
         requiresConfirmation: false,
         stoppedAtFixedItemId: null,
-        suspendedTransportIds: [],
         untimedItemIds: [],
         updatedItems: [],
       };
     }
     visits = nextVisits;
     context.visits = visits;
-    collectBrokenTransportIds(transports, originalVisits, visits).forEach((id) => context.removedIds.add(id));
+    invalidTransportIds(transports, visits).forEach((id) => context.removedIds.add(id));
     const firstAffectedTimed = originalVisits.slice(operationStartIndex).find((item) => visitTimeState(item).state === "timed");
     const hasPreviousTimed = precedingTimedIndex(visits, operationStartIndex) >= 0;
     scheduleSegment(context, operationStartIndex, {
@@ -425,7 +399,6 @@ export function planTimelineSchedule({ items = [], operation, orderedVisitIds } 
   const affectedItemIds = [...new Set([
     ...updatedItems.map((item) => item.id),
     ...removedTransportIds,
-    ...context.suspendedIds,
   ])];
   const removedAsMajorEffect = removedTransportIds.some((id) => id !== explicitRemovedTransportId);
 
@@ -439,19 +412,19 @@ export function planTimelineSchedule({ items = [], operation, orderedVisitIds } 
     removedTransportIds,
     requiresConfirmation: automaticUntimedItemIds.length > 0 || removedAsMajorEffect,
     stoppedAtFixedItemId: context.stoppedAtFixedItemId,
-    suspendedTransportIds: [...context.suspendedIds].sort(),
     untimedItemIds: [...context.untimedIds],
     updatedItems,
-    upsertedTransport,
+    upsertedTransport: context.removedIds.has(upsertedTransport?.id) ? null : upsertedTransport,
   };
 }
 
-export function attachTimelineScheduleSortOrders({ items = [], plan }) {
+export function attachTimelineScheduleSortOrders({ items = [], plan, crossDay }) {
   if (!plan?.ok || !Array.isArray(plan.orderedVisitIds)) return plan;
   const replacements = (plan.updatedItems || []).filter((item) => Object.hasOwn(item, "start_time") || Object.hasOwn(item, "end_time"));
   const sortPlan = planUntimedSortOrdersForVisualOrder({
     items,
     nextVisitIds: plan.orderedVisitIds,
+    crossDay,
     replacements,
   });
   if (!sortPlan.ok) return resultError(sortPlan.errorCode || "order_space_exhausted");

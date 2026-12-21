@@ -1,6 +1,14 @@
 # CURRENT_TASK.md
 
-Updated 2026-12-20. This handoff tracks current work, protected behavior, rollout evidence and the next step. See docs/archive/ for completed checkpoint logs.
+Updated 2026-12-21. This handoff tracks current work, protected behavior, rollout evidence and the next step. See docs/archive/ for completed checkpoint logs.
+
+## 2026-12-21 — Issue #77 transport removal and parallel Untimed edits
+
+On `codex/issue-77-cross-day`, preserve existing Untimed ranks when possible and avoid rewriting unaffected peer edits. Keep a transport only between adjacent Timed visits on one day in the original direction. Count valid travel time before overflow, then confirm all implicit removals and automatic Untimed conversions together. Restoring times or order never recreates deleted cards. Timed insertions preserve user times and use the atomic RPC for pair removal. Imports skip interrupted and Untimed pairs. See the [Phase 6 rules](docs/2026-08-09-phase-6-1-time-model-and-auto-scheduling-rules.md).
+
+Staging ledger 89 → 92. Verified migration sources `20261221134523`, `20261221134537` and `20261221134548`. All three existing transports were backed up and valid. The itinerary, expense and link fingerprints matched after installation. A rollback fixture removed two invalid pairs and kept the valid card, paid expense and route. Post-install rollback checks covered single-day removal, lock rejection, cross-day fixed-boundary overflow and unchanged peer edits.
+
+Build, 19 Node/SQL and 141 focused Playwright cases passed. Two browser sessions used simulated change events against local SQL. Live two-account Realtime for the new removal behavior remains unverified. The December 20 live check covered the earlier implementation. Production rollout requires a fresh inventory and backup.
 
 ## 2026-12-20 — Issue #77 Timeline cross-day moves
 

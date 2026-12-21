@@ -219,7 +219,7 @@ export function planDestinationPackageReorder({
     ]),
   );
 
-  const currentVisits = buildTimelineVisitDisplayOrder(items);
+  const currentVisits = buildTimelineVisitDisplayOrder(items.filter(item => item.trip_id === tripId && item.day_index === dayIndex));
   const currentIndexById = new Map(currentVisits.map((item, index) => [item.id, index]));
   const currentVisitById = new Map(currentVisits.map((item) => [item.id, item]));
   const finalVisitSourceIds = Array.isArray(orderedVisitItemIds) ? orderedVisitItemIds : packageSourceItemIds;
@@ -245,7 +245,7 @@ export function planDestinationPackageReorder({
       isTimedVisit(currentVisitById.get(transportItem.to_item_id));
     const nextFromIndex = finalIndexBySourceId.get(transportItem.from_item_id);
     const nextToIndex = finalIndexBySourceId.get(transportItem.to_item_id);
-    if (wasActive && (!Number.isInteger(nextFromIndex) || !Number.isInteger(nextToIndex) || nextToIndex !== nextFromIndex + 1)) {
+    if (!wasActive || !Number.isInteger(nextFromIndex) || nextToIndex !== nextFromIndex + 1) {
       deletedTransportIds.push(transportItem.id);
       continue;
     }
@@ -284,7 +284,7 @@ export function planDestinationPackageReorder({
     alternatives: alternatives.map(remapParent),
     convertedSlotIds: timingPlan.convertedSlotIds || [],
     deletedTransportIds,
-    itineraryBudgetLinks: itineraryBudgetLinks.map(remapParent),
+    itineraryBudgetLinks: itineraryBudgetLinks.filter(link => !deletedTransportIdSet.has(link.itinerary_item_id)).map(remapParent),
     items: nextItems,
     ok: true,
     packageSourceItemIds: [...packageSourceItemIds],

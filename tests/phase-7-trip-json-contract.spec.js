@@ -189,9 +189,9 @@ test("valid v1 JSON normalizes, validates, and creates a complete preview", () =
   const result = parseTripJsonText(stringifyTripJsonDocument(validDocument()));
   expect(result.ok).toBeTruthy();
   expect(result.document.schema_version).toBe(tripJsonCurrentSchemaVersion);
-  expect(result.warnings.map((warning) => warning.code)).toContain("suspended_transport");
+  expect(result.warnings.map((warning) => warning.code)).toContain("skipped_transport");
   const preview = buildTripJsonPreview(result.document, result);
-  expect(preview.counts).toEqual({ alternatives: 1, days: 2, fixed: 1, timed: 2, transports: 1, untimed: 1, visits: 3 });
+  expect(preview.counts).toEqual({ alternatives: 1, days: 2, fixed: 1, timed: 2, transports: 0, untimed: 1, visits: 3 });
 });
 
 test("malformed JSON and schema version failures are reported before validation", () => {
@@ -482,15 +482,13 @@ test("persistence adapter reconstructs internal ordering without exposing it in 
   expect(visits[1].sort_order).toBeLessThan(-100000000);
   expect(visits[2].sort_order).toBe(30);
   expect(visits[0]).toMatchObject({ is_fixed: true, start_time: "09:00", end_time: "10:00" });
-  expect(result.payload.days[0].transports[0]).toMatchObject({
-    from_visit_ref: "day-1-visit-1",
-    to_visit_ref: "day-1-visit-3",
-  });
-  expect(result.payload.days[0].transports[0]).not.toHaveProperty("transport_role");
+  expect(result.payload.days[0].transports).toEqual([]);
 });
 
 test("export-import-persist-export keeps the v1 semantic document stable", () => {
   const original = validDocument();
+  original.days[0].visits[1].time = { start: "10:15", end: "10:30" };
+  original.days[0].transports[0].to_visit_ref = "day-1-visit-2";
   const parsed = parseTripJsonText(stringifyTripJsonDocument(original));
   expect(parsed.ok).toBeTruthy();
   const persistence = buildTripImportPersistencePayload(parsed.document);

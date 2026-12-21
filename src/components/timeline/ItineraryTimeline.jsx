@@ -346,7 +346,7 @@ export function ItineraryTimeline({
   const visitItemIds = useMemo(() => visitItems.map((item) => item.id), [visitItems]);
 
   const timedVisitItems = useMemo(() => visitItems.filter(isTimedVisit), [visitItems]);
-  const { adjacentTransportByPair, invalidTransportItems, passiveUntimedTransportByFrom } = useMemo(
+  const { adjacentTransportByPair, invalidTransportItems } = useMemo(
     () => buildTransportPairState(dayItems, visitItems),
     [dayItems, visitItems],
   );
@@ -575,7 +575,6 @@ export function ItineraryTimeline({
     const { warningType = "" } = options;
     const isInvalidWarning = warningType === "invalid";
     const isGeneralWarning = warningType === "general";
-    const isUntimedWarning = warningType === "untimed";
     const hasWarning = Boolean(warningType);
     const warningClass = isInvalidWarning ? "invalid" : isGeneralWarning ? "general" : warningType;
     const expanded = expandedId === item.id;
@@ -630,9 +629,6 @@ export function ItineraryTimeline({
               <p className="transport-warning-detail">
                 {`${transportPairLabel(item)} 的行程時間或目的地已變更，請確認交通資訊。`}
               </p>
-            ) : null}
-            {isUntimedWarning ? (
-              <p className="transport-warning-detail">目的地時間未設定，請重新確認交通卡。</p>
             ) : null}
             <div className="transport-card-details">
               <p className="transport-note-detail">{note || "尚未填寫"}</p>
@@ -814,7 +810,7 @@ export function ItineraryTimeline({
             <p>部分後續行程無法排入固定行程前或當日 24:00 前，將改為未設定時間。</p>
           ) : null}
           {autoContinuationPrompt.plan.removedTransportIds?.length ? (
-            <p>這次變更會移除不再連接相鄰行程的交通卡。</p>
+            <p>這次變更會移除 {autoContinuationPrompt.plan.removedTransportIds.length} 張失效的交通卡。</p>
           ) : null}
           <p>固定行程與不受影響的前後區段不會移動。</p>
           {timeError ? <p className="notice inline-error">{timeError}</p> : null}
@@ -848,7 +844,12 @@ export function ItineraryTimeline({
         onCancel={() => setReorderPreview(null)}
         onConfirm={confirmMoveReorder}
       >
-        <p>移動行程卡後，部分交通卡可能會自動移除</p>
+        {reorderPreview.timelineSchedulePlan.automaticUntimedItemIds.length > 0 && (
+          <p>{reorderPreview.timelineSchedulePlan.automaticUntimedItemIds.length} 筆行程將改為未設定時間。</p>
+        )}
+        {reorderPreview.timelineSchedulePlan.removedTransportIds.length > 0 && (
+          <p>將移除 {reorderPreview.timelineSchedulePlan.removedTransportIds.length} 張失效的交通卡。</p>
+        )}
       </TimelineMoveConfirmation>
     ) : null}
     </BodyPortal>
@@ -980,7 +981,6 @@ export function ItineraryTimeline({
             const transportItem = pairKey ? adjacentTransportByPair[pairKey] : null;
             const transportNeedsReview = transportItem && transportPairNeedsReview(transportItem, item, nextItem);
             const transportWarningType = transportNeedsReview ? "general" : "";
-            const passiveUntimedTransportItems = passiveUntimedTransportByFrom[item.id] || [];
             const isAddingTransportHere =
               isTimedPair &&
               isOpen &&
@@ -1001,8 +1001,7 @@ export function ItineraryTimeline({
                 }
               : undefined;
             const hasAttachedTransportFlow =
-              (!isAddingTransportHere && Boolean(transportItem)) ||
-              passiveUntimedTransportItems.length > 0;
+              !isAddingTransportHere && Boolean(transportItem);
             return (
             <Fragment key={item.id}>
             {cross.renderGap(activeDay, item.id)}
@@ -1153,17 +1152,6 @@ export function ItineraryTimeline({
                     })}
               </TimelineFlowAttachment>
             ) : null}
-            {passiveUntimedTransportItems.map((passiveTransportItem) => (
-              <TimelineFlowAttachment key={passiveTransportItem.id}>
-                {isOpen && isTransportEditor && editingId === passiveTransportItem.id
-                  ? renderTransportEditorForm()
-                  : renderTransportCard(
-                      passiveTransportItem,
-                      useEditLocks && isLockedByAnotherUser(passiveTransportItem, currentUserId),
-                      { warningType: "untimed" },
-                    )}
-              </TimelineFlowAttachment>
-            ))}
             {foreignDragOverItemId === item.id && foreignDragPlacement === "after" ? (
               <div className="timeline-remote-insertion-line" aria-hidden="true" style={foreignDragStyle} />
             ) : null}

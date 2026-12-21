@@ -42,7 +42,8 @@ export function createDemoTimelineCommands({
     if (isEffectiveFixedVisit(editingItem)) return { ok: false, fixed: true };
 
     const timelineScheduleTargetId = meta.timelineScheduleTargetId || editingId;
-    if (timelineScheduleTargetId && meta.timelineSchedulePlan?.ok) {
+    const insertingVisit = meta.timelineScheduleOperation?.type === "insert_visit";
+    if (!insertingVisit && timelineScheduleTargetId && meta.timelineSchedulePlan?.ok) {
       const schedulePlan = meta.timelineSchedulePlan.upsertedTransport
         ? {
             ...meta.timelineSchedulePlan,
@@ -55,6 +56,7 @@ export function createDemoTimelineCommands({
           }
         : meta.timelineSchedulePlan;
       const updatedAt = new Date().toISOString();
+      moveDemoReferences(new Map(), schedulePlan.removedTransportIds);
       setTimelineItems((current) =>
         applyTimelineSchedulePlanToItems({
           items: current,
@@ -94,12 +96,13 @@ export function createDemoTimelineCommands({
       return { ok: true };
     }
 
+    if (insertingVisit) moveDemoReferences(new Map(), meta.timelineSchedulePlan.removedTransportIds);
     const newItemId = demoId(nextPayload.item_type === "transport" ? "demo-transport" : "demo-itinerary");
     setTimelineItems((current) => {
       const currentDayVisits = sortedVisitItems(current.filter((item) => item.day_index === activeDay));
       const sortOrder = demoSortOrderForNewTimelineItem({ currentDayVisits, item: nextPayload });
       return [
-        ...current,
+        ...(insertingVisit ? applyTimelineSchedulePlanToItems({ items: current, plan: meta.timelineSchedulePlan }) : current),
         {
           ...emptyItemForm,
           ...nextPayload,
@@ -143,12 +146,13 @@ export function createDemoTimelineCommands({
       applyTimelineSchedulePlanToItems({ items: packagePlan.items, plan: mappedSchedulePlan, updatedAt }),
     );
     setTimelineAlternatives(packagePlan.alternatives);
-    moveDemoReferences(sourceToSlotIds);
+    moveDemoReferences(sourceToSlotIds, mappedSchedulePlan.removedTransportIds);
     return { ok: true, data: { packagePlan, schedulePlan: mappedSchedulePlan } };
   }
 
   function reorderTimelineUntimedVisit({ dayIndex, timelineSchedulePlan = null }) {
     if (dayIndex !== activeDay || !timelineSchedulePlan?.ok) return { ok: false };
+    moveDemoReferences(new Map(), timelineSchedulePlan.removedTransportIds);
     setTimelineItems((current) =>
       applyTimelineSchedulePlanToItems({
         items: current,
@@ -231,6 +235,7 @@ export function createDemoTimelineCommands({
         }),
       });
       if (!plan.ok) return;
+      moveDemoReferences(new Map(), plan.removedTransportIds);
       setTimelineItems((current) =>
         applyTimelineSchedulePlanToItems({ items: current, plan, updatedAt: new Date().toISOString() }),
       );

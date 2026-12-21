@@ -3,26 +3,11 @@ import { Fragment, useContext } from "react";
 import { timelineCardSelectionColor } from "../../lib/collaboratorColors.js";
 import { formatDate, formatMoney, formatTimeDisplay } from "../../lib/displayFormat.js";
 import { transportCardTitle } from "../../lib/timelineTransportCategories.js";
-import { isEstablishedTransportPair, isTransportationCard, transportPairKey } from "../../lib/timelineTransportationRoles.js";
+import { buildTransportPairState } from "../../lib/timelineTransportPairs.js";
+import { transportPairKey } from "../../lib/timelineTransportationRoles.js";
 import { timelineTypeColors as typeColors, timelineTypeLabels as typeLabels } from "../../lib/timelineTypeStyles.js";
 import { buildTimelineVisitDisplayOrder, isTimedVisit } from "../../lib/timelineUntimedOrdering.js";
 import TransportCategoryIcon from "./TransportCategoryIcon.jsx";
-
-function buildAdjacentTransportMap(items, visits) {
-  const adjacentKeys = new Set();
-  visits.forEach((item, index) => {
-    const nextItem = visits[index + 1];
-    if (nextItem) adjacentKeys.add(transportPairKey(item.id, nextItem.id));
-  });
-  const next = {};
-  items
-    .filter((item) => isTransportationCard(item) && isEstablishedTransportPair(item) && item.from_item_id && item.to_item_id)
-    .forEach((item) => {
-      const key = transportPairKey(item.from_item_id, item.to_item_id);
-      if (adjacentKeys.has(key) && !next[key]) next[key] = item;
-    });
-  return next;
-}
 
 export default function MultiDayTimelineColumns({
   activeDay,
@@ -44,7 +29,7 @@ export default function MultiDayTimelineColumns({
     <>
       {otherDays.map((day) => {
         const visits = buildTimelineVisitDisplayOrder(day.items);
-        const adjacentTransportByPair = buildAdjacentTransportMap(day.items, visits);
+        const { adjacentTransportByPair } = buildTransportPairState(day.items, visits);
         const dayBoardPresences = (dayBoardPresenceByDay.get(day.index) || []).slice(0, 3);
         return (
         <section
