@@ -1,5 +1,5 @@
-import { PreviewVisit } from "./useCrossDayDrag.jsx";
-import { Fragment } from "react";
+import { PreviewDragContext, PreviewVisit } from "./useCrossDayDrag.jsx";
+import { Fragment, useContext } from "react";
 import { timelineCardSelectionColor } from "../../lib/collaboratorColors.js";
 import { formatDate, formatMoney, formatTimeDisplay } from "../../lib/displayFormat.js";
 import { transportCardTitle } from "../../lib/timelineTransportCategories.js";
@@ -34,6 +34,7 @@ export default function MultiDayTimelineColumns({
   onActiveDay,
   onFocusItem,
 }) {
+  const { renderGap } = useContext(PreviewDragContext) || {};
   const otherDays = days
     .map((date, index) => ({ date, index, items: itemsByDay[index] || [] }))
     .filter((day) => day.index !== activeDay);
@@ -95,6 +96,7 @@ export default function MultiDayTimelineColumns({
                 const transportItem = pairKey ? adjacentTransportByPair[pairKey] : null;
                 return (
                   <Fragment key={item.id}>
+                  {renderGap?.(day.index, item.id)}
                   <PreviewVisit item={item} time={isTimedVisit(item) ? formatTimeDisplay(item.start_time) : "--:--"}
                     onClick={() => {
                       onActiveDay(day.index);
@@ -139,8 +141,9 @@ export default function MultiDayTimelineColumns({
                 );
               })
             ) : (
-              <div className="timeline-empty compact">這一天還沒有行程</div>
+              renderGap?.(day.index, null) || <div className="timeline-empty compact">這一天還沒有行程</div>
             )}
+            {visits.length > 0 ? renderGap?.(day.index, null) : null}
           </div>
         </section>
         );

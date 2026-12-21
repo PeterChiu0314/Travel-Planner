@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { KeyboardSensor, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
+import { timelineDragSize } from "./TimelineDragPreview.jsx";
 import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { planDestinationPackageReorder } from "../../lib/destinationPackages.js";
 import { isLockedByAnotherUser } from "../../lib/editLocks.js";
@@ -163,10 +164,7 @@ export function useTimelineReorder({
     const sourceItem = dayItems.find((item) => item.id === event.active.id);
     if (!sourceItem || !canDragVisit(sourceItem)) return;
     if (typeof onClearCardSelection === "function") onClearCardSelection();
-    const sourceRect = event.active.rect.current.initial;
-    setDragOverlaySize(
-      sourceRect?.width && sourceRect?.height ? { height: sourceRect.height, width: sourceRect.width } : null,
-    );
+    setDragOverlaySize(timelineDragSize(event));
     setFixedNotice("");
     setUntimedDropNotice("");
     setDraggedVisitId(sourceItem.id);

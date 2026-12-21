@@ -1,19 +1,19 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { useDraggable, closestCenter } from "@dnd-kit/core";
-import { canMoveBetweenDays } from "../../lib/timelineCrossDay.js";
+import { canMoveBetweenDays, planCrossDayMove } from "../../lib/timelineCrossDay.js";
 import { notify } from "../../lib/notifications.js";
 import { dayBoardAt, visitInsertionAt } from "./dayBoardDrop.js";
+import { TimelineDropGap, TimelineMoveConfirmation, timelineDragSize } from "./TimelineDragPreview.jsx";
 
 export const PreviewDragContext = createContext(null);
 
 export function PreviewVisit({item, time, children, onClick}) {
-  const canDrag = useContext(PreviewDragContext);
+  const { canDrag } = useContext(PreviewDragContext) || {};
   const disabled = !canDrag?.(item);
   const {setNodeRef, setActivatorNodeRef, listeners, isDragging} = useDraggable({
     id:item.id, disabled, data:{visit:item},
   });
-  return <button type="button" className="timeline-preview-card" ref={setNodeRef}
+  return <button type="button" className={`timeline-preview-card${isDragging ? " timeline-drag-placeholder" : ""}`} ref={setNodeRef}
     data-preview-visit-id={item.id} data-dragging={isDragging || undefined} onClick={onClick}>
     <span className="time-block" ref={setActivatorNodeRef} data-drag-handle={disabled ? undefined : "true"}
       onPointerDown={listeners?.onPointerDown}>{time}</span>
@@ -21,9 +21,10 @@ export function PreviewVisit({item, time, children, onClick}) {
   </button>;
 }
 
-export function useCrossDayDrag({enabled, tripId, activeDay, userId, blocked, foreignDrags,
+export function useCrossDayDrag({enabled, tripId, activeDay, userId, blocked, foreignDrags, itemsByDay,
   foreignSameDayDragActive, move, onPublishDragPresence, onClearDragPresence, onClearCardSelection}) {
   const [source, setSource] = useState(null);
+  const [overlaySize, setOverlaySize] = useState(null);
   const [drop, setDrop] = useState(null);
   const [prompt, setPrompt] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -44,8 +45,7 @@ export function useCrossDayDrag({enabled, tripId, activeDay, userId, blocked, fo
   }
   function update() {
     const next = locate();
-    setDrop(current => next?.column === current?.column && next?.beforeId === current?.beforeId &&
-      next?.top === current?.top ? current : next);
+    setDrop(current => next?.column === current?.column && next?.beforeId === current?.beforeId ? current : next);
   }
   useEffect(() => {
     if (!source) return;
@@ -66,6 +66,7 @@ export function useCrossDayDrag({enabled, tripId, activeDay, userId, blocked, fo
   function reset() {
     if (source && source.day_index !== activeDay) onClearDragPresence?.("preview-end");
     setSource(null);
+    setOverlaySize(null);
     setDrop(null);
     pointer.current = null;
   }
@@ -96,6 +97,7 @@ export function useCrossDayDrag({enabled, tripId, activeDay, userId, blocked, fo
   function start(event, item) {
     if (!enabled || !canDrag(item) || event.activatorEvent.type !== "pointerdown") return;
     setSource(item);
+    setOverlaySize(timelineDragSize(event));
     pointer.current = {x:event.activatorEvent.clientX,y:event.activatorEvent.clientY};
     if (item.day_index !== activeDay) {
       onClearCardSelection?.();
@@ -122,11 +124,26 @@ export function useCrossDayDrag({enabled, tripId, activeDay, userId, blocked, fo
     }
     return closestCenter(args);
   }
-  const indicator = source && drop && !unavailable(drop.target) && createPortal(
-    <div className="timeline-cross-insertion" aria-hidden="true" style={{top:drop.top}}/>, drop.column);
-  const dialog = prompt && <div className="modal-backdrop">
-    <div className="dialog-card" role="dialog" aria-modal="true" aria-labelledby="move-day-title">
-      <h2 id="move-day-title">移到 Day {prompt.intent.target+1}？</h2>
+  const dropPlan = source && drop && !unavailable(drop.target) && itemsByDay
+    ? planCrossDayMove({
+        itemsByDay, source: source.day_index, target: drop.target,
+        itemId: source.id, beforeId: drop.beforeId, userId,
+      })
+    : null;
+  function renderGap(day, beforeId) {
+    if (!dropPlan?.ok || drop.target !== day || drop.beforeId !== beforeId) return null;
+    return <TimelineDropGap height={overlaySize?.height} />;
+  }
+  const dialog = prompt && (
+    <TimelineMoveConfirmation
+      titleId="move-day-title"
+      title={`移到 Day ${prompt.intent.target + 1}？`}
+      confirmLabel="確認移動"
+      busy={busy}
+      confirmDisabled={!ready.current(prompt.intent)}
+      onCancel={() => setPrompt(null)}
+      onConfirm={() => submit(prompt.intent, prompt.plan.effects)}
+    >
       {prompt.plan.days.map(day => <p key={day.day}>
         <strong>Day {day.day+1}</strong>　{[
           day.removedTransportIds.length && `移除 ${day.removedTransportIds.length} 張交通卡`,
@@ -134,12 +151,7 @@ export function useCrossDayDrag({enabled, tripId, activeDay, userId, blocked, fo
         ].filter(Boolean).join("，") || "無交通卡移除或行程改為未排時間"}
         {day.untimedLabels.length > 0 && <span className="cross-day-untimed-names">{day.untimedLabels.join("、")}</span>}
       </p>)}
-      <div className="form-actions">
-        <button className="ghost-button" type="button" disabled={busy} onClick={()=>setPrompt(null)}>取消</button>
-        <button className="primary-button compact" type="button" disabled={busy}
-          onClick={()=>submit(prompt.intent,prompt.plan.effects)}>確認移動</button>
-      </div>
-    </div>
-  </div>;
-  return {source, busy, start, finish, reset, canDrag, collision, indicator, dialog};
+    </TimelineMoveConfirmation>
+  );
+  return {source, overlaySize, busy, start, finish, reset, canDrag, collision, renderGap, dialog};
 }

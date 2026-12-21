@@ -299,6 +299,7 @@ export function TripWorkspace(props) {
                 foreignCardSelection={foreignCardSelection}
                 foreignDrags={props.foreignDrags}
                 onMoveBetweenDays={activeSection === "timeline" ? timelineCommands.moveBetweenDays : null}
+                itemsByDay={itemsByDay}
                 foreignDragPresence={foreignDragPresence}
                 foreignSameDayDragActive={foreignSameDayDragActive}
                 members={members}

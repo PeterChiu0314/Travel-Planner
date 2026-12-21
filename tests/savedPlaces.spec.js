@@ -236,9 +236,11 @@ test("collapsed board drops onto another day",async({page})=>{
  await expect(hint).toHaveCount(0);
  await expect(page.locator(".saved-name")).toHaveCount(3);
 
- await page.mouse.move(from.x+8,from.y+8);
+ const retrySource = await page.locator(".saved-row:not(.group) .saved-grip").first().boundingBox();
+ const retryTarget = await day.boundingBox();
+ await page.mouse.move(retrySource.x+8,retrySource.y+8);
  await page.mouse.down();
- await page.mouse.move(to.x+60,to.y+56,{steps:20});
+ await page.mouse.move(retryTarget.x+60,retryTarget.y+56,{steps:20});
  await expect(hint).toBeVisible();
  await page.mouse.up();
  await expect(hint).toHaveCount(0);

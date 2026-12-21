@@ -7,13 +7,20 @@ function boards(page) {
   const day = n => page.locator(`.itinerary-panel [data-day-index="${n}"]`);
   const rows = n => day(n).locator("[data-preview-visit-id],[data-sortable-visit-id]");
   async function drag(from,index,to,before,whileDragging) {
-    const a = await rows(from).nth(index).locator("[data-drag-handle]").first().boundingBox();
+    const sourceRow = rows(from).nth(index);
+    const sourceBox = await sourceRow.boundingBox();
+    const a = await sourceRow.locator("[data-drag-handle]").first().boundingBox();
     const b = await (before == null ? day(to).locator(".timeline-empty") : rows(to).nth(before)).boundingBox();
     await page.mouse.move(a.x+a.width/2,a.y+a.height/2);
     await page.mouse.down();
     await page.mouse.move(b.x+70,b.y+14,{steps:18});
-    await expect(day(to).locator(".timeline-cross-insertion")).toBeVisible();
+    const gap = day(to).locator(".timeline-cross-insertion");
+    await expect(gap).toBeVisible();
     await expect(page.locator(".timeline-drag-overlay-card")).toHaveCount(1);
+    expect(Math.abs((await gap.boundingBox()).height - sourceBox.height)).toBeLessThan(2);
+    if (before != null) {
+      expect((await rows(to).nth(before).boundingBox()).y - b.y).toBeGreaterThanOrEqual(sourceBox.height - 2);
+    }
     await whileDragging?.();
     await page.mouse.up();
   }

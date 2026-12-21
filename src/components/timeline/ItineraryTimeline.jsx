@@ -1,4 +1,5 @@
 import { PreviewDragContext, useCrossDayDrag } from "./useCrossDayDrag.jsx";
+import { TimelineMoveConfirmation } from "./TimelineDragPreview.jsx";
 import { memberName } from "../../lib/memberName.js";
 import { formatMoney, formatTimeDisplay } from "../../lib/displayFormat.js";
 import {
@@ -68,7 +69,7 @@ function SortableTimelineEntry({ children, disabled = false, hasFlowAttachments 
   return (
     <div
       className={`timeline-flow-entry timeline-sortable-entry${hasFlowAttachments ? " has-flow-attachments" : ""}${
-        isDragging ? " sortable-active-placeholder" : ""
+        isDragging ? " sortable-active-placeholder timeline-drag-placeholder" : ""
       }`}
       data-sortable-visit-id={id}
       ref={setNodeRef}
@@ -171,6 +172,7 @@ export function ItineraryTimeline({
   foreignCardSelection = null,
   children,
   foreignDrags,
+  itemsByDay,
   onMoveBetweenDays,
   foreignDragPresence = null,
   foreignSameDayDragActive = false,
@@ -401,11 +403,12 @@ export function ItineraryTimeline({
   const multiDay = Boolean(children && onMoveBetweenDays);
   const OverlayHost = multiDay ? BodyPortal : Fragment;
   const cross = useCrossDayDrag({
-    enabled: multiDay, tripId:activeTrip?.id, activeDay, userId:currentUserId, foreignDrags, foreignSameDayDragActive,
+    enabled: multiDay, tripId:activeTrip?.id, activeDay, userId:currentUserId, foreignDrags, foreignSameDayDragActive, itemsByDay,
     blocked: !canEdit || hasBlockingTimelineEditor || isReorderingDestination || isReorderingUntimed || Boolean(reorderPreview),
     move:onMoveBetweenDays, onPublishDragPresence, onClearDragPresence, onClearCardSelection,
   });
   const activeDragItem = activeDayDragItem || cross.source;
+  const overlaySize = dragOverlaySize || cross.overlaySize;
 
   async function flipAlternativeFace(item, alternative) {
     if (foreignSameDayDragActive) {
@@ -837,30 +840,16 @@ export function ItineraryTimeline({
       </div>
     ) : null}
     {reorderPreview ? (
-      <div className="modal-backdrop">
-        <div className="dialog-card" role="dialog" aria-modal="true" aria-labelledby="reorder-confirm-title">
-          <h2 id="reorder-confirm-title">確認移動行程？</h2>
-          <p>移動行程卡後，部分交通卡可能會自動移除</p>
-          <div className="form-actions">
-            <button
-              className="ghost-button"
-              disabled={isReorderingDestination || isReorderingUntimed}
-              type="button"
-              onClick={() => setReorderPreview(null)}
-            >
-              取消
-            </button>
-            <button
-              className="primary-button compact"
-              disabled={!canMutateThisDay || isReorderingDestination || isReorderingUntimed}
-              type="button"
-              onClick={confirmMoveReorder}
-            >
-              確定
-            </button>
-          </div>
-        </div>
-      </div>
+      <TimelineMoveConfirmation
+        titleId="reorder-confirm-title"
+        title="確認移動行程？"
+        busy={isReorderingDestination || isReorderingUntimed}
+        confirmDisabled={!canMutateThisDay}
+        onCancel={() => setReorderPreview(null)}
+        onConfirm={confirmMoveReorder}
+      >
+        <p>移動行程卡後，部分交通卡可能會自動移除</p>
+      </TimelineMoveConfirmation>
     ) : null}
     </BodyPortal>
     <DndContext
@@ -1016,6 +1005,7 @@ export function ItineraryTimeline({
               passiveUntimedTransportItems.length > 0;
             return (
             <Fragment key={item.id}>
+            {cross.renderGap(activeDay, item.id)}
             <SortableTimelineEntry disabled={!isDragEnabled} hasFlowAttachments={hasAttachedTransportFlow} id={item.id}>
             {foreignDragOverItemId === item.id && foreignDragPlacement === "before" ? (
               <div className="timeline-remote-insertion-line" aria-hidden="true" style={foreignDragStyle} />
@@ -1183,8 +1173,9 @@ export function ItineraryTimeline({
             );
           })
         ) : (
-          <div className="timeline-empty">這一天還沒有行程</div>
+          cross.renderGap(activeDay, null) || <div className="timeline-empty">這一天還沒有行程</div>
         )}
+        {visitItems.length > 0 ? cross.renderGap(activeDay, null) : null}
       </div>
       </SortableContext>
       <OverlayHost><DragOverlay dropAnimation={null} style={{pointerEvents:"none"}}>
@@ -1194,10 +1185,10 @@ export function ItineraryTimeline({
             data-dnd-drag-overlay="true"
             data-timing={isTimedVisit(activeDragItem) ? "timed" : "untimed"}
             style={
-              dragOverlaySize
+              overlaySize
                 ? {
-                    "--timeline-drag-overlay-height": `${dragOverlaySize.height}px`,
-                    "--timeline-drag-overlay-width": `${dragOverlaySize.width}px`,
+                    "--timeline-drag-overlay-height": `${overlaySize.height}px`,
+                    "--timeline-drag-overlay-width": `${overlaySize.width}px`,
                   }
                 : undefined
             }
@@ -1236,8 +1227,9 @@ export function ItineraryTimeline({
         </div>
       ) : null}
     </div>
-    <PreviewDragContext.Provider value={cross.canDrag}>{children}</PreviewDragContext.Provider>
-    {cross.indicator}
+    <PreviewDragContext.Provider value={{ canDrag: cross.canDrag, renderGap: cross.renderGap }}>
+      {children}
+    </PreviewDragContext.Provider>
     </DndContext>
     </>
   );

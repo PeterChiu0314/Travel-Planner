@@ -543,6 +543,7 @@ export function DemoApp({ initialSection }) {
                   stayDate={days[activeDay] && dateToInputValue(days[activeDay])} jumpToCard={jumpToCard}
                   activeDay={activeDay}
                   onMoveBetweenDays={moveBetweenDays}
+                  itemsByDay={itemsByDay}
                   activeTrip={demoActiveTrip}
                   alternativesByItem={alternativesByItem}
                   budgetsByItem={budgetsByItem}
