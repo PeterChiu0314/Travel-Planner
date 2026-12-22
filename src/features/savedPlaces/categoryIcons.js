@@ -1,9 +1,9 @@
-import {BedDouble,BusFront,Landmark,StickyNote,Utensils} from "lucide-react";
+import {Bed,Car,Landmark,StickyNote,Utensils} from "lucide-react";
 
 export const categoryIcons = {
   attraction: Landmark,
   food: Utensils,
-  hotel: BedDouble,
-  transport: BusFront,
+  hotel: Bed,
+  transport: Car,
   note: StickyNote,
 };

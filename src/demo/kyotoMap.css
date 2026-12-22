@@ -73,9 +73,12 @@
 }
 
 .kyoto-area .saved-pin {
-  background: var(--color-primary);
-  color: white;
-  border: 2px solid white;
+  width: 36px;
+  height: 36px;
+  background: transparent;
+  color: var(--color-accent);
+  border: 0;
+  box-shadow: none;
   filter: none;
 }
 
@@ -95,7 +98,7 @@
 }
 
 .kyoto-area button:hover, .kyoto-area button:focus-visible, .kyoto-area button[aria-pressed=true] {z-index: 2;}
-.kyoto-area .saved-pin:is(:hover,[aria-pressed=true]) {box-shadow: 0 0 0 6px #32524833; background:var(--color-accent);}
+.kyoto-area .static-map-marker {width:32px;height:40px;background:transparent;box-shadow:none;transform:translate(-50%,-100%);}
 @media (min-width: 960px) and (max-width: 1180px) {
   .kyoto-area {right: 52px}
   .kyoto-plan {width:calc(100% + 52px);padding-right:52px;background:#dce9d5}
