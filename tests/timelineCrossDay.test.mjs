@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {randomUUID} from "node:crypto";
 import {expenseBackend} from "./helpers/expenseBackend.js";
 import {applyCrossDayMove, planCrossDayMove} from "../src/lib/timelineCrossDay.js";
-import {buildTimelineVisitDisplayOrder} from "../src/lib/timelineUntimedOrdering.js";
+import {buildTimelineVisitDisplayOrder, nextUntimedAppendOrder} from "../src/lib/timelineUntimedOrdering.js";
 
 const visit = (id,start_time,end_time,is_fixed=false) => ({id,start_time,end_time,is_fixed,item_type:"visit"});
 const transport = (id,from_item_id,to_item_id) => ({id,from_item_id,to_item_id,item_type:"transport",transport_role:"normal_pair",transport_duration_minutes:12});
@@ -230,6 +230,48 @@ test("a dense insertion shifts only the unlocked neighbor before a locked rank",
     assert.deepEqual(after.slice(2),[locked,right]);
     assert.deepEqual(buildTimelineVisitDisplayOrder(after).map(row => row.title),["U1","M","U2","U3"]);
     for (const row of after) assert.equal(row.sort_order,preview[row.id].sort_order);
+  } finally {
+    await sql.close();
+  }
+});
+
+test("cross-day rebases a saved-place slot without invalidating the peer's editor version", async () => {
+  const {sql, trip, A, B} = await expenseBackend({timeline:true});
+  try {
+    await sql.query("update public.trips set start_date=current_date+1,end_date=current_date+4 where id=$1", [trip]);
+    const encoded = nextUntimedAppendOrder([visit("A","09:00","10:00")]);
+    await sql.query(`insert into public.itinerary_items
+      (trip_id,day_index,title,type,sort_order,start_time,end_time,locked_by,locked_at) values
+      ($1,0,'M','note',1,'08:00','09:00',null,null),
+      ($1,1,'A','note',1,'09:00','10:00',null,null),
+      ($1,1,'U','note',$3,null,null,$2,now())`, [trip,B,encoded]);
+    await sql.query("select set_config('request.jwt.claim.sub',$1,false)", [A]);
+    await sql.exec("set role authenticated");
+    const read = async () => (await sql.query("select to_jsonb(i) as item from public.itinerary_items i where trip_id=$1 order by title", [trip]))
+      .rows.map(row => row.item);
+    const [first,moved,locked] = await read();
+    assert.equal(locked.sort_order, -1998498976);
+    const itemsByDay = [[moved],[first,locked]];
+    const plan = planCrossDayMove({itemsByDay,source:0,target:1,itemId:moved.id,beforeId:locked.id,userId:A});
+    const preview = result(itemsByDay,plan);
+    assert.equal(plan.days[1].affectedItemIds.includes(locked.id), false);
+    assert.equal(preview[locked.id].sort_order, encoded + 1000000);
+    const args = [trip,moved.id,locked.id,...plan.days.map(day => day.expectedIds),JSON.stringify(plan.baselines),JSON.stringify(plan.effects)];
+    await sql.query("select public.move_timeline_visit($1,0,1,$2,$3,$4,$5,$6,$7)", args);
+    const rows = await read();
+    assert.deepEqual(buildTimelineVisitDisplayOrder(rows).map(row => row.title), ["A","M","U"]);
+    assert.deepEqual(rows.find(row => row.id === locked.id), {...locked,sort_order:preview[locked.id].sort_order});
+    assert.deepEqual(rows.find(row => row.id === moved.id).start_time, "10:00:00");
+    await assert.rejects(sql.query("select public.move_timeline_visit($1,0,1,$2,$3,$4,$5,$6,$7)", args), /stale_manifest/);
+
+    await sql.query("select set_config('request.jwt.claim.sub',$1,false)", [B]);
+    const {rows:[saved]} = await sql.query(
+      "update public.itinerary_items set note='Finished peer edit' where id=$1 and updated_at=$2 returning sort_order,updated_at,note",
+      [locked.id,locked.updated_at],
+    );
+    assert.equal(saved.note,"Finished peer edit");
+    assert.equal(saved.sort_order,preview[locked.id].sort_order);
+    assert.notEqual(new Date(saved.updated_at).getTime(),new Date(locked.updated_at).getTime());
   } finally {
     await sql.close();
   }

@@ -1,6 +1,12 @@
 # CURRENT_TASK.md
 
-Updated 2026-12-21. This handoff tracks current work, protected behavior, rollout evidence and the next step. See docs/archive/ for completed checkpoint logs.
+Updated 2026-12-22. This handoff tracks current work, protected behavior, rollout evidence and the next step. See docs/archive/ for completed checkpoint logs.
+
+## 2026-12-22 — Issue #77 encoded Untimed peer edits
+
+When a timed visit crosses days, an existing Untimed visit may need its encoded slot moved while keeping its rank and position relative to the other existing visits. JS and `20261222013326_issue77_preserve_encoded_peer_edit` allow this narrow update under an active peer edit. The RPC verifies the two day manifests and versions, preserves the peer's content, lock and editor version, and still blocks changes that affect the peer's times, rank or transport links.
+
+Build and 22 targeted Node/SQL tests passed. Coverage includes the #76 saved-place encoding, an ordinary peer save using its original version after the move, stale manifests and existing transport and expense protections.
 
 ## 2026-12-21 — Issue #77 transport removal and parallel Untimed edits
 

@@ -54,6 +54,13 @@ function encodeUntimedSortOrder(slot, rank) {
   return untimedSortBase + slot * untimedSortStride + rank;
 }
 
+export function isUntimedSlotMaintenance(item, patch) {
+  if (!isUntimedVisit(item) || Object.keys(patch).length !== 2 || !Object.hasOwn(patch, "sort_order")) return false;
+  const previous = decodeUntimedSortOrder(item.sort_order);
+  const next = decodeUntimedSortOrder(patch.sort_order);
+  return Boolean(previous && next && previous.rank === next.rank && previous.slot !== next.slot);
+}
+
 export function isTimedVisit(item) {
   return Boolean(item) && !isTransportationCard(item) && Boolean(item.start_time) && Boolean(item.end_time);
 }
@@ -161,10 +168,15 @@ function crossDaySlotOrders(entries, slot, timedCount, { movedId, locked }, sort
     let rank = untimedSortStride;
     if (item) {
       if (item.id === movedId || isTimedVisit(item)) continue;
+      const encoded = decodeUntimedSortOrder(item.sort_order);
       const placement = untimedPlacement(item, timedCount);
       if (placement.slot !== slot) {
-        if (required) return "item_locked";
-        continue;
+        if (!required) continue;
+        // Other visits retain their relative positions in a cross-day move.
+        // Keep the peer's rank and remap only its encoded slot.
+        const order = encoded && encodeUntimedSortOrder(slot, encoded.rank);
+        if (!order || !decodeUntimedSortOrder(order)) return "order_space_exhausted";
+        sortOrders[item.id] = order;
       }
       rank = placement.rank;
     }

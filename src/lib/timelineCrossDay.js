@@ -1,4 +1,4 @@
-import { buildTimelineVisitDisplayOrder, isTimedVisit } from "./timelineUntimedOrdering.js";
+import { buildTimelineVisitDisplayOrder, isTimedVisit, isUntimedSlotMaintenance } from "./timelineUntimedOrdering.js";
 import { isTransportationCard } from "./timelineTransportationRoles.js";
 import {
   applyTimelineSchedulePlanToItems, attachTimelineScheduleSortOrders, invalidTransportIds, planTimelineSchedule,
@@ -38,7 +38,10 @@ function planDay(items, day, moved, index, inserting, userId) {
   const finalItems = applyTimelineSchedulePlanToItems({items: nextItems, plan});
   const finalVisits = buildTimelineVisitDisplayOrder(finalItems);
   if (finalVisits.some((row, i) => row.id !== visits[i].id)) return {ok:false, validationError:"invalid_manifest"};
-  const touched = new Set([moved.id, ...plan.updatedItems.map(row => row.id)]);
+  const originalById = new Map(original.map(item => [item.id, item]));
+  const touched = new Set([moved.id, ...plan.updatedItems
+    .filter(patch => !locked.has(patch.id) || !isUntimedSlotMaintenance(originalById.get(patch.id), patch))
+    .map(patch => patch.id)]);
   for (const id of plan.removedTransportIds) removed.add(id);
   for (const t of transports) {
     if (removed.has(t.id)) touched.add(t.id).add(t.from_item_id).add(t.to_item_id);
