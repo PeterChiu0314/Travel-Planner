@@ -436,9 +436,9 @@ function collectWarnings(document) {
       if (endpointsUntimed || interruptedByUntimed) {
         issue(
           warnings,
-          "suspended_transport",
+          "skipped_transport",
           `$.days[${dayIndex}].transports[${transportIndex}]`,
-          "此交通會保留，但因未設定時間行程而暫停參與 Phase 6 排程。 ",
+          "部分交通卡已略過。兩個行程須相鄰且都已設定時間。",
         );
       }
     });
@@ -534,8 +534,19 @@ export function parseTripJsonText(text) {
   };
 }
 
+export function importableTransports(day) {
+  const visits = Array.isArray(day?.visits) ? day.visits : [];
+  const positions = new Map(visits.map((visit, index) => [visit?.ref, index]));
+  return (Array.isArray(day?.transports) ? day.transports : []).filter(transport => {
+    const from = positions.get(transport?.from_visit_ref);
+    const to = positions.get(transport?.to_visit_ref);
+    return to === from + 1 && visits[from]?.time && visits[to]?.time;
+  });
+}
+
 export function buildTripJsonPreview(document, { errors = [], fileName = "", migrations = [], warnings = [] } = {}) {
-  const days = Array.isArray(document?.days) ? document.days : [];
+  const days = Array.isArray(document?.days)
+    ? document.days.map(day => ({ ...day, transports: importableTransports(day) })) : [];
   const counts = days.reduce(
     (summary, day) => {
       const visits = Array.isArray(day?.visits) ? day.visits : [];

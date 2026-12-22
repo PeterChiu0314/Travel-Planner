@@ -1,6 +1,28 @@
 # CURRENT_TASK.md
 
-Updated 2026-12-17. This handoff tracks current work, protected behavior, rollout evidence and the next step. See docs/archive/ for completed checkpoint logs.
+Updated 2026-12-22. This handoff tracks current work, protected behavior, rollout evidence and the next step. See docs/archive/ for completed checkpoint logs.
+
+## 2026-12-22 — Issue #77 encoded Untimed peer edits
+
+When a timed visit crosses days, an existing Untimed visit may need its encoded slot moved while keeping its rank and position relative to the other existing visits. JS and `20261222013326_issue77_preserve_encoded_peer_edit` allow this narrow update under an active peer edit. The RPC verifies the two day manifests and versions, preserves the peer's content, lock and editor version, and still blocks changes that affect the peer's times, rank or transport links.
+
+Build and 22 targeted Node/SQL tests passed. Coverage includes the #76 saved-place encoding, an ordinary peer save using its original version after the move, stale manifests and existing transport and expense protections.
+
+## 2026-12-21 — Issue #77 transport removal and parallel Untimed edits
+
+On `codex/issue-77-cross-day`, preserve existing Untimed ranks when possible and avoid rewriting unaffected peer edits. Keep a transport only between adjacent Timed visits on one day in the original direction. Count valid travel time before overflow, then confirm all implicit removals and automatic Untimed conversions together. Restoring times or order never recreates deleted cards. Timed insertions preserve user times and use the atomic RPC for pair removal. Imports skip interrupted and Untimed pairs. See the [Phase 6 rules](docs/2026-08-09-phase-6-1-time-model-and-auto-scheduling-rules.md).
+
+Staging ledger 89 → 92. Verified migration sources `20261221134523`, `20261221134537` and `20261221134548`. All three existing transports were backed up and valid. The itinerary, expense and link fingerprints matched after installation. A rollback fixture removed two invalid pairs and kept the valid card, paid expense and route. Post-install rollback checks covered single-day removal, lock rejection, cross-day fixed-boundary overflow and unchanged peer edits.
+
+Build, 19 Node/SQL and 141 focused Playwright cases passed. Two browser sessions used simulated change events against local SQL. Live two-account Realtime for the new removal behavior remains unverified. The December 20 live check covered the earlier implementation. Production rollout requires a fresh inventory and backup.
+
+## 2026-12-20 — Issue #77 Timeline cross-day moves
+
+Branch `codex/issue-77-cross-day` starts at #76 commit `3055cc8`. With the map collapsed, drag a visit by its time handle between day boards, including preview columns. The selected day stays put. Both days use the existing scheduler and share one confirmation for removed transports or automatic conversions to Untimed. Formal submits one version-checked `move_timeline_visit` transaction. Visit IDs and existing expense, alternative and #75 stay links survive. Accommodation dates and amounts stay unchanged. Demo updates memory only.
+
+Staging migration `20261220145027_issue77_cross_day` was applied after a rollback rehearsal. The RPC uses SECURITY DEFINER with an empty search path, authenticated execution and explicit trip edit checks. Anonymous execution is denied. Two real accounts on a local build connected to Staging verified a preview-to-preview move with Day 3 selected. Editing E blocked the move. Editing unaffected D allowed it and kept D's editor open. Realtime reflected B at 10:00–11:30 and both rescheduled days. The isolated fixture was removed and trip and visit counts returned to baseline.
+
+Local build, 6 Node/SQL tests and 93 targeted Chromium cases passed. Branch Preview is generated from pushes to this branch. Production has no #77 migration or release.
 
 ## 2026-12-17 — Issue #76 Timeline saved places
 

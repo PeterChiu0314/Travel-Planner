@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {useContext} from "react";
 import {SavedContext,samePoint} from "../../../features/savedPlaces/useSavedPlaces.js";
+import {savedPinSvg} from "../../../features/savedPlaces/savedPinVisuals.js";
 import {LayersMenu,PlacePreview} from "../../../features/savedPlaces/PlacePreview.jsx";
 import { createPortal } from "react-dom";
 import { MapPin, Route, Search, X } from "lucide-react";
@@ -1654,9 +1655,8 @@ export default function GoogleMapProvider(props) {
       const pin=new window.google.maps.Marker({
         position:{lat:p.latitude,lng:p.longitude},map:mapRef.current,title:p.displayName,
         clickable:!saved.blocked,zIndex:0,
-        icon:{path:"M 0 -11 L 3 -4 L 11 -3 L 5 2 L 7 10 L 0 6 L -7 10 L -5 2 L -11 -3 L -3 -4 Z",
-          fillColor: saved.selected===p?designColors.primary:designColors.accent,fillOpacity:1,
-          strokeColor:"#fff",strokeWeight:2,scale:saved.selected===p?1.35:1}
+        icon:{url:`data:image/svg+xml;charset=UTF-8,${encodeURIComponent(savedPinSvg(p.type, saved.selected?.key===p.key))}`,
+          anchor:new window.google.maps.Point(18,18),scaledSize:new window.google.maps.Size(36,36)}
       });
       pin.addListener("click",()=>{if(!saved.blocked) saved.focus(p);});
       return pin;

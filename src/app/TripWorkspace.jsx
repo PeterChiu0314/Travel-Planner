@@ -297,6 +297,9 @@ export function TripWorkspace(props) {
                 canEdit={canEdit}
                 currentUserId={currentUserId}
                 foreignCardSelection={foreignCardSelection}
+                foreignDrags={props.foreignDrags}
+                onMoveBetweenDays={activeSection === "timeline" ? timelineCommands.moveBetweenDays : null}
+                itemsByDay={itemsByDay}
                 foreignDragPresence={foreignDragPresence}
                 foreignSameDayDragActive={foreignSameDayDragActive}
                 members={members}
@@ -321,7 +324,7 @@ export function TripWorkspace(props) {
                 onSaveItem={timelineCommands.saveItem}
                 onToggleItemFixed={timelineCommands.toggleItemFixed}
                 restoreDrafts={activeSection === "timeline"}
-              />
+              >
               {isRouteLayoutCollapsed ? (
                 <MultiDayTimelineColumns
                   activeDay={activeDay}
@@ -334,6 +337,7 @@ export function TripWorkspace(props) {
                   onFocusItem={setFocusedItemId}
                 />
               ) : null}
+          </ItineraryTimeline>
             </section>
 
             {isRouteLayoutCollapsed ? (

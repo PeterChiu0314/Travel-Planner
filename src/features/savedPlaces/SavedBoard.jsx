@@ -1,3 +1,4 @@
+import {dayBoardAt} from "../../components/timeline/dayBoardDrop.js";
 import {Fragment,useContext,useLayoutEffect,useEffect,useRef,useState} from "react";
 import {createPortal} from "react-dom";
 import {Bookmark,ChevronDown,ChevronRight,GripVertical,MapPinPlus,X} from "lucide-react";
@@ -106,7 +107,7 @@ export function SavedBoard({onDock}) {
     const x = activatorEvent.clientX + delta.x;
     const y = activatorEvent.clientY + delta.y;
     const element = document.elementFromPoint(x,y);
-    const day = collapsed && element?.closest(".itinerary-panel [data-day-index]");
+    const day = collapsed && dayBoardAt(element);
     let slot = null;
     if (listRef.current?.contains(element)) {
       const insertion = element.closest(".saved-insertion");
@@ -151,7 +152,7 @@ export function SavedBoard({onDock}) {
   }));
   // Keep existing targets in place when empty categories become available.
   if (place) groups.sort((a, c) => Number(!a.entries.length) - Number(!c.entries.length));
-  return <aside className="saved-board" data-open={open} inert={!open} aria-hidden={!open} aria-label="景點收藏">
+  return <aside className="saved-board" data-open={open} inert={open ? undefined : ""} aria-hidden={!open} aria-label="景點收藏">
     <header><Bookmark size={18} fill="currentColor" aria-hidden="true"/>
       景點收藏<small>{b.places.length}</small>
       <button type="button" aria-label="關閉景點收藏" onClick={()=>b.change({open:false})}><X size={17}/></button></header>

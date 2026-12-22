@@ -161,13 +161,12 @@ Shortening the target pulls the downstream segment earlier by the same continuat
 
 ## 8. New Destinations
 
-Adding a new destination keeps the current pre-Phase-6 behavior and is not part of the auto-continuation refactor:
+A new destination keeps its chosen time and leaves other visit times intact.
 
 - the user chooses its time;
 - overlap with an existing Timed destination rejects the add;
 - adding does not push other cards;
-- existing save and ordering behavior remains authoritative;
-- future insertion-specific scheduling is outside Phase 6.1.
+- a Timed insertion that splits a pair requires confirmation and atomically deletes the broken transport.
 
 ## 9. Untimed to Timed
 
@@ -179,7 +178,7 @@ Restoring complete time to an Untimed card is treated as single-card time editin
 - continuation starts at the first following Timed destination;
 - fixed and day-boundary overflow rules apply.
 
-A preserved transport connected to that card becomes effective again only when both endpoints are Timed and its pair relationship remains valid.
+Restoring a time or a previous visual order never recreates a removed transport.
 
 ## 10. Timed to Untimed
 
@@ -192,7 +191,7 @@ An explicit user change from Timed to Untimed:
 - removes downstream historical gaps;
 - requires no extra confirmation by itself.
 
-Connected transport rows remain stored but become suspended while either endpoint is Untimed. They are not deleted or reattached automatically.
+Clearing a time removes all connected transport cards upon confirmation.
 
 ## 11. Untimed as a Transparent Node
 
@@ -203,11 +202,9 @@ An Untimed destination:
 - is not a scheduling boundary;
 - does not stop the search for the next Timed or fixed destination.
 
-Transport cannot cross an Untimed destination. A transport with an Untimed endpoint, or whose pair is interrupted by Untimed placement, is suspended:
+Single-day edits, reorders and cross-day moves retain a transport only while both endpoints exist on the same day, are Timed and remain adjacent in the original direction. Exclude broken pairs before continuation. Count all remaining travel time, including the leg to a fixed anchor, before deciding overflow. Then remove every pair invalidated by the result.
 
-- it remains stored;
-- it contributes no duration;
-- it is not re-paired to different destinations.
+Combine both days’ removals and automatic conversions in one confirmation. Cancellation and draft changes leave stored rows intact. The atomic save removes links to deleted cards and preserves expense records, payments, allocations and independently valid map routes.
 
 ## 12. Transportation Rules
 
@@ -276,7 +273,7 @@ When the affected Timed sequence no longer fits before the next fixed anchor:
 2. starting with the first card that does not fit, convert that card and all later non-fixed Timed cards before the anchor to Untimed;
 3. preserve their visual positions;
 4. do not move them after the fixed anchor;
-5. preserve connected transport rows but mark them suspended in the result;
+5. include affected transport cards in the removal list;
 6. leave the fixed card and everything after it unchanged.
 
 Because the Planner creates additional Untimed cards, confirmation is required before applying this result.
@@ -291,7 +288,7 @@ If the schedule would cross the boundary:
 2. starting with the first card ending after 24:00, convert it and every later Timed card that day to Untimed;
 3. preserve visual positions;
 4. do not move cards to another day;
-5. preserve connected transport rows but report them as suspended;
+5. include affected transport cards in the removal list;
 6. require confirmation before apply.
 
 Planner arithmetic should use integer minutes with `1440` as the boundary. Phase 6.2 tests must cover the exact 24:00 endpoint and the persisted time serialization used by the existing database/UI stack.
@@ -327,14 +324,13 @@ No additional confirmation is required for:
 - normal single-card extension or shortening;
 - transport duration changes;
 - valid transport add/delete;
-- explicit Timed to Untimed;
-- Untimed to Timed without overflow;
-- transport suspension without deletion.
+- explicit Timed to Untimed with no transport removal;
+- Untimed to Timed without overflow or transport removal.
 
 Confirmation is required when:
 
 - the Planner converts additional Timed cards to Untimed;
-- an operation removes existing transport cards;
+- an operation implicitly removes existing transport cards;
 - one operation combines multiple major side effects.
 
 The Planner reports side effects and `requiresConfirmation`; the UI owns the dialog.
@@ -387,7 +383,7 @@ The unified Planner must support these operation intents:
 
 Each feature supplies only its intent, operation start, user-authoritative values, proposed order/transport mutation, and expected revision. Continuation, overflow, affected-item summaries, and confirmation classification belong to the Planner.
 
-Adding a new destination remains outside this unified trigger list for Phase 6.
+Timed insertions use the same version and confirmation checks without triggering auto-continuation.
 
 ## 20. Planner Contract
 
@@ -406,6 +402,8 @@ Recommended operation types:
 edit_time
 restore_time
 clear_time
+insert_visit
+move_day
 upsert_transport
 delete_transport
 reorder
@@ -417,7 +415,6 @@ Minimum output:
 updatedItems
 untimedItemIds
 removedTransportIds
-suspendedTransportIds
 stoppedAtFixedItemId
 overflowReason
 requiresConfirmation

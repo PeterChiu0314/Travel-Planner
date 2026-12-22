@@ -10,15 +10,15 @@ const pendingDraftWarnings = [
   { code: "untimed_alternative", path: "$.days[0].visits[2].alternatives[0].schedule", message: "備案是 Untimed。" },
   { code: "untimed_alternative", path: "$.days[1].visits[0].alternatives[0].schedule", message: "備案是 Untimed。" },
   { code: "untimed_visit", path: "$.days[6].visits[0].schedule", message: "「機場候機」是 Untimed 行程。" },
-  ...[0, 1, 2].map((index) => ({ code: "suspended_transport", path: `$.days[0].transports[${index}]`, message: "此交通會保留，但因未設定時間行程而暫停參與 Phase 6 排程。" })),
+  ...[0, 1, 2].map((index) => ({ code: "skipped_transport", path: `$.days[0].transports[${index}]`, message: "部分交通卡已略過。兩個行程須相鄰且都已設定時間。" })),
   { code: "missing_coordinates", path: "$.days", message: "尚有 5 個目的地缺少可用座標" },
 ];
 
 test("pending flight/hotel times become one neutral note instead of repeated warnings", () => {
   const original = structuredClone(pendingDraftWarnings);
   expect(buildTripImportNotices(pendingDraftWarnings)).toEqual({
-    draftNote: "部分行程尚未設定時間，匯入後可再安排；行程與交通都會保留。",
-    reminders: ["尚有 5 個目的地缺少可用座標，可在匯入後補上位置。"],
+    draftNote: "部分行程尚未設定時間，匯入後可再安排。",
+    reminders: ["部分交通卡已略過。兩個行程須相鄰且都已設定時間。", "尚有 5 個目的地缺少可用座標，可在匯入後補上位置。"],
   });
   expect(pendingDraftWarnings).toEqual(original);
 });
@@ -51,6 +51,7 @@ test("coordinate and location reminders do not duplicate and unknown warning typ
     { code: "new_warning", message: "新的匯入提醒。" },
   ]);
   expect(result.reminders).toEqual([
+    "部分交通卡已略過。兩個行程須相鄰且都已設定時間。",
     "尚有 5 個目的地缺少可用座標，可在匯入後補上位置。",
     "新的匯入提醒。",
   ]);
@@ -109,15 +110,15 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
     await page.setViewportSize(viewport);
     await mountNotices(page, pendingDraftWarnings);
     const preview = page.getByRole("region", { name: "匯入旅程預覽" });
-    await expect(preview.getByText("部分行程尚未設定時間，匯入後可再安排；行程與交通都會保留。", { exact: true })).toBeVisible();
-    await expect(preview.locator(".trip-import-issues li")).toHaveCount(1);
+    await expect(preview.getByText("部分行程尚未設定時間，匯入後可再安排。", { exact: true })).toBeVisible();
+    await expect(preview.locator(".trip-import-issues li")).toHaveCount(2);
     await expect(preview).not.toContainText(/Untimed|Phase 6|Timeline/);
     await expect(preview.getByRole("alert")).toHaveCount(0);
     const dimensions = await page.evaluate(() => ({ width: document.documentElement.clientWidth, scrollWidth: document.documentElement.scrollWidth }));
     expect(dimensions.scrollWidth).toBeLessThanOrEqual(dimensions.width);
     await page.screenshot({ path: testInfo.outputPath(`import-notices-${viewport.width}.png`) });
 
-    await mountNotices(page, pendingDraftWarnings.filter((issue) => issue.code !== "missing_coordinates"));
+    await mountNotices(page, pendingDraftWarnings.filter((issue) => issue.code !== "missing_coordinates" && issue.code !== "skipped_transport"));
     await expect(page.locator(".trip-import-draft-note")).toBeVisible();
     await expect(page.locator(".trip-import-issues.warning")).toHaveCount(0);
   });

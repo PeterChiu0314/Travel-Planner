@@ -1,6 +1,7 @@
 import { isTransportationCard } from "./timelineTransportationRoles.js";
 import { buildTimelineVisitDisplayOrder, planUntimedSortOrdersForVisualOrder } from "./timelineUntimedOrdering.js";
 import {
+  importableTransports,
   normalizeTripJsonDocument,
   normalizeTripJsonTime,
   stringifyTripJsonDocument,
@@ -252,7 +253,7 @@ export function buildTripImportPersistencePayload(document) {
         is_fixed: visit.fixed,
         alternatives: visit.alternatives.map(persistenceAlternative),
       })),
-      transports: day.transports.map((transport, index) => ({
+      transports: importableTransports(day).map((transport, index) => ({
         ref: transport.ref,
         sort_order: (index + 1) * 10,
         from_visit_ref: transport.from_visit_ref,

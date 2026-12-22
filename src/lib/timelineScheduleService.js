@@ -20,3 +20,12 @@ export async function submitTimelineSchedule(client, semanticArgs, isCurrent) {
   }
   return atomic;
 }
+
+export function submitCrossDayMove(client, tripId, move) {
+  return client.rpc("move_timeline_visit", {
+    p_trip: tripId, p_source: move.source, p_target: move.target,
+    p_item: move.itemId, p_before: move.beforeId ?? null,
+    p_source_ids: move.days[0].expectedIds, p_target_ids: move.days[1].expectedIds,
+    p_versions: move.baselines, p_effects: move.effects,
+  });
+}

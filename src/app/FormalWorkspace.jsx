@@ -224,7 +224,7 @@ export function FormalWorkspace() {
     return () => notify.dismiss(id);
   }, [isPending, activeTripId, session?.user?.id]);
   const pendingMemberCount = isOwner ? members.filter((member) => member.status === "pending").length : 0;
-  const { setTripPresenceSelectedItem, remoteTripPresenceByUser, timelineDayTabPresenceByDay, navigateToTripPresence } = useTripPresence({
+  const { foreignDrags, setSourceDrag, setTripPresenceSelectedItem, remoteTripPresenceByUser, timelineDayTabPresenceByDay, navigateToTripPresence } = useTripPresence({
     activeTripId,
     activeDay,
     setActiveDay,
@@ -565,7 +565,7 @@ export function FormalWorkspace() {
   }, [session?.user?.id, activeTripId, activeSection, tripDataContext.generation]);
 
   const {
-    foreignDragPresence,
+    foreignDragPresence: activeDragPresence,
     foreignCardSelection,
     clearDragPresence,
     clearCardSelection,
@@ -576,6 +576,7 @@ export function FormalWorkspace() {
     activeDay,
     items,
     activeSection,
+    setSourceDrag,
     setTripPresenceSelectedItem,
     timelineDragPresenceSessionIdRef,
     activeMembership,
@@ -583,6 +584,8 @@ export function FormalWorkspace() {
     activeUserId,
     timelineDragPresenceUserName,
   });
+
+  const foreignDragPresence = activeDragPresence || foreignDrags.get(activeDay);
 
   async function signInWithGoogle() {
     const { error } = await supabase.auth.signInWithOAuth({
@@ -909,6 +912,7 @@ export function FormalWorkspace() {
             guideItems={guideItems}
             currentUserId={session.user.id}
             foreignCardSelection={foreignCardSelection}
+            foreignDrags={foreignDrags}
             foreignDragPresence={foreignDragPresence}
             foreignSameDayDragActive={Boolean(foreignDragPresence)}
             luggageItems={luggageItems}

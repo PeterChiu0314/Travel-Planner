@@ -1,27 +1,13 @@
-import { Fragment } from "react";
+import { PreviewDragContext, PreviewVisit } from "./useCrossDayDrag.jsx";
+import { Fragment, useContext } from "react";
 import { timelineCardSelectionColor } from "../../lib/collaboratorColors.js";
 import { formatDate, formatMoney, formatTimeDisplay } from "../../lib/displayFormat.js";
 import { transportCardTitle } from "../../lib/timelineTransportCategories.js";
-import { isEstablishedTransportPair, isTransportationCard, transportPairKey } from "../../lib/timelineTransportationRoles.js";
+import { buildTransportPairState } from "../../lib/timelineTransportPairs.js";
+import { transportPairKey } from "../../lib/timelineTransportationRoles.js";
 import { timelineTypeColors as typeColors, timelineTypeLabels as typeLabels } from "../../lib/timelineTypeStyles.js";
 import { buildTimelineVisitDisplayOrder, isTimedVisit } from "../../lib/timelineUntimedOrdering.js";
 import TransportCategoryIcon from "./TransportCategoryIcon.jsx";
-
-function buildAdjacentTransportMap(items, visits) {
-  const adjacentKeys = new Set();
-  visits.forEach((item, index) => {
-    const nextItem = visits[index + 1];
-    if (nextItem) adjacentKeys.add(transportPairKey(item.id, nextItem.id));
-  });
-  const next = {};
-  items
-    .filter((item) => isTransportationCard(item) && isEstablishedTransportPair(item) && item.from_item_id && item.to_item_id)
-    .forEach((item) => {
-      const key = transportPairKey(item.from_item_id, item.to_item_id);
-      if (adjacentKeys.has(key) && !next[key]) next[key] = item;
-    });
-  return next;
-}
 
 export default function MultiDayTimelineColumns({
   activeDay,
@@ -33,6 +19,7 @@ export default function MultiDayTimelineColumns({
   onActiveDay,
   onFocusItem,
 }) {
+  const { renderGap } = useContext(PreviewDragContext) || {};
   const otherDays = days
     .map((date, index) => ({ date, index, items: itemsByDay[index] || [] }))
     .filter((day) => day.index !== activeDay);
@@ -42,7 +29,7 @@ export default function MultiDayTimelineColumns({
     <>
       {otherDays.map((day) => {
         const visits = buildTimelineVisitDisplayOrder(day.items);
-        const adjacentTransportByPair = buildAdjacentTransportMap(day.items, visits);
+        const { adjacentTransportByPair } = buildTransportPairState(day.items, visits);
         const dayBoardPresences = (dayBoardPresenceByDay.get(day.index) || []).slice(0, 3);
         return (
         <section
@@ -94,15 +81,13 @@ export default function MultiDayTimelineColumns({
                 const transportItem = pairKey ? adjacentTransportByPair[pairKey] : null;
                 return (
                   <Fragment key={item.id}>
-                  <button
-                    className="timeline-preview-card"
-                    type="button"
+                  {renderGap?.(day.index, item.id)}
+                  <PreviewVisit item={item} time={isTimedVisit(item) ? formatTimeDisplay(item.start_time) : "--:--"}
                     onClick={() => {
                       onActiveDay(day.index);
                       onFocusItem(item.id);
                     }}
                   >
-                    <span className="time-block">{isTimedVisit(item) ? formatTimeDisplay(item.start_time) : "--:--"}</span>
                     <span className="timeline-preview-content">
                       <strong>{destination}</strong>
                       {secondaryText ? <em>{secondaryText}</em> : null}
@@ -119,7 +104,7 @@ export default function MultiDayTimelineColumns({
                         {hasAlternative ? <span className="pill">備案</span> : null}
                       </span>
                     </span>
-                  </button>
+                  </PreviewVisit>
                   {transportItem ? (
                     <button
                       className="timeline-preview-card transport-preview-card"
@@ -141,8 +126,9 @@ export default function MultiDayTimelineColumns({
                 );
               })
             ) : (
-              <div className="timeline-empty compact">這一天還沒有行程</div>
+              renderGap?.(day.index, null) || <div className="timeline-empty compact">這一天還沒有行程</div>
             )}
+            {visits.length > 0 ? renderGap?.(day.index, null) : null}
           </div>
         </section>
         );

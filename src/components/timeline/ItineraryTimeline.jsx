@@ -1,3 +1,5 @@
+import { PreviewDragContext, useCrossDayDrag } from "./useCrossDayDrag.jsx";
+import { TimelineMoveConfirmation } from "./TimelineDragPreview.jsx";
 import { memberName } from "../../lib/memberName.js";
 import { formatMoney, formatTimeDisplay } from "../../lib/displayFormat.js";
 import {
@@ -67,7 +69,7 @@ function SortableTimelineEntry({ children, disabled = false, hasFlowAttachments 
   return (
     <div
       className={`timeline-flow-entry timeline-sortable-entry${hasFlowAttachments ? " has-flow-attachments" : ""}${
-        isDragging ? " sortable-active-placeholder" : ""
+        isDragging ? " sortable-active-placeholder timeline-drag-placeholder" : ""
       }`}
       data-sortable-visit-id={id}
       ref={setNodeRef}
@@ -168,6 +170,10 @@ export function ItineraryTimeline({
   isMapSearchReplaceActive = false,
   pickedMapPoint = null,
   foreignCardSelection = null,
+  children,
+  foreignDrags,
+  itemsByDay,
+  onMoveBetweenDays,
   foreignDragPresence = null,
   foreignSameDayDragActive = false,
   headingEyebrow = "行程",
@@ -229,6 +235,20 @@ export function ItineraryTimeline({
       ? foreignCardSelection
       : null;
   const canMutateThisDay = canEdit && !foreignSameDayDragActive;
+  function getRemoteCardSelection(item, lockedByOther) {
+    const selection = visibleForeignCardSelection?.itemId === item.id ? visibleForeignCardSelection : null;
+    if (!lockedByOther) return selection;
+
+    // The row lock identifies the editor even if another user's selection arrives later.
+    const editorSelection = selection?.userId === item.locked_by ? selection : null;
+    const editor = memberById.get(item.locked_by);
+    const editorName = editorSelection?.userName || (editor ? memberName(editor) : "其他成員");
+    return {
+      userName: `${editorName} · 編輯中`,
+      colorKey: timelineCollaboratorColorKey(item.locked_by),
+    };
+  }
+
   const scheduledStays = accommodations.filter(isScheduledStay);
   function renderStayControl(itemId, draft, editor) {
     const item = dayItems.find(row => row.id === itemId);
@@ -326,7 +346,7 @@ export function ItineraryTimeline({
   const visitItemIds = useMemo(() => visitItems.map((item) => item.id), [visitItems]);
 
   const timedVisitItems = useMemo(() => visitItems.filter(isTimedVisit), [visitItems]);
-  const { adjacentTransportByPair, invalidTransportItems, passiveUntimedTransportByFrom } = useMemo(
+  const { adjacentTransportByPair, invalidTransportItems } = useMemo(
     () => buildTransportPairState(dayItems, visitItems),
     [dayItems, visitItems],
   );
@@ -350,7 +370,7 @@ export function ItineraryTimeline({
     handleSortableDragCancel,
     handleSortableDragEnd,
     confirmMoveReorder,
-    activeDragItem,
+    activeDragItem: activeDayDragItem,
   } = useTimelineReorder({
     activeTrip,
     currentUserId,
@@ -379,6 +399,16 @@ export function ItineraryTimeline({
     timedVisitItems,
     visitDestination,
   });
+
+  const multiDay = Boolean(children && onMoveBetweenDays);
+  const OverlayHost = multiDay ? BodyPortal : Fragment;
+  const cross = useCrossDayDrag({
+    enabled: multiDay, tripId:activeTrip?.id, activeDay, userId:currentUserId, foreignDrags, foreignSameDayDragActive, itemsByDay,
+    blocked: !canEdit || hasBlockingTimelineEditor || isReorderingDestination || isReorderingUntimed || Boolean(reorderPreview),
+    move:onMoveBetweenDays, onPublishDragPresence, onClearDragPresence, onClearCardSelection,
+  });
+  const activeDragItem = activeDayDragItem || cross.source;
+  const overlaySize = dragOverlaySize || cross.overlaySize;
 
   async function flipAlternativeFace(item, alternative) {
     if (foreignSameDayDragActive) {
@@ -486,6 +516,11 @@ export function ItineraryTimeline({
     }
     const target = deleteTarget;
     setDeleteTarget(null);
+    const latestItem = dayItems.find(item => item.id === target.id);
+    if (useEditLocks && isLockedByAnotherUser(latestItem, currentUserId)) {
+      setFixedNotice("其他成員正在編輯這筆行程，暫時無法刪除。");
+      return;
+    }
     await onDeleteItem(target.id);
   }
 
@@ -540,7 +575,6 @@ export function ItineraryTimeline({
     const { warningType = "" } = options;
     const isInvalidWarning = warningType === "invalid";
     const isGeneralWarning = warningType === "general";
-    const isUntimedWarning = warningType === "untimed";
     const hasWarning = Boolean(warningType);
     const warningClass = isInvalidWarning ? "invalid" : isGeneralWarning ? "general" : warningType;
     const expanded = expandedId === item.id;
@@ -549,7 +583,7 @@ export function ItineraryTimeline({
     const note = item.transport_note || item.transportation_note || item.description || item.note;
     const { fromItem, toItem } = transportEndpointItems(item);
     const navigationUrl = buildGoogleMapsDirectionsUrl({ fromItem, toItem, transportCategory: category });
-    const remoteSelection = visibleForeignCardSelection?.itemId === item.id ? visibleForeignCardSelection : null;
+    const remoteSelection = getRemoteCardSelection(item, lockedByOther);
     const remoteSelectionColor = remoteSelection ? timelineCardSelectionColor(remoteSelection.colorKey) : "";
     const remoteSelectionStyle = remoteSelection
       ? {
@@ -596,9 +630,6 @@ export function ItineraryTimeline({
                 {`${transportPairLabel(item)} 的行程時間或目的地已變更，請確認交通資訊。`}
               </p>
             ) : null}
-            {isUntimedWarning ? (
-              <p className="transport-warning-detail">目的地時間未設定，請重新確認交通卡。</p>
-            ) : null}
             <div className="transport-card-details">
               <p className="transport-note-detail">{note || "尚未填寫"}</p>
               <ExpandedBudgetRow budgets={budgets} emptyLabel="尚未連結預算" />
@@ -632,7 +663,7 @@ export function ItineraryTimeline({
               </button>
               <button
                 className="mini-button"
-                disabled={!canMutateThisDay}
+                disabled={!canMutateThisDay || lockedByOther}
                 type="button"
                 title="刪除"
                 onClick={(event) => {
@@ -736,6 +767,7 @@ export function ItineraryTimeline({
   return (
     <>
     <BodyPortal>
+    {cross.dialog}
     {isAlternativeDeleteConfirmOpen ? (
       <div className="modal-backdrop">
         <div className="dialog-card" role="dialog" aria-modal="true" aria-labelledby="alternative-delete-confirm-title">
@@ -778,7 +810,7 @@ export function ItineraryTimeline({
             <p>部分後續行程無法排入固定行程前或當日 24:00 前，將改為未設定時間。</p>
           ) : null}
           {autoContinuationPrompt.plan.removedTransportIds?.length ? (
-            <p>這次變更會移除不再連接相鄰行程的交通卡。</p>
+            <p>這次變更會移除 {autoContinuationPrompt.plan.removedTransportIds.length} 張失效的交通卡。</p>
           ) : null}
           <p>固定行程與不受影響的前後區段不會移動。</p>
           {timeError ? <p className="notice inline-error">{timeError}</p> : null}
@@ -804,32 +836,40 @@ export function ItineraryTimeline({
       </div>
     ) : null}
     {reorderPreview ? (
-      <div className="modal-backdrop">
-        <div className="dialog-card" role="dialog" aria-modal="true" aria-labelledby="reorder-confirm-title">
-          <h2 id="reorder-confirm-title">確認移動行程？</h2>
-          <p>移動行程卡後，部分交通卡可能會自動移除</p>
-          <div className="form-actions">
-            <button
-              className="ghost-button"
-              disabled={isReorderingDestination || isReorderingUntimed}
-              type="button"
-              onClick={() => setReorderPreview(null)}
-            >
-              取消
-            </button>
-            <button
-              className="primary-button compact"
-              disabled={!canMutateThisDay || isReorderingDestination || isReorderingUntimed}
-              type="button"
-              onClick={confirmMoveReorder}
-            >
-              確定
-            </button>
-          </div>
-        </div>
-      </div>
+      <TimelineMoveConfirmation
+        titleId="reorder-confirm-title"
+        title="確認移動行程？"
+        busy={isReorderingDestination || isReorderingUntimed}
+        confirmDisabled={!canMutateThisDay}
+        onCancel={() => setReorderPreview(null)}
+        onConfirm={confirmMoveReorder}
+      >
+        {reorderPreview.timelineSchedulePlan.automaticUntimedItemIds.length > 0 && (
+          <p>{reorderPreview.timelineSchedulePlan.automaticUntimedItemIds.length} 筆行程將改為未設定時間。</p>
+        )}
+        {reorderPreview.timelineSchedulePlan.removedTransportIds.length > 0 && (
+          <p>將移除 {reorderPreview.timelineSchedulePlan.removedTransportIds.length} 張失效的交通卡。</p>
+        )}
+      </TimelineMoveConfirmation>
     ) : null}
     </BodyPortal>
+    <DndContext
+      collisionDetection={multiDay ? cross.collision : closestCenter}
+      modifiers={multiDay ? undefined : [restrictTimelineDragToDayColumn]}
+      autoScroll={multiDay ? {threshold:{x:0.07,y:0.12}} : true}
+      onDragCancel={() => { cross.reset(); handleSortableDragCancel(); }}
+      onDragEnd={event => {
+        if (cross.finish(event)) handleSortableDragCancel();
+        else handleSortableDragEnd(event);
+      }}
+      onDragOver={event => { if (!event.active.data.current?.visit) handleSortableDragOver(event); }}
+      onDragStart={event => {
+        const preview = event.active.data.current?.visit;
+        cross.start(event, preview || dayItems.find(item => item.id === event.active.id));
+        if (!preview) handleSortableDragStart(event);
+      }}
+      sensors={dndSensors}
+    >
     <div className="timeline-day-column active" data-day-index={activeDay} ref={activeDayColumnRef} style={{ order: activeDay }}>
       <div className="panel-heading timeline-column-header">
         <div className="timeline-column-title">
@@ -885,15 +925,6 @@ export function ItineraryTimeline({
 
       {isOpen && isTransportEditor && !editingId && !insertionPair ? renderTransportEditorForm() : null}
 
-      <DndContext
-        collisionDetection={closestCenter}
-        modifiers={[restrictTimelineDragToDayColumn]}
-        onDragCancel={handleSortableDragCancel}
-        onDragEnd={handleSortableDragEnd}
-        onDragOver={handleSortableDragOver}
-        onDragStart={handleSortableDragStart}
-        sensors={dndSensors}
-      >
       <SortableContext items={visitItemIds} strategy={verticalListSortingStrategy}>
       <div
         className="timeline"
@@ -906,7 +937,6 @@ export function ItineraryTimeline({
         {visitItems.length ? (
           visitItems.map((item, index) => {
             const lockedByOther = useEditLocks && isLockedByAnotherUser(item, currentUserId);
-            const locker = memberById.get(item.locked_by);
             const alternative = (alternativesByItem[item.id] || [])[0] || null;
             const isExpanded = expandedId === item.id;
             const stay = onViewStay ? linkedStay(scheduledStays, item.id) : null;
@@ -951,7 +981,6 @@ export function ItineraryTimeline({
             const transportItem = pairKey ? adjacentTransportByPair[pairKey] : null;
             const transportNeedsReview = transportItem && transportPairNeedsReview(transportItem, item, nextItem);
             const transportWarningType = transportNeedsReview ? "general" : "";
-            const passiveUntimedTransportItems = passiveUntimedTransportByFrom[item.id] || [];
             const isAddingTransportHere =
               isTimedPair &&
               isOpen &&
@@ -960,10 +989,10 @@ export function ItineraryTimeline({
               insertionPair?.fromId === item.id &&
               insertionPair?.toId === nextItem.id;
             const isEditingVisitHere = isOpen && !isTransportEditor && editingId === item.id;
-            const isDragEnabled = canDragVisit(item);
+            const isDragEnabled = !cross.busy && canDragVisit(item);
             const isDisabledDragTarget = dragTarget?.itemId === item.id && dragTarget.disabled;
             const isForeignDragSource = foreignDragSourceItemId === item.id;
-            const remoteSelection = visibleForeignCardSelection?.itemId === item.id ? visibleForeignCardSelection : null;
+            const remoteSelection = getRemoteCardSelection(item, lockedByOther);
             const remoteSelectionColor = remoteSelection ? timelineCardSelectionColor(remoteSelection.colorKey) : "";
             const remoteSelectionStyle = remoteSelection
               ? {
@@ -972,10 +1001,10 @@ export function ItineraryTimeline({
                 }
               : undefined;
             const hasAttachedTransportFlow =
-              (!isAddingTransportHere && Boolean(transportItem)) ||
-              passiveUntimedTransportItems.length > 0;
+              !isAddingTransportHere && Boolean(transportItem);
             return (
             <Fragment key={item.id}>
+            {cross.renderGap(activeDay, item.id)}
             <SortableTimelineEntry disabled={!isDragEnabled} hasFlowAttachments={hasAttachedTransportFlow} id={item.id}>
             {foreignDragOverItemId === item.id && foreignDragPlacement === "before" ? (
               <div className="timeline-remote-insertion-line" aria-hidden="true" style={foreignDragStyle} />
@@ -1025,7 +1054,6 @@ export function ItineraryTimeline({
                   </p>
                 )}
                 {!stay && itemMeta}
-                {lockedByOther ? <div className="lock-note">{memberName(locker)} 正在編輯這筆資料</div> : null}
               </div>
               {(!stay || isExpanded) && <div className="item-actions">
                 {isTimedVisit(item) && (!isAlternativeFace || isItemFixed) ? (
@@ -1073,7 +1101,7 @@ export function ItineraryTimeline({
                 {!isItemFixed ? (
                   <button
                     className="mini-button"
-                    disabled={!canMutateThisDay}
+                    disabled={!canMutateThisDay || lockedByOther}
                     type="button"
                     title="刪除"
                     onClick={(event) => {
@@ -1124,17 +1152,6 @@ export function ItineraryTimeline({
                     })}
               </TimelineFlowAttachment>
             ) : null}
-            {passiveUntimedTransportItems.map((passiveTransportItem) => (
-              <TimelineFlowAttachment key={passiveTransportItem.id}>
-                {isOpen && isTransportEditor && editingId === passiveTransportItem.id
-                  ? renderTransportEditorForm()
-                  : renderTransportCard(
-                      passiveTransportItem,
-                      useEditLocks && isLockedByAnotherUser(passiveTransportItem, currentUserId),
-                      { warningType: "untimed" },
-                    )}
-              </TimelineFlowAttachment>
-            ))}
             {foreignDragOverItemId === item.id && foreignDragPlacement === "after" ? (
               <div className="timeline-remote-insertion-line" aria-hidden="true" style={foreignDragStyle} />
             ) : null}
@@ -1144,21 +1161,22 @@ export function ItineraryTimeline({
             );
           })
         ) : (
-          <div className="timeline-empty">這一天還沒有行程</div>
+          cross.renderGap(activeDay, null) || <div className="timeline-empty">這一天還沒有行程</div>
         )}
+        {visitItems.length > 0 ? cross.renderGap(activeDay, null) : null}
       </div>
       </SortableContext>
-      <DragOverlay dropAnimation={null}>
+      <OverlayHost><DragOverlay dropAnimation={null} style={{pointerEvents:"none"}}>
         {activeDragItem ? (
           <article
             className="timeline-item timeline-drag-overlay-card"
             data-dnd-drag-overlay="true"
             data-timing={isTimedVisit(activeDragItem) ? "timed" : "untimed"}
             style={
-              dragOverlaySize
+              overlaySize
                 ? {
-                    "--timeline-drag-overlay-height": `${dragOverlaySize.height}px`,
-                    "--timeline-drag-overlay-width": `${dragOverlaySize.width}px`,
+                    "--timeline-drag-overlay-height": `${overlaySize.height}px`,
+                    "--timeline-drag-overlay-width": `${overlaySize.width}px`,
                   }
                 : undefined
             }
@@ -1190,14 +1208,17 @@ export function ItineraryTimeline({
             </div>
           </article>
         ) : null}
-      </DragOverlay>
-      </DndContext>
+      </DragOverlay></OverlayHost>
       {isOpen && !isTransportEditor && !editingId ? (
         <div className="timeline-add-editor-anchor" data-timeline-add-editor="true" ref={newVisitEditorRef}>
           {renderVisitEditorForm()}
         </div>
       ) : null}
     </div>
+    <PreviewDragContext.Provider value={{ canDrag: cross.canDrag, renderGap: cross.renderGap }}>
+      {children}
+    </PreviewDragContext.Provider>
+    </DndContext>
     </>
   );
 }

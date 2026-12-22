@@ -1,4 +1,4 @@
-const draftNoticeCodes = new Set(["untimed_visit", "duration_without_anchor", "suspended_transport"]);
+const draftNoticeCodes = new Set(["untimed_visit", "duration_without_anchor"]);
 const routineNoticeCodes = new Set(["untimed_alternative", "duration_auto_scheduled"]);
 
 export function buildTripImportNotices(issues = []) {
@@ -36,7 +36,7 @@ export function buildTripImportNotices(issues = []) {
   }
 
   return {
-    draftNote: hasDraftTimes ? "部分行程尚未設定時間，匯入後可再安排；行程與交通都會保留。" : "",
+    draftNote: hasDraftTimes ? "部分行程尚未設定時間，匯入後可再安排。" : "",
     reminders: [...reminders],
   };
 }

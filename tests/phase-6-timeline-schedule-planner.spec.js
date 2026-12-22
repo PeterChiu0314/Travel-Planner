@@ -202,14 +202,14 @@ test("an untimed middle node is transparent but blocks transport borrowing", () 
   ];
   const result = plan(items, { type: "edit_time", targetItemId: "a", start_time: "09:00", end_time: "10:15" });
   expect(timeUpdate(result, "b")).toEqual({ start_time: "10:15", end_time: "11:15" });
-  expect(result.suspendedTransportIds).toEqual(["t"]);
+  expect(result.removedTransportIds).toEqual(["t"]);
 });
 
-test("transport with an untimed endpoint remains stored and is suspended", () => {
+test("clearing an endpoint removes transport on confirmation", () => {
   const items = [visit("a", "09:00", "10:00"), visit("b", "10:30", "11:30"), transport("t", "a", "b", 30)];
   const result = plan(items, { type: "clear_time", targetItemId: "b" });
-  expect(result.removedTransportIds).toEqual([]);
-  expect(result.suspendedTransportIds).toEqual(["t"]);
+  expect(result.requiresConfirmation).toBe(true);
+  expect(result.removedTransportIds).toEqual(["t"]);
 });
 
 test("partial time input is rejected rather than normalized", () => {
@@ -266,7 +266,7 @@ test("transport into a fixed anchor is included in the fixed boundary", () => {
     requiresConfirmation: true,
     stoppedAtFixedItemId: "fixed",
   });
-  expect(result.suspendedTransportIds).toEqual(["t"]);
+  expect(result.removedTransportIds).toEqual(["t"]);
 });
 
 test("editing the destination directly before fixed includes its incoming transport and untimes the suffix", () => {
@@ -284,7 +284,7 @@ test("editing the destination directly before fixed includes its incoming transp
     requiresConfirmation: true,
     stoppedAtFixedItemId: "fixed",
   });
-  expect(result.suspendedTransportIds).toEqual(["t"]);
+  expect(result.removedTransportIds).toEqual(["t"]);
 });
 
 test("an edited destination that cannot fit before fixed untimes every timed card in that suffix", () => {
@@ -343,7 +343,7 @@ test("reorder reports broken transport and requires the existing major confirmat
   expect(result.requiresConfirmation).toBe(true);
 });
 
-test("reorder preserves a transport that was already suspended before the operation", () => {
+test("reorder removes an already invalid transport", () => {
   const items = [
     visit("a", "09:00", "10:00"),
     visit("u", null, null),
@@ -354,9 +354,8 @@ test("reorder preserves a transport that was already suspended before the operat
   ];
   const result = plan(items, { type: "reorder", orderedVisitIds: ["a", "u", "b", "d", "c"] });
   expect(result.ok).toBe(true);
-  expect(result.removedTransportIds).toEqual([]);
-  expect(result.suspendedTransportIds).toEqual(["suspended"]);
-  expect(result.requiresConfirmation).toBe(false);
+  expect(result.removedTransportIds).toEqual(["suspended"]);
+  expect(result.requiresConfirmation).toBe(true);
 });
 
 test("reorder cannot move a fixed anchor's visual slot", () => {
@@ -436,4 +435,19 @@ test("invalid manifests and invalid transport endpoints reject explicitly", () =
   expect(plan(items, { type: "reorder" })).toMatchObject({ ok: false, validationError: "invalid_manifest" });
   expect(plan(items, { type: "reorder", orderedVisitIds: [] })).toMatchObject({ ok: false, validationError: "invalid_manifest" });
   expect(plan(items, { type: "upsert_transport", transport: transport("a", "a", "b", 10) })).toMatchObject({ ok: false, validationError: "invalid_transport" });
+});
+
+test("a legacy gap cannot reactivate a transport when closed", () => {
+  const items = [visit("a","09:00","10:00"),visit("u",null,null),visit("b","11:00","12:00"),transport("t","a","b",45)];
+  const result = plan(items,{type:"reorder",orderedVisitIds:["a","b","u"]});
+  expect(result.removedTransportIds).toEqual(["t"]);
+  expect(timeUpdate(result,"b")).toEqual({start_time:"10:00",end_time:"11:00"});
+});
+
+test("midnight overflow counts the incoming transport and removes it without a snapshot update", () => {
+  const items = [visit("a","21:00","22:00"),visit("b","22:30","23:30"),transport("t","a","b",30)];
+  const result = plan(items,{type:"edit_time",targetItemId:"a",start_time:"21:00",end_time:"22:45"});
+  expect(result.automaticUntimedItemIds).toEqual(["b"]);
+  expect(result.removedTransportIds).toEqual(["t"]);
+  expect(result.updatedItems.some(row=>row.id==="t")).toBe(false);
 });

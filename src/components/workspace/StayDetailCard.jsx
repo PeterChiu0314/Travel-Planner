@@ -1,5 +1,5 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
-import { ArrowLeftRight, ArrowRight, BedSingle, CalendarDays, ChevronDown, ChevronRight, ChevronUp, Copy, Ellipsis, ExternalLink, MapPin } from "lucide-react";
+import { ArrowLeftRight, ArrowRight, Bed, CalendarDays, ChevronDown, ChevronRight, ChevronUp, Copy, Ellipsis, ExternalLink, MapPin } from "lucide-react";
 import { bookingStatuses, stayNightCount } from "../../features/stays/stayReferences.js";
 import { money } from "../../lib/budgetFinance.js";
 import { dateToInputValue, formatTimeDisplay } from "../../lib/displayFormat.js";
@@ -181,7 +181,7 @@ export default function StayDetailCard({
           <button type="button" className="stay-disclosure" aria-expanded={expanded}
             aria-controls={detailsId} onClick={() => onToggle(stay.id)}>
             <span className="stay-summary-icon" aria-hidden="true">
-              <BedSingle size={17} />
+              <Bed size={17} />
             </span>
             <span id={titleId} className="stay-card-title" title={expanded ? undefined : stay.name}>{stay.name}</span>
             {!expanded && <>

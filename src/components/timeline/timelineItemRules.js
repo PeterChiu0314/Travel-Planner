@@ -131,7 +131,6 @@ export function timelineScheduleEffectKey(plan) {
     overflowReason: plan?.overflowReason || null,
     removedTransportIds: [...(plan?.removedTransportIds || [])].sort(),
     stoppedAtFixedItemId: plan?.stoppedAtFixedItemId || null,
-    suspendedTransportIds: [...(plan?.suspendedTransportIds || [])].sort(),
     updatedItems: [...(plan?.updatedItems || [])]
       .map(stableUpdate)
       .sort((left, right) => String(left.id || "").localeCompare(String(right.id || ""))),

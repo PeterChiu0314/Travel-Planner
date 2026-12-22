@@ -7,7 +7,7 @@ import { acquireEditLock, isLockedByAnotherUser, releaseEditLock } from "../../l
 import { resolveGoogleMapsShortUrl } from "../../lib/googleMapsShortLinkResolver.js";
 import { googleMapsPointUrl, hasValidMapPoint, resolveDestinationMapUrlPoint } from "../../lib/mapPoint.js";
 import { supabase } from "../../lib/supabase.js";
-import { attachTimelineScheduleSortOrders, planTimelineSchedule, timelineScheduleOperationTypes } from "../../lib/timelineSchedulePlanner.js";
+import { attachTimelineScheduleSortOrders, planTimelineSchedule, planVisitInsertion, timelineScheduleOperationTypes } from "../../lib/timelineSchedulePlanner.js";
 import { buildTransportPairSnapshot } from "../../lib/timelineTransportPairs.js";
 import {
   formatDurationMinutes,
@@ -504,6 +504,13 @@ export function useTimelineEditor({
         },
         type: timelineScheduleOperationTypes.upsertTransport,
       };
+    } else if (isTimedVisit(submittedForm)) {
+      timelineScheduleTargetId = options.timelineScheduleTargetId || crypto.randomUUID();
+      timelineScheduleOperation = { type: "insert_visit" };
+      timelineSchedulePlan = planVisitInsertion(dayItems, {
+        ...submittedForm, id: timelineScheduleTargetId, day_index: activeDay,
+        sort_order: (visitItems.length + 1) * 10,
+      });
     }
     if (timelineScheduleOperation) {
       timelineScheduleExpectedVisitIds = visitItems.map((item) => item.id);
@@ -511,7 +518,7 @@ export function useTimelineEditor({
         dayItems,
         editingId && baseUpdatedAt ? { [editingId]: baseUpdatedAt } : {},
       );
-      timelineSchedulePlan = attachTimelineScheduleSortOrders({
+      timelineSchedulePlan ??= attachTimelineScheduleSortOrders({
         items: dayItems,
         plan: planTimelineSchedule({
           items: dayItems,

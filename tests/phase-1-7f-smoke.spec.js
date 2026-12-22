@@ -1252,7 +1252,7 @@ test("demo adjacent no-op drop does not open reorder confirmation", async ({ pag
   expect(failures).toEqual([]);
 });
 
-test("demo new timed visit preserves legacy transport for review without the removed pair dialog", async ({ page }) => {
+test("demo timed insertion confirms removal and cancellation keeps the original pair", async ({ page }) => {
   const failures = collectConsoleFailures(page);
   const supabaseRequests = collectSupabaseRequests(page);
 
@@ -1262,10 +1262,16 @@ test("demo new timed visit preserves legacy transport for review without the rem
   await form.locator('button[type="submit"]').click();
 
   await expect(page.getByTestId("transport-pair-conflict-dialog")).toHaveCount(0);
+  const dialog = page.getByTestId("auto-continuation-dialog");
+  await expect(dialog).toContainText("移除 1 張");
+  await dialog.getByRole("button", { name: "取消" }).click();
+  await expect(page.locator(".transport-card")).toHaveCount(initialTransportCount);
+  await form.locator('button[type="submit"]').click();
+  await dialog.getByRole("button", { name: "確定套用" }).click();
   await expect(form).toHaveCount(0);
   await expect(page.locator(".timeline-item").filter({ hasText: "Phase 4.3 新行程" })).toHaveCount(1);
-  await expect(page.locator(".transport-card")).toHaveCount(initialTransportCount);
-  await expect(page.locator(".transport-warning-stack")).toBeVisible();
+  await expect(page.locator(".transport-card")).toHaveCount(initialTransportCount - 1);
+  await expect(page.locator(".transport-warning-stack")).toHaveCount(0);
   expect(supabaseRequests).toEqual([]);
   expect(failures).toEqual([]);
 });

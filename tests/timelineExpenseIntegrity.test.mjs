@@ -84,6 +84,64 @@ async function clean() {
   await query("delete from public.itinerary_items where trip_id=$1", [trip]);
 }
 
+test("transport deletion is atomic with time changes and preserves native expense data and routes", async () => {
+  await clean();
+  const {ids, expense} = await sample();
+  const [a,b,c] = ids;
+  const bus = uuid(), rail = uuid();
+  await query("update trips set start_date=current_date+1,end_date=current_date+3 where id=$1", [trip]);
+  await query("update itinerary_items set start_time='10:15',end_time='10:45' where id=$1", [b]);
+  await query(`insert into itinerary_items(id,trip_id,day_index,sort_order,type,title,item_type,from_item_id,to_item_id,transport_role,transport_duration_minutes)
+    values ($1,$3,0,1,'transport','Bus','transport',$4,$5,'normal_pair',10),
+           ($2,$3,0,2,'transport','Rail','transport',$5,$6,'normal_pair',10)`, [bus,rail,trip,a,b,c]);
+  await query("insert into itinerary_route_overrides(trip_id,day_index,from_item_id,to_item_id) values($1,0,$2,$3)", [trip,a,b]);
+  await query("update expense_stage_b.expense_items set paid=budget,payment_state='paid' where id=$1", [expense]);
+  await query("insert into expense_stage_b.expense_itinerary_links values($1,$2,$3)", [expense,trip,bus]);
+  const financial = async () => (await query("select to_jsonb(e) as data from expense_stage_b.expense_items e where id=$1",[expense])).rows;
+  const original = await financial();
+  async function submit(target, operation, effect = null, payload = null) {
+    await admin();
+    const expected = await manifest();
+    await asActor();
+    const response = await query(`select public.apply_timeline_schedule_operation_link_safe(
+      $1,0,$2,$3,$4,$5,$6,$7,null,null,null) as result`,
+      [trip,target,payload,operation,expected.ids,expected.versions,effect]);
+    return response.rows[0].result;
+  }
+  const clear = {type:"clear_time",targetItemId:b};
+  const preview = await submit(b,clear);
+  assert.equal(preview.status,"repreview_required");
+  assert.deepEqual(preview.majorEffect.removedTransportIds,[bus,rail].sort());
+  assert.equal((await query("select id from itinerary_items where trip_id=$1 and item_type='transport'",[trip])).rows.length,2);
+  await admin();
+  await query("update itinerary_items set locked_by=$1,locked_at=now() where id=$2",[B,bus]);
+  await assert.rejects(submit(b,clear,preview.majorEffect),/item_locked/);
+  await admin();
+  await query("update itinerary_items set locked_by=null,locked_at=null where id=$1",[bus]);
+  const inserted = uuid();
+  const payload = {item_type:"visit",title:"Stop",type:"note",start_time:"10:00",end_time:"10:05"};
+  await assert.rejects(submit(inserted,{type:"insert_visit"},null,payload),/repreview_required/);
+  assert.equal((await query("select id from itinerary_items where id=$1",[inserted])).rows.length,0);
+  const saved = await submit(b,clear,preview.majorEffect);
+  assert.equal(saved.ok,true);
+  assert.equal(saved.items.some(item=>item.item_type==="transport"),false);
+  await admin();
+  assert.deepEqual(await financial(),original);
+  assert.equal((await query("select from expense_stage_b.expense_itinerary_links where expense_id=$1",[expense])).rows.length,3);
+  assert.equal((await query("select from expense_stage_b.groups where expense_id=$1 and group_key='links' and revision>0",[expense])).rows.length,1);
+  assert.equal((await query("select from itinerary_route_overrides where trip_id=$1 and from_item_id=$2 and to_item_id=$3",[trip,a,b])).rows.length,1);
+  const restored = await submit(b,{type:"restore_time",targetItemId:b,start_time:"10:15",end_time:"10:45"});
+  assert.equal(restored.ok,true);
+  assert.equal(restored.items.some(item=>item.item_type==="transport"),false);
+  await admin();
+  await query(`insert into itinerary_items(id,trip_id,day_index,sort_order,type,title,item_type,from_item_id,to_item_id,transport_role,transport_duration_minutes)
+    values ($1,$2,0,1,'transport','Bus','transport',$3,$4,'normal_pair',10)`, [bus,trip,a,b]);
+  const added = await submit(inserted,{type:"insert_visit"},{automaticUntimedItemIds:[],removedTransportIds:[bus]},payload);
+  assert.equal(added.ok,true);
+  assert.equal(added.items.some(item=>item.id===bus),false);
+  assert.equal(added.items.some(item=>item.id===inserted),true);
+});
+
 test("formal accommodation swap keeps the original records and clears both sets of links atomically", async () => {
   await clean();
   const { ids, expense } = await sample();

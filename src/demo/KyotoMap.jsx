@@ -1,5 +1,7 @@
 import { useContext, useEffect, useState } from "react";
-import { Landmark, MapPin, Route, Search, Star, TrainFront, X } from "lucide-react";
+import { Car, Landmark, MapPin, Route, Search, X } from "lucide-react";
+import { buildDestinationMarkerSvg } from "../lib/mapMarkerVisuals.js";
+import { savedPinSvg } from "../features/savedPlaces/savedPinVisuals.js";
 import { SavedContext, samePoint } from "../features/savedPlaces/useSavedPlaces.js";
 import { LayersMenu, PlacePreview } from "../features/savedPlaces/PlacePreview.jsx";
 import { googleMapsPointUrl, isGoogleMapsUrl, parseMapUrlToPoint } from "../lib/mapPoint.js";
@@ -59,8 +61,7 @@ function CityPlan({ route }) {
       <path id="railway" d="M-10 531L106 515H252Q305 509 327 486L412 421L572 400L687 407L802 361 M225 515L237 800" stroke="#c7c6bf" strokeWidth="5"/>
       <use href="#railway" stroke="white" strokeDasharray="6 5" strokeWidth="2"/>
       {route.length>1 && <g>
-        <polyline points={route.join(" ")} stroke="white" strokeWidth="7"/>
-        <polyline points={route.join(" ")} stroke="var(--color-accent)" strokeWidth="3.5" strokeDasharray="7 6"/>
+        <polyline points={route.join(" ")} stroke="var(--color-accent)" strokeWidth="3" opacity=".7" vectorEffect="non-scaling-stroke"/>
       </g>}
     </g>
   </svg>;
@@ -151,25 +152,27 @@ export default function KyotoMap({ markers, focusedMapState, onFocusItem, missin
       <span className="kyoto-east">東山區</span>
       {landmarks.map(place => {
         if (board.places.some(p=>samePoint(p,place)) || stops.some(p=>samePoint(p,place))) return null;
-        const Icon = place.type === "transport" ? TrainFront : Landmark;
+        const Icon = place.type === "transport" ? Car : Landmark;
         return <button key={place.displayName} className="kyoto-landmark" style={project(place).style}
           type="button" onClick={()=>choose(place)}><Icon size={15}/>{place.displayName}</button>;
       })}
       {board.layers.saved && board.places.map(place => {
         if (board.layers.stops && stops.some(marker => samePoint(place,marker))) return null;
         return <button type="button" key={place.key} className="saved-pin" aria-label={"收藏點位 "+place.displayName}
-          aria-pressed={board.selected===place} style={project(place).style} onClick={()=>choose(place)}>
-          <Star size={16} fill="currentColor"/><span>{place.displayName}</span>
+          aria-pressed={board.selected?.key===place.key} title={place.displayName} style={project(place).style} onClick={()=>choose(place)}>
+          <img alt="" width="36" height="36" src={`data:image/svg+xml;charset=UTF-8,${encodeURIComponent(savedPinSvg(place.type, board.selected?.key===place.key))}`}/>
         </button>;
       })}
       {board.layers.stops && stops.map(marker => {
         const position = project(marker);
         return <button key={marker.id} type="button" onClick={()=>{close();onFocusItem(marker.itemId);}}
           className={"static-map-marker"+(focusedMapState.focusedMarkerId===marker.id?" focused":"")}
-          style={{...position.style,"--route-marker-color":marker.markerColor,"--route-marker-fill-color":marker.markerFillColor,
-            "--route-marker-text-color":marker.markerTextColor}}>
-          <span className="route-dot">{markers.indexOf(marker)+1}</span>
-          <span className="static-map-marker-label">{position.outside?"↙ ":""}{marker.locationName}</span>
+          aria-label={marker.locationName} title={marker.locationName} style={position.style}>
+          <img alt="" width="32" height="40" src={`data:image/svg+xml;charset=UTF-8,${encodeURIComponent(buildDestinationMarkerSvg({
+            order: marker.sequenceNumber || markers.indexOf(marker)+1, color: marker.markerColor,
+            fillColor: marker.markerFillColor, textColor: marker.markerTextColor,
+            focused: focusedMapState.focusedMarkerId===marker.id,
+          }))}`}/>
         </button>;
       })}
     </div>

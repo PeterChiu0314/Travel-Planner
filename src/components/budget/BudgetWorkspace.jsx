@@ -4,7 +4,7 @@ import { useSiteDialog } from "../SiteDialog.jsx";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { collaboratorColor } from "../../lib/collaboratorColors.js";
-import { BedDouble, Car, ChartColumn, ChevronDown, ChevronRight, Circle, CircleCheck, List, Package, Pencil, Plane, Plus, Search, ShoppingBag, Ticket, Trash2, UtensilsCrossed, X } from "lucide-react";
+import { ChartColumn, ChevronDown, ChevronRight, Circle, CircleCheck, List, Package, Pencil, Plane, Plus, Search, ShoppingBag, Ticket, Trash2, UtensilsCrossed, X } from "lucide-react";
 import { clearDraft, loadLatestDraftForEntity, useDraftAutosave } from "../../lib/draftAutosave.js";
 import MenuSelect from "../MenuSelect.jsx";
 import BudgetMetadataEditor from "./BudgetMetadataEditor.jsx";

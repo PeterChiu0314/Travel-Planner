@@ -95,7 +95,7 @@ Do:
 - Keep route/map context available on desktop.
 - Treat transportation-category places such as airports, stations, parking lots, rental-car points, and ports as destinations when they are visit cards: they should keep markers, route-line participation, and destination sequence numbers when they have valid coordinates.
 - For Timeline drag reorder, keep drag activation on an intentional handle such as the time block instead of the whole card, so normal card click/edit interactions stay predictable.
-- Keep local drag previews constrained to the active Day Board flow. The floating overlay should move vertically within the list/card area and should not cover the date header or neighboring day boards.
+- When the map is open, constrain drag previews vertically to the active Day Board below the date header. When the map is collapsed, allow eligible visits to move by their time handle between boards, including preview and empty days. Keep the selected day, show the insertion line and scroll horizontally near the edges. Keep fixed visits and transport cards in place. Confirm both days together only for transport removal or automatic conversion to Untimed.
 - Keep transportation cards visually attached to their semantic visit pair during drag preview, but do not make transportation cards themselves draggable.
 - For collaborative drag presence, keep the remote signal quiet: show who is dragging, show a muted insertion line when available, and disable same-day destination drag handles only while the foreign drag is active.
 - Treat collaborative drag presence as a soft coordination hint, not as official order state.

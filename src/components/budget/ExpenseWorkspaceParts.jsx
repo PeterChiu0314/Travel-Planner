@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { BedDouble, Car, ChevronRight, Circle, CircleCheck, Package, Plane, RefreshCw, ShoppingBag, Ticket, UtensilsCrossed, X } from "lucide-react";
+import { Bed, Car, ChevronRight, Circle, CircleCheck, Package, Plane, RefreshCw, ShoppingBag, Ticket, UtensilsCrossed, X } from "lucide-react";
 import MenuSelect from "../MenuSelect.jsx";
 import { isBudgetComplete } from "../../lib/budgetLifecycleValues.js";
 import { memberLabel, money, originalMoney, participantsFor, recordAllocations } from "../../lib/budgetFinance.js";
 import { budgetCurrencies } from "../../lib/tripBudgetRates.js";
 
 import {expenseCategories as categoryOrder} from '../../lib/expenseOrdering.js';
-const categoryIcons = { "機票": Plane, "交通": Car, "住宿": BedDouble, "門票": Ticket, "餐飲": UtensilsCrossed, "購物": ShoppingBag, "其他": Package };
+const categoryIcons = { "機票": Plane, "交通": Car, "住宿": Bed, "門票": Ticket, "餐飲": UtensilsCrossed, "購物": ShoppingBag, "其他": Package };
 const palette = ["#4c819c", "#809e70", "#c0745e", "#d3a853", "#8a9290", "#907d92", "#917795"];
 // Category identity is stable even when cost ranking or member view changes.
 const categoryColors = { "機票": palette[0], "住宿": palette[1], "餐飲": palette[2], "交通": palette[3], "其他": palette[4], "購物": palette[5], "門票": palette[6] };
