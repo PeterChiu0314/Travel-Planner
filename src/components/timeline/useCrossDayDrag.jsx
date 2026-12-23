@@ -4,6 +4,7 @@ import { canMoveBetweenDays, planCrossDayMove } from "../../lib/timelineCrossDay
 import { notify } from "../../lib/notifications.js";
 import { dayBoardAt, visitInsertionAt } from "./dayBoardDrop.js";
 import { TimelineDropGap, TimelineMoveConfirmation, timelineDragSize } from "./TimelineDragPreview.jsx";
+import { timelineTypeKey } from "../../lib/timelineTypeStyles.js";
 
 export const PreviewDragContext = createContext(null);
 
@@ -14,7 +15,7 @@ export function PreviewVisit({item, time, children, onClick}) {
     id:item.id, disabled, data:{visit:item},
   });
   return <button type="button" className={`timeline-preview-card${isDragging ? " timeline-drag-placeholder" : ""}`} ref={setNodeRef}
-    data-preview-visit-id={item.id} data-dragging={isDragging || undefined} onClick={onClick}>
+    data-preview-visit-id={item.id} data-visit-category={timelineTypeKey(item.type)} data-dragging={isDragging || undefined} onClick={onClick}>
     <span className="time-block" ref={setActivatorNodeRef} data-drag-handle={disabled ? undefined : "true"}
       onPointerDown={listeners?.onPointerDown}>{time}</span>
     {children}

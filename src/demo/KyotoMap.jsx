@@ -42,7 +42,9 @@ function CityPlan({ route }) {
         <path d="M0 0H64V45H0Z M16 0V45 M32 0V45 M48 0V45 M0 22H64" fill="none" stroke="white" strokeWidth="2"/>
       </pattern>
     </defs>
-    <rect width="800" height="800" fill="url(#city-block)"/>
+    {/* Continue the map beneath the board in the same coordinate space. */}
+    <rect x="-1600" width="2400" height="800" fill="url(#city-block)"/>
+    <path fill="#dce9d5" d="M-360 68H-252L-210 119H-344Z M-189 367H-115L-92 449H-212Z M-441 557H-316L-286 633H-391Z"/>
     <path fill="#dce9d5" d="M420 0H800V800H360L406 725L387 649L425 590L407 553L460 509L418 458L452 424L405 385L429 350L400 324L431 280L411 221L450 177L420 115Z"/>
     <path fill="#cde2cb" d="M485 0H800V228L746 262L671 231L609 291L563 263L506 277L468 198L497 151L461 96Z M465 800L497 698L457 654L481 591L515 560L581 620L558 708L594 800Z"/>
     <path fill="url(#lanes)" d="M559 359L638 320L665 359L800 320V800H615L626 631L582 587L608 493Z"/>
@@ -56,7 +58,7 @@ function CityPlan({ route }) {
     <path fill="none" stroke="#add7e4" strokeWidth="13" d="M301 -10Q301 96 340 154L331 264L330 370Q319 435 304 478L290 598Q255 688 138 810 M340 154L396 44L413 -5"/>
     <path fill="none" stroke="#b4dce6" strokeWidth="6" d="M-10 195Q64 310 30 455T68 699L55 809 M425 227L390 320L349 343L332 340"/>
     <g fill="none" strokeLinecap="round" strokeLinejoin="round">
-      <path id="main-streets" d="M0 119H420 M0 252H439 M0 325H362L400 308L454 327L519 388L624 373L800 440 M0 367H405 M0 430H413L470 485L607 479L800 446 M0 563H384 M0 625H339 M84 0V505L60 800 M183 0V800 M209 0V522 M293 0V391L269 566V800 M382 0L373 155L374 365L348 495L319 628L278 800" stroke="#e2dfd4" strokeWidth="9"/>
+      <path id="main-streets" d="M-1600 119H420 M-1600 252H439 M-1600 325H362L400 308L454 327L519 388L624 373L800 440 M-1600 367H405 M-1600 430H413L470 485L607 479L800 446 M-1600 563H384 M-1600 625H339 M84 0V505L60 800 M183 0V800 M209 0V522 M293 0V391L269 566V800 M382 0L373 155L374 365L348 495L319 628L278 800" stroke="#e2dfd4" strokeWidth="9"/>
       <use href="#main-streets" stroke="#fffdf8" strokeWidth="6"/>
       <path id="railway" d="M-10 531L106 515H252Q305 509 327 486L412 421L572 400L687 407L802 361 M225 515L237 800" stroke="#c7c6bf" strokeWidth="5"/>
       <use href="#railway" stroke="white" strokeDasharray="6 5" strokeWidth="2"/>

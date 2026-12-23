@@ -33,7 +33,7 @@ import { isLockedByAnotherUser } from "../../lib/editLocks.js";
 import { buildGoogleMapsDirectionsUrl } from "../../lib/googleMapsNavigation.js";
 import { isTransportationCard, transportPairKey } from "../../lib/timelineTransportationRoles.js";
 import { buildTransportPairState, transportPairNeedsReview } from "../../lib/timelineTransportPairs.js";
-import { timelineTypeLabels as typeLabels } from "../../lib/timelineTypeStyles.js";
+import { timelineTypeKey, timelineTypeLabels as typeLabels } from "../../lib/timelineTypeStyles.js";
 import { transportCardTitle } from "../../lib/timelineTransportCategories.js";
 import TransportCategoryIcon from "./TransportCategoryIcon.jsx";
 import TimelineVisitIcon from "./TimelineVisitIcon.jsx";
@@ -1025,6 +1025,7 @@ export function ItineraryTimeline({
               data-remote-selection-label={remoteSelection?.userName || undefined}
               data-timeline-item-id={item.id}
               data-timing={isTimedVisit(item) ? "timed" : "untimed"}
+              data-visit-category={timelineTypeKey(displayItem.type)}
               style={isForeignDragSource ? foreignDragStyle : remoteSelectionStyle}
               title={hasBlockingTimelineEditor ? "請先儲存或放棄目前編輯，再重排行程" : undefined}
               onClick={() => {
@@ -1032,7 +1033,10 @@ export function ItineraryTimeline({
                 focusOrToggleTimelineCard(item);
               }}
             >
-              <span className="destination-sequence-badge">{index + 1}</span>
+              <span className="destination-sequence-badge">
+                <span className="destination-sequence-desktop">{String(index + 1).padStart(2, "0")}</span>
+                <span className="destination-sequence-mobile">{index + 1}</span>
+              </span>
               <TimelineVisitIcon type={displayItem.type} />
               <TimelineDragHandle className="time-block">
                 <span>{isTimedVisit(item) ? formatTimeDisplay(item.start_time) : "--:--"}</span>

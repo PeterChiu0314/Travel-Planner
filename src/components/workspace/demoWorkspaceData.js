@@ -2,13 +2,12 @@ import { dateToInputValue } from "../../lib/displayFormat.js";
 import { tripDays } from "../../lib/timelineTime.js";
 
 // Local preview fixtures only. The Formal container continues to own persisted data.
-export function createDemoStays(trip, { showDayBoardExamples = false } = {}) {
+export function createDemoStays(trip) {
   const days = tripDays(trip);
   const moveDay = days[2];
   const moveDate = moveDay ? dateToInputValue(moveDay) : trip.end_date;
   return [
     { id: "demo-stay-1", itinerary_stay_links: [
-      ...(showDayBoardExamples ? [{ itinerary_item_id: "3e18b6cf-93df-4132-ad9d-b70870080f31" }] : []),
       { itinerary_item_id: "c0624f5f-2a47-4187-94ce-358d05f7c1b3" },
       { itinerary_item_id: "a633aa05-d1e7-4027-a046-5674108c6040" },
       { itinerary_item_id: "3e62a2fc-244b-4774-8b9d-f0f45cf32ac5" },

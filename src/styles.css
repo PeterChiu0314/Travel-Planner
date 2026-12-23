@@ -7782,3 +7782,32 @@ textarea {
   font-size: 13px;
   color: var(--muted);
 }
+
+@media (min-width: 961px) {
+  .app-shell-workspace .sidebar {
+    background: var(--color-bg);
+    border-right: 1px solid #e4e8e6;
+    box-shadow: none;
+  }
+
+  .app-shell-workspace .sidebar .section-nav-button:not(.active) .section-nav-icon,
+  .app-shell-workspace .sidebar .trip-card:not(.active) {
+    border-color: transparent;
+    background: none;
+    box-shadow: none;
+  }
+
+  .app-shell-workspace .sidebar .section-nav-button.active,
+  .app-shell-workspace .sidebar .trip-card.active {
+    border-color: transparent;
+    box-shadow: none;
+  }
+
+  .app-shell-workspace .sidebar .section-nav-button.active {
+    background: #dcebe4;
+    color: #204f43;
+  }
+
+  .app-shell-workspace .sidebar .trip-card { border-radius: 10px; }
+  .app-shell-workspace .sidebar .trip-card.active { background: #ebf0ed; }
+}

@@ -91,7 +91,7 @@ export function DemoApp({ initialSection }) {
     return () => window.clearInterval(timer);
   }, []);
   const [demoSupportByTrip, setDemoSupportByTrip] = useState(() => Object.fromEntries(demoTrips.map((trip, index) => [trip.id, {
-    accommodations: index === 0 ? createDemoStays(trip, { showDayBoardExamples }) : [],
+    accommodations: index === 0 ? createDemoStays(trip) : [],
     todoItems: index === 0 ? createDemoTodos(trip) : [],
     guideItems: index === 0 ? createDemoGuides() : [],
     luggageItems: index === 0 ? createDemoLuggageItems(trip.id) : [],

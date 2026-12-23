@@ -741,7 +741,7 @@ test("Phase 5.8 Timeline cards stage focus before expansion and reset across mar
   const markers = page.locator(".static-map-marker");
   expect(await markers.count()).toBeGreaterThan(1);
   const marker = markers.nth(1);
-  const markerLabel = await marker.locator(".static-map-marker-label").innerText();
+  const markerLabel = await marker.getAttribute("aria-label");
   await marker.evaluate((button) => button.click());
   await expect(marker).toHaveClass(/\bfocused\b/);
   await expect(firstVisit).not.toHaveClass(/focused/);
@@ -999,13 +999,13 @@ test("alternative switch preserves slot order, time, transports, and Fixed prote
   await expect(slot.getByRole("button", { name: "切換原行程與備案" })).toBeVisible();
   await slot.getByRole("button", { name: "切換原行程與備案" }).click();
   await expect(slot.getByRole("heading", { name: "備案停車場" })).toBeVisible();
-  await expect(slot.locator(".destination-sequence-badge")).toHaveText(originalSequence);
+  await expect(slot.locator(".destination-sequence-badge")).toHaveText(originalSequence, { useInnerText: true });
   expect(await slot.locator(".time-block").innerText()).toBe(originalTime);
   await expect(page.locator(".timeline-day-column.active .transport-card")).toHaveText(originalTransports);
 
   await slot.getByRole("button", { name: "切換原行程與備案" }).click();
   await expect(slot.getByRole("heading", { name: "平安出國停車場" })).toBeVisible();
-  await expect(slot.locator(".destination-sequence-badge")).toHaveText(originalSequence);
+  await expect(slot.locator(".destination-sequence-badge")).toHaveText(originalSequence, { useInnerText: true });
   expect(await slot.locator(".time-block").innerText()).toBe(originalTime);
 
   await slot.getByTitle("鎖定").click();
