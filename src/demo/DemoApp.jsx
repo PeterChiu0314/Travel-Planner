@@ -615,6 +615,7 @@ export function DemoApp({ initialSection }) {
                     {...demoMapPointPicker}
                     headingEyebrow="路線"
                     mode="demo"
+                    enableDayBoardPreviewMap={showDayBoardExamples}
                     viewportKey={`demo-day:${activeDay}`}
                     onFocusItem={setFocusedItemId}
                   />

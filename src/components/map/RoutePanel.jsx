@@ -17,6 +17,7 @@ export default function RoutePanel({
   mapPointPickFeedback = "",
   previewMapPoint = null,
   mode = "formal",
+  enableDayBoardPreviewMap = false,
   routeOverridePointsBySegment = {},
   routeOverrideSaveError = "",
   routeEditCollaboration = {},
@@ -73,6 +74,7 @@ export default function RoutePanel({
         markers={stops}
         focusedMapState={focusedMapState}
         mode={mode}
+        enableDayBoardPreviewMap={enableDayBoardPreviewMap}
         viewportKey={viewportKey}
         missingMapPointCount={missingMapPointCount}
         canPickMapPoint={canPickMapPoint}
