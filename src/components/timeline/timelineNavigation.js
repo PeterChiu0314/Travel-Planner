@@ -74,8 +74,8 @@ export function useDayBoardNavigation(activeDay, isEnabled) {
 
 const timelineMapTransitionMs = 220;
 
-export function useTimelineMapTransition() {
-  const [isRouteCollapsed, setIsRouteCollapsed] = useState(false);
+export function useTimelineMapTransition(initiallyCollapsed = false) {
+  const [isRouteCollapsed, setIsRouteCollapsed] = useState(initiallyCollapsed);
   const [isMapClosing, setIsMapClosing] = useState(false);
   const closeTimeoutRef = useRef(null);
 

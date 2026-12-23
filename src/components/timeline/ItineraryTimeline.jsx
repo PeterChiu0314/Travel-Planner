@@ -36,6 +36,7 @@ import { buildTransportPairState, transportPairNeedsReview } from "../../lib/tim
 import { timelineTypeLabels as typeLabels } from "../../lib/timelineTypeStyles.js";
 import { transportCardTitle } from "../../lib/timelineTransportCategories.js";
 import TransportCategoryIcon from "./TransportCategoryIcon.jsx";
+import TimelineVisitIcon from "./TimelineVisitIcon.jsx";
 import { isTimedVisit } from "../../lib/timelineUntimedOrdering.js";
 import { BodyPortal } from "../FormControls.jsx";
 import { timelineCollaboratorColorKey } from "./timelinePresence.js";
@@ -728,6 +729,7 @@ export function ItineraryTimeline({
         }}
       >
         <Repeat2 aria-hidden="true" />
+        <span className="day-board-flip-label">{alternative ? "切換備案" : "尚無備案"}</span>
       </button>
     ) : null;
     return (
@@ -1032,6 +1034,7 @@ export function ItineraryTimeline({
               }}
             >
               <span className="destination-sequence-badge">{index + 1}</span>
+              <TimelineVisitIcon destination={destination} type={displayItem.type} />
               <TimelineDragHandle className="time-block">
                 <span>{isTimedVisit(item) ? formatTimeDisplay(item.start_time) : "--:--"}</span>
                 <span className="time-connector" aria-hidden="true" />

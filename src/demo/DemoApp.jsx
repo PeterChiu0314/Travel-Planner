@@ -54,6 +54,7 @@ import { createDemoTimelineCommands } from "./timelineCommands.js";
 import { useDemoLuggage } from "./useDemoLuggage.js";
 
 export function DemoApp({ initialSection }) {
+  const [showDayBoardExamples] = useState(() => new URLSearchParams(window.location.search).has("dayBoardPreview"));
   const { ask: askDemo, dialog: demoDialog } = useSiteDialog();
   const [activeSection, setActiveSection] = useState(initialSection || "timeline");
   const [activeDay, setActiveDay] = useState(0);
@@ -64,7 +65,14 @@ export function DemoApp({ initialSection }) {
   const isDemoSidebarCollapsed = sidebarCollapsed || Boolean(closeLibrary);
   const [isDemoSidebarTripMenuOpen, setIsDemoSidebarTripMenuOpen] = useState(false);
   const [timelineItems, setTimelineItems] = useState(() => createDemoTimelineItems());
-  const [timelineAlternatives, setTimelineAlternatives] = useState([]);
+  const [timelineAlternatives, setTimelineAlternatives] = useState(() => showDayBoardExamples ? [{
+    id: "demo-yasaka-alternative",
+    itinerary_item_id: "b8a9924a-1337-4b3f-8089-1d9b035f363f",
+    title: "祇園花見小路",
+    location_name: "祇園花見小路",
+    description: "沿花見小路散步，晚餐在祇園附近。",
+    type: "attraction",
+  }] : []);
   const demoExpenseItems = useRef(timelineItems); demoExpenseItems.current = timelineItems;
   const demoStayRecords = useRef({});
   const hasStayLink = (tripId, expenseId) => demoStayRecords.current[tripId]?.accommodations.some(stay =>
@@ -83,7 +91,7 @@ export function DemoApp({ initialSection }) {
     return () => window.clearInterval(timer);
   }, []);
   const [demoSupportByTrip, setDemoSupportByTrip] = useState(() => Object.fromEntries(demoTrips.map((trip, index) => [trip.id, {
-    accommodations: index === 0 ? createDemoStays(trip) : [],
+    accommodations: index === 0 ? createDemoStays(trip, { showDayBoardExamples }) : [],
     todoItems: index === 0 ? createDemoTodos(trip) : [],
     guideItems: index === 0 ? createDemoGuides() : [],
     luggageItems: index === 0 ? createDemoLuggageItems(trip.id) : [],
@@ -174,7 +182,7 @@ export function DemoApp({ initialSection }) {
     }
   }
   const [focusedItemId, setFocusedItemId] = useState(null);
-  const { isMapClosing, isRouteCollapsed, isRouteLayoutCollapsed, toggleRouteMap } = useTimelineMapTransition();
+  const { isMapClosing, isRouteCollapsed, isRouteLayoutCollapsed, toggleRouteMap } = useTimelineMapTransition(showDayBoardExamples);
   const [demoPoint, setDemoPoint] = useState(null);
   useEffect(() => setDemoPoint(null), [activeDay, demoActiveTrip.id, activeSection]);
   const demoMapPointPicker = {

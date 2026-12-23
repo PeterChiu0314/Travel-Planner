@@ -8,6 +8,7 @@ import { transportPairKey } from "../../lib/timelineTransportationRoles.js";
 import { timelineTypeColors as typeColors, timelineTypeLabels as typeLabels } from "../../lib/timelineTypeStyles.js";
 import { buildTimelineVisitDisplayOrder, isTimedVisit } from "../../lib/timelineUntimedOrdering.js";
 import TransportCategoryIcon from "./TransportCategoryIcon.jsx";
+import TimelineVisitIcon from "./TimelineVisitIcon.jsx";
 
 export default function MultiDayTimelineColumns({
   activeDay,
@@ -88,6 +89,7 @@ export default function MultiDayTimelineColumns({
                       onFocusItem(item.id);
                     }}
                   >
+                    <TimelineVisitIcon destination={destination} type={item.type} />
                     <span className="timeline-preview-content">
                       <strong>{destination}</strong>
                       {secondaryText ? <em>{secondaryText}</em> : null}
