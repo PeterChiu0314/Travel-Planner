@@ -971,8 +971,8 @@ export function ItineraryTimeline({
                 <span className="pill visit-category-label" style={{ background: `${typeColors[displayItem.type]}22`, color: typeColors[displayItem.type] }}>
                   {typeLabels[displayItem.type]}
                 </span>
-                {displayCost > 0 && <span className="pill">{formatMoney(displayCost)}</span>}
-                {alternative && <span className="pill">備案</span>}
+                {displayCost > 0 && <span className="pill visit-meta-cost">{formatMoney(displayCost)}</span>}
+                {alternative && <span className="pill visit-meta-alternative"><Files size={13} aria-hidden="true" />備案</span>}
                 {stay && <StayReferenceTag stay={stay} onView={onViewStay} summary />}
               </div>
             );
@@ -1061,7 +1061,7 @@ export function ItineraryTimeline({
                 )}
                 {!stay && itemMeta}
               </div>
-              {(!stay || isExpanded) && <div className="item-actions">
+              <div className="item-actions">
                 {isTimedVisit(item) && (!isAlternativeFace || isItemFixed) ? (
                   <button
                     className="mini-button lock-button"
@@ -1122,7 +1122,7 @@ export function ItineraryTimeline({
                     <Trash2 aria-hidden="true" />
                   </button>
                 ) : null}
-              </div>}
+              </div>
               {stay && itemMeta}
               {isExpanded ? (
                 <div className="item-expanded-content">

@@ -1,3 +1,4 @@
+import { Files } from "lucide-react";
 import { PreviewDragContext, PreviewVisit } from "./useCrossDayDrag.jsx";
 import { Fragment, useContext } from "react";
 import { timelineCardSelectionColor } from "../../lib/collaboratorColors.js";
@@ -102,8 +103,8 @@ export default function MultiDayTimelineColumns({
                             {typeLabels[item.type]}
                           </span>
                         ) : null}
-                        {displayCost > 0 ? <span className="pill">{formatMoney(displayCost)}</span> : null}
-                        {hasAlternative ? <span className="pill">備案</span> : null}
+                        {displayCost > 0 ? <span className="pill visit-meta-cost">{formatMoney(displayCost)}</span> : null}
+                        {hasAlternative ? <span className="pill visit-meta-alternative"><Files size={13} aria-hidden="true" />備案</span> : null}
                       </span>
                     </span>
                   </PreviewVisit>

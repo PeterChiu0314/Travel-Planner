@@ -2,7 +2,6 @@ import { categoryIcons } from "../../features/savedPlaces/categoryIcons.js";
 import {
   timelineTypeKey,
   timelineTypeLabels,
-  timelineTypeMarkerFillColor,
   timelineTypeMarkerTextColor,
 } from "../../lib/timelineTypeStyles.js";
 
@@ -12,7 +11,7 @@ export default function TimelineVisitIcon({ type }) {
   return (
     <span
       className="timeline-visit-icon"
-      style={{ backgroundColor: timelineTypeMarkerFillColor(type), color: timelineTypeMarkerTextColor(type) }}
+      style={{ color: timelineTypeMarkerTextColor(type) }}
       role="img"
       aria-label={timelineTypeLabels[key]}
     >

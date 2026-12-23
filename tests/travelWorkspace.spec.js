@@ -90,7 +90,8 @@ test("Timeline quick create preserves empty dates and opens both referenced reco
   await expect(expandedStay).toHaveText(stayName);
   await hotel.getByRole("button", { name: "京都山科山樂酒店", exact: true }).click();
   await expect(expandedStay).toHaveCount(0);
-  await expect(hotel.getByTitle("編輯", { exact: true })).toHaveCount(0);
+  await expect(hotel.getByTitle("編輯", { exact: true })).toBeVisible();
+  await expect(hotel.getByTitle("刪除", { exact: true })).toBeVisible();
   const stayTag = hotel.getByRole("button", { name: `查看住宿：${stayName}` });
   await expect(stayTag.locator("span")).toHaveCSS("text-overflow", "ellipsis");
   expect(await stayTag.locator("span").evaluate(label => label.scrollWidth > label.clientWidth)).toBe(true);

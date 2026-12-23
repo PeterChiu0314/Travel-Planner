@@ -1,7 +1,7 @@
 :root {
   color-scheme: light;
-  --color-bg: #fcfbf7;
-  --color-surface: #fcfbf7;
+  --color-bg: #fff;
+  --color-surface: #fff;
   --color-surface-subtle: #eeece5;
   --color-primary: #325248;
   --color-primary-hover: #436b5e;
@@ -63,10 +63,7 @@
 body {
   margin: 0;
   min-height: 100vh;
-  background:
-    linear-gradient(135deg, color-mix(in srgb, var(--color-primary) 11%, transparent), transparent 34%),
-    linear-gradient(225deg, color-mix(in srgb, var(--color-accent) 9%, transparent), transparent 32%),
-    var(--paper);
+  background: var(--paper);
   color: var(--ink);
   font-family:
     Inter, "Noto Sans TC", "Microsoft JhengHei", system-ui, -apple-system,
