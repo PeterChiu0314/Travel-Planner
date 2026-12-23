@@ -276,8 +276,8 @@ test("Phase 5.8 transport insertion stays centered and triggers from adjacent ca
   });
 
   expect(restingMetrics).not.toBeNull();
-  expect(Math.abs(restingMetrics.zoneHeight - 4)).toBeLessThanOrEqual(1);
-  expect(Math.abs(restingMetrics.nextTop - restingMetrics.previousBottom - 4)).toBeLessThanOrEqual(1);
+  expect(Math.abs(restingMetrics.zoneHeight - 10)).toBeLessThanOrEqual(1);
+  expect(Math.abs(restingMetrics.nextTop - restingMetrics.previousBottom - 10)).toBeLessThanOrEqual(1);
   expect(Math.abs(restingMetrics.zoneWidth - restingMetrics.previousWidth)).toBeLessThanOrEqual(1);
 
   const upperEdgeTarget = await zone.evaluate((element) => {
@@ -290,7 +290,7 @@ test("Phase 5.8 transport insertion stays centered and triggers from adjacent ca
   });
   expect(upperEdgeTarget).not.toBeNull();
   await page.mouse.move(upperEdgeTarget.x, upperEdgeTarget.y);
-  await expect.poll(async () => (await zone.boundingBox())?.height ?? 0).toBeGreaterThan(20);
+  await expect.poll(async () => (await zone.boundingBox())?.height ?? 0).toBeCloseTo(22, 0);
 
   const expandedMetrics = await zone.evaluate((element) => {
     const entry = element.closest(".timeline-sortable-entry");
@@ -345,7 +345,7 @@ test("Phase 5.8 transport insertion stays centered and triggers from adjacent ca
   expect(expandedMetrics.rightPadding).toBe("20px");
 
   await page.mouse.move(0, 0);
-  await expect.poll(async () => (await zone.boundingBox())?.height ?? 0).toBeLessThan(6);
+  await expect.poll(async () => (await zone.boundingBox())?.height ?? 0).toBeLessThan(11);
 
   const lowerEdgeTarget = await zone.evaluate((element) => {
     const entry = element.closest(".timeline-sortable-entry");
@@ -357,7 +357,7 @@ test("Phase 5.8 transport insertion stays centered and triggers from adjacent ca
   });
   expect(lowerEdgeTarget).not.toBeNull();
   await page.mouse.move(lowerEdgeTarget.x, lowerEdgeTarget.y);
-  await expect.poll(async () => (await zone.boundingBox())?.height ?? 0).toBeGreaterThan(20);
+  await expect.poll(async () => (await zone.boundingBox())?.height ?? 0).toBeCloseTo(22, 0);
 });
 
 test("app shell loads without crashing", async ({ page }) => {

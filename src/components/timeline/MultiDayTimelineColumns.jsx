@@ -89,14 +89,14 @@ export default function MultiDayTimelineColumns({
                       onFocusItem(item.id);
                     }}
                   >
-                    <TimelineVisitIcon destination={destination} type={item.type} />
+                    <TimelineVisitIcon type={item.type} />
                     <span className="timeline-preview-content">
                       <strong>{destination}</strong>
                       {secondaryText ? <em>{secondaryText}</em> : null}
                       <span className="timeline-preview-meta">
                         {typeLabels[item.type] ? (
                           <span
-                            className="pill"
+                            className="pill visit-category-label"
                             style={{ background: `${typeColors[item.type]}22`, color: typeColors[item.type] }}
                           >
                             {typeLabels[item.type]}

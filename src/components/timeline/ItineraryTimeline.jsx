@@ -729,7 +729,6 @@ export function ItineraryTimeline({
         }}
       >
         <Repeat2 aria-hidden="true" />
-        <span className="day-board-flip-label">{alternative ? "切換備案" : "尚無備案"}</span>
       </button>
     ) : null;
     return (
@@ -969,7 +968,7 @@ export function ItineraryTimeline({
             const displayCost = (budgetsByItem[item.id] || []).length ? linkedBudgetTotal : Number(displayItem.cost || 0);
             const itemMeta = (
               <div className="item-meta">
-                <span className="pill" style={{ background: `${typeColors[displayItem.type]}22`, color: typeColors[displayItem.type] }}>
+                <span className="pill visit-category-label" style={{ background: `${typeColors[displayItem.type]}22`, color: typeColors[displayItem.type] }}>
                   {typeLabels[displayItem.type]}
                 </span>
                 {displayCost > 0 && <span className="pill">{formatMoney(displayCost)}</span>}
@@ -1034,7 +1033,7 @@ export function ItineraryTimeline({
               }}
             >
               <span className="destination-sequence-badge">{index + 1}</span>
-              <TimelineVisitIcon destination={destination} type={displayItem.type} />
+              <TimelineVisitIcon type={displayItem.type} />
               <TimelineDragHandle className="time-block">
                 <span>{isTimedVisit(item) ? formatTimeDisplay(item.start_time) : "--:--"}</span>
                 <span className="time-connector" aria-hidden="true" />
