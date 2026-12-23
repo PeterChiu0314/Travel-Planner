@@ -30,7 +30,6 @@ export default function MapPanel({
   providerId,
   enableRealMap = true,
   mode = "formal",
-  enableDayBoardPreviewMap = false,
   viewportKey = "default",
   missingMapPointCount = 0,
   canPickMapPoint = false,
@@ -59,16 +58,12 @@ export default function MapPanel({
   const envProviderId = import.meta.env?.VITE_MAP_PROVIDER || DEFAULT_MAP_PROVIDER_ID;
   const apiKey = import.meta.env?.VITE_GOOGLE_MAPS_API_KEY || "";
   const placesEnabled = import.meta.env?.VITE_GOOGLE_MAPS_PLACES_ENABLED || "";
-  const previewApiKey = mode === "demo" && enableDayBoardPreviewMap
-    ? import.meta.env?.VITE_DAY_BOARD_PREVIEW_GOOGLE_MAPS_KEY?.trim()
-    : "";
   const providerConfig = getMapProviderConfig({
-    providerId: previewApiKey ? "google" : providerId || envProviderId,
+    providerId: providerId || envProviderId,
     enableRealMap,
     mode,
-    apiKey: previewApiKey || apiKey,
+    apiKey,
     placesEnabled,
-    enableDemoPreviewMap: Boolean(previewApiKey),
   });
   const adapterInput = buildMapProviderAdapterInput({ markers, focusedMapState, onFocusItem });
   const [GoogleProvider, setGoogleProvider] = useState(null);

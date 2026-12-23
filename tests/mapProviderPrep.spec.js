@@ -157,28 +157,6 @@ test("Phase 5.1a forces Demo map provider config to static", () => {
   });
 });
 
-test("Day Board Demo preview can use Google Maps without enabling Places", () => {
-  const options = {
-    mode: "demo",
-    providerId: MAP_PROVIDER_IDS.GOOGLE,
-    enableRealMap: true,
-    enableDemoPreviewMap: true,
-    placesEnabled: "true",
-  };
-
-  expect(getMapProviderConfig({ ...options, apiKey: "preview-key" })).toMatchObject({
-    mode: "demo",
-    providerId: MAP_PROVIDER_IDS.GOOGLE,
-    canLoadRealMap: true,
-    placesEnabled: false,
-    placesLibraries: [],
-  });
-  expect(getMapProviderConfig(options)).toMatchObject({
-    providerId: MAP_PROVIDER_IDS.STATIC,
-    canLoadRealMap: false,
-  });
-});
-
 test("Phase 5.1b keeps Formal Google provider behind API key availability", () => {
   expect(
     getMapProviderConfig({

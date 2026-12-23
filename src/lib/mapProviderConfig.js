@@ -14,8 +14,8 @@ function normalizeText(value) {
 export function getMapProviderConfig(options = {}) {
   const mode = normalizeText(options.mode) === "demo" ? "demo" : "formal";
   const apiKey = typeof options.apiKey === "string" ? options.apiKey.trim() : "";
-  const requestedPlacesEnabled = mode === "formal" && isPlacesEnvEnabled(options.placesEnabled);
-  if (mode === "demo" && !(options.enableDemoPreviewMap === true && apiKey)) {
+  const requestedPlacesEnabled = isPlacesEnvEnabled(options.placesEnabled);
+  if (mode === "demo") {
     return {
       mode,
       providerId: MAP_PROVIDER_IDS.STATIC,
