@@ -2717,6 +2717,7 @@ textarea {
 .timeline-workbench {
   --timeline-dayboard-width: clamp(380px, calc(30% + 6px), 550px);
   --timeline-dayboard-glass-background: var(--map-glass-bg-fallback);
+  --timeline-dayboard-glass-filter: blur(var(--map-glass-blur)) saturate(var(--map-glass-saturation));
   --timeline-dayboard-glass-border: 1px solid var(--map-glass-border);
   --timeline-dayboard-glass-shadow: 6px 0 18px rgba(36, 43, 38, 0.07);
   --timeline-map-transition-duration: 220ms;
@@ -2847,8 +2848,8 @@ textarea {
 
   .timeline-workbench:not(.route-collapsed)::before,
   .timeline-workbench .itinerary-panel::before {
-    -webkit-backdrop-filter: blur(var(--map-glass-blur)) saturate(var(--map-glass-saturation));
-    backdrop-filter: blur(var(--map-glass-blur)) saturate(var(--map-glass-saturation));
+    -webkit-backdrop-filter: var(--timeline-dayboard-glass-filter);
+    backdrop-filter: var(--timeline-dayboard-glass-filter);
   }
 
   .timeline-workbench .itinerary-panel::before {

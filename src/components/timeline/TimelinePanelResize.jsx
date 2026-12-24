@@ -6,6 +6,9 @@ const compactDesktopMax = 1100;
 const panelMin = 320;
 const panelMax = 440;
 const mapSpace = 480;
+const collapseDistance = 56;
+const mapRevealDuration = 320;
+const openDragDistance = 6;
 
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
@@ -37,11 +40,18 @@ export function useTimelinePanelResize(multiDay) {
   const [viewport, setViewport] = useState(() => window.innerWidth);
   const [saved, setSaved] = useState(readWidth);
   const [draft, setDraft] = useState(null);
+  const [mapCollapsed, setMapCollapsed] = useState(false);
+  const [revealing, setRevealing] = useState(false);
+  const [closing, setClosing] = useState(null);
+  const [collapsePending, setCollapsePending] = useState(false);
+  const [collapsePull, setCollapsePull] = useState(0);
   const drag = useRef(null);
   const { defaultWidth, widthLimit } = desktopLayout(viewport);
   const max = Math.round(widthLimit);
   const width = Math.min(max, draft ?? saved ?? defaultWidth);
-  const min = Math.min(panelMin, width);
+  const min = Math.min(panelMin, max, saved ?? defaultWidth);
+  const collapsed = !multiDay && mapCollapsed && viewport >= desktopMin;
+  const panelHidden = collapsed && draft === null && !closing;
 
   useEffect(() => {
     function updateViewport() {
@@ -50,6 +60,23 @@ export function useTimelinePanelResize(multiDay) {
     window.addEventListener("resize", updateViewport);
     return () => window.removeEventListener("resize", updateViewport);
   }, []);
+
+  useEffect(() => {
+    if (!revealing && !closing) return;
+    const timer = window.setTimeout(() => {
+      setRevealing(false);
+      setClosing(null);
+    }, mapRevealDuration + 32);
+    return () => window.clearTimeout(timer);
+  }, [revealing, closing]);
+
+  function closeMapPanel(fromWidth, pull = 0) {
+    setRevealing(false);
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setClosing({ width: fromWidth, pull });
+    }
+    setMapCollapsed(true);
+  }
 
   function save(nextWidth) {
     setSaved(nextWidth);
@@ -65,31 +92,82 @@ export function useTimelinePanelResize(multiDay) {
     if (gesture?.pointerId !== event.pointerId) return;
     drag.current = null;
     setDraft(null);
-    if (commit && gesture.width !== gesture.startWidth) save(gesture.width);
+    setCollapsePending(false);
+    setCollapsePull(0);
+    if (!commit) return;
+    const tappedGrip = gesture.onGrip && !gesture.moved &&
+      Math.hypot(event.clientX - gesture.startX, event.clientY - gesture.startY) < openDragDistance;
+    if (gesture.startedCollapsed) {
+      if (gesture.width === null && !tappedGrip) return;
+      if (gesture.width !== null) save(Math.max(min, gesture.width));
+      setRevealing(tappedGrip);
+      setMapCollapsed(false);
+    } else if (gesture.collapsePending || tappedGrip) {
+      closeMapPanel(gesture.width, gesture.collapsePull);
+    } else if (gesture.width !== gesture.startWidth) {
+      save(gesture.width);
+    }
   }
 
+  const pull = multiDay ? 0 : closing?.pull ?? collapsePull;
+  const baseWidth = !multiDay && closing ? closing.width : width;
+  const visibleWidth = Math.max(0, baseWidth - pull);
+  const openingByDrag = collapsed && draft !== null;
+  const fadeWidth = Math.max(1, (openingByDrag ? min : baseWidth) - collapseDistance);
+  const sliding = !multiDay && (closing || revealing);
   const style = viewport < desktopMin ? undefined : {
-    "--timeline-shared-panel-width": `${width}px`,
+    "--timeline-shared-panel-width": `${visibleWidth}px`,
+    ...(sliding && {
+      "--timeline-map-reveal": `${closing ? "timeline-map-hide" : "timeline-map-reveal"} ${mapRevealDuration}ms cubic-bezier(.22, .82, .28, 1) both`,
+    }),
+    ...((sliding || pull > 0) && { "--timeline-collapse-content-width": `${baseWidth}px` }),
+    ...((pull > 0 || openingByDrag) && {
+      "--timeline-collapse-opacity": clamp(visibleWidth / fadeWidth, 0, 1),
+    }),
   };
-  const handle = viewport >= desktopMin && max > min ? {
-    label: multiDay ? "調整多日行程欄寬" : "調整地圖旁行程欄寬",
-    width,
-    min: Math.min(min, width),
+  const handle = viewport >= desktopMin && (multiDay ? max > min : max > 0) ? {
+    multiDay,
+    panelHidden,
+    collapsePending: !multiDay && collapsePending,
+    label: multiDay ? "調整多日行程欄寬" : panelHidden ? "展開行程面板" : "調整地圖旁行程欄寬",
+    width: panelHidden ? 0 : width,
+    min: collapsed ? 0 : min,
     max,
     onPointerDown(event) {
-      if (event.button !== 0 || drag.current) return;
+      if (event.button !== 0 || drag.current || (!multiDay && closing)) return;
       event.stopPropagation();
       event.preventDefault();
+      setRevealing(false);
       event.currentTarget.setPointerCapture(event.pointerId);
-      drag.current = { pointerId: event.pointerId, startX: event.clientX, startWidth: width, width };
-      setDraft(width);
+      const board = !multiDay && event.currentTarget.parentElement.getBoundingClientRect();
+      drag.current = {
+        pointerId: event.pointerId, startX: event.clientX, startY: event.clientY,
+        startWidth: width, startedCollapsed: panelHidden,
+        width: panelHidden ? null : width, moved: false, collapsePending: false, collapsePull: 0,
+        onGrip: board && Math.abs(event.clientY - (board.y + board.height / 2)) <= 57.5,
+      };
+      if (!panelHidden) setDraft(width);
     },
     onPointerMove(event) {
       const gesture = drag.current;
-      if (gesture?.pointerId !== event.pointerId || (event.clientX === gesture.startX && gesture.width === gesture.startWidth)) return;
-      const next = clamp(Math.round(gesture.startWidth + event.clientX - gesture.startX), min, max);
-      const snapPoints = [panelMin, 400, panelMax];
-      const snap = snapPoints.find(point => point >= min && point <= max && Math.abs(point - next) <= 5);
+      if (gesture?.pointerId !== event.pointerId) return;
+      const dx = event.clientX - gesture.startX;
+      gesture.moved ||= Math.hypot(dx, event.clientY - gesture.startY) >= openDragDistance;
+      if (gesture.startedCollapsed && dx < openDragDistance) {
+        gesture.width = null;
+        setDraft(null);
+        return;
+      }
+      if (!gesture.moved && dx === 0) return;
+      const requested = gesture.startedCollapsed ? dx : gesture.startWidth + dx;
+      const pull = !multiDay && !gesture.startedCollapsed ? Math.max(0, min - requested) : 0;
+      gesture.collapsePull = pull;
+      gesture.collapsePending = pull >= collapseDistance;
+      setCollapsePull(pull);
+      setCollapsePending(gesture.collapsePending);
+      const next = clamp(Math.round(requested), gesture.startedCollapsed ? 0 : min, max);
+      const snapPoints = [panelMin, 380, panelMax];
+      const snap = snapPoints.find(point => point >= min && point <= max && Math.abs(point - next) <= 10);
       gesture.width = snap ?? next;
       setDraft(gesture.width);
     },
@@ -98,10 +176,22 @@ export function useTimelinePanelResize(multiDay) {
     onLostPointerCapture(event) { endDrag(event, false); },
     onDoubleClick(event) {
       event.stopPropagation();
-      save(null);
+      if (multiDay) save(null);
     },
     onKeyDown(event) {
       event.stopPropagation();
+      if (!multiDay && closing) return;
+      if (!multiDay && (event.key === "Enter" || (panelHidden && event.key === "ArrowRight"))) {
+        event.preventDefault();
+        if (panelHidden) {
+          setRevealing(true);
+          setMapCollapsed(false);
+        } else {
+          closeMapPanel(width);
+        }
+        return;
+      }
+      if (panelHidden) return;
       const step = event.shiftKey ? 1 : 10;
       const values = { ArrowLeft: width - step, ArrowRight: width + step, Home: min, End: max };
       if (!Object.hasOwn(values, event.key)) return;
@@ -110,15 +200,45 @@ export function useTimelinePanelResize(multiDay) {
     },
   } : null;
 
-  return { handle, style };
+  return { handle, style, panelHidden };
 }
 
 export function TimelinePanelResizeHandle({ handle, map = false }) {
   const [isDragging, setIsDragging] = useState(false);
   const [muteHover, setMuteHover] = useState(false);
+  const separator = useRef(null);
+  const { label, width, min, max, multiDay, panelHidden, collapsePending,
+    onPointerDown, onPointerUp, onPointerCancel, onLostPointerCapture, ...events } = handle ?? {};
+  const showDrop = map && multiDay === false;
+
+  useEffect(() => {
+    if (!showDrop) return;
+    const grip = separator.current;
+    const workbench = grip.parentElement;
+    // Observe the surrounding area without covering the map or scrollbar.
+    function approach(event) {
+      if (event.pointerType === "touch" || event.buttons) return;
+      const bounds = workbench.getBoundingClientRect();
+      const dy = event.clientY - (bounds.y + bounds.height / 2);
+      const near = Math.abs(dy) < 46 &&
+        Math.hypot(event.clientX - grip.getBoundingClientRect().x - 6, dy) < 46;
+      grip.toggleAttribute("data-near", near);
+    }
+    function clear() {
+      grip.removeAttribute("data-near");
+    }
+    workbench.addEventListener("pointermove", approach, true);
+    workbench.addEventListener("pointerleave", clear);
+    workbench.addEventListener("pointerdown", clear, true);
+    return () => {
+      clear();
+      workbench.removeEventListener("pointermove", approach, true);
+      workbench.removeEventListener("pointerleave", clear);
+      workbench.removeEventListener("pointerdown", clear, true);
+    };
+  }, [showDrop]);
 
   if (!handle) return null;
-  const { label, width, min, max, onPointerDown, onPointerUp, onPointerCancel, onLostPointerCapture, ...events } = handle;
   function finishDrag() {
     setIsDragging(false);
     setMuteHover(true);
@@ -126,6 +246,7 @@ export function TimelinePanelResizeHandle({ handle, map = false }) {
   return (
     <div
       {...events}
+      ref={separator}
       className={`timeline-panel-resize${map ? " map-panel-resize" : ""}`}
       role="separator"
       aria-label={label}
@@ -133,10 +254,13 @@ export function TimelinePanelResizeHandle({ handle, map = false }) {
       aria-valuemin={min}
       aria-valuemax={max}
       aria-valuenow={width}
-      aria-valuetext={`${width} px`}
+      aria-valuetext={panelHidden ? "已收合，按 Enter 展開" : `${width} px`}
+      aria-keyshortcuts={showDrop ? "Enter" : undefined}
       tabIndex={0}
       data-dragging={isDragging || undefined}
       data-mute-hover={muteHover || undefined}
+      data-panel-hidden={panelHidden || undefined}
+      data-collapse-pending={collapsePending || undefined}
       onPointerDown={event => {
         onPointerDown(event);
         if (event.currentTarget.hasPointerCapture(event.pointerId)) {
@@ -159,7 +283,12 @@ export function TimelinePanelResizeHandle({ handle, map = false }) {
       onPointerLeave={() => setMuteHover(false)}
       onClick={event => event.stopPropagation()}
     >
-      <span className="timeline-panel-resize-value" aria-hidden="true">{width} px</span>
+      {(collapsePending || !isDragging) && (
+        <span className="timeline-panel-resize-tooltip" aria-hidden="true">
+          {panelHidden ? "點擊或向右拖曳以展開" : collapsePending ? "放開收合"
+            : showDrop ? "點擊收合，拖曳調整寬度" : "拖曳調整寬度"}
+        </span>
+      )}
     </div>
   );
 }

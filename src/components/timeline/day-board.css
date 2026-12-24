@@ -1,3 +1,19 @@
+@property --timeline-map-reveal-progress {
+  syntax: "<number>";
+  initial-value: 1;
+  inherits: true;
+}
+
+@keyframes timeline-map-reveal {
+  from { --timeline-map-reveal-progress: 0; }
+  to { --timeline-map-reveal-progress: 1; }
+}
+
+@keyframes timeline-map-hide {
+  from { --timeline-map-reveal-progress: 1; }
+  to { --timeline-map-reveal-progress: 0; }
+}
+
 @media (min-width: 961px) {
   .app-shell-workspace {
     /* Base the width on the workspace with the navigation sidebar expanded. */
@@ -5,7 +21,13 @@
   }
 
   :is(.timeline-workbench, .timeline-top-row) {
-    --timeline-dayboard-width: var(--timeline-shared-panel-width, var(--desktop-day-column-width));
+    --timeline-dayboard-width: calc(var(--timeline-shared-panel-width, var(--desktop-day-column-width)) * var(--timeline-map-reveal-progress, 1));
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    :is(.timeline-workbench, .timeline-top-row):not(.route-collapsed) {
+      animation: var(--timeline-map-reveal, none);
+    }
   }
 
   .timeline-workbench:not(.route-collapsed) .itinerary-panel {
@@ -18,6 +40,33 @@
   .timeline-workbench:not(.route-collapsed) .timeline-day-column.active {
     width: var(--timeline-dayboard-width);
     border-inline-end: 1px solid transparent;
+  }
+
+  .timeline-workbench:not(.route-collapsed):has(> .map-panel-resize[data-panel-hidden]) {
+    --timeline-dayboard-width: 0px;
+  }
+
+  .timeline-workbench:not(.route-collapsed):has(> .map-panel-resize[data-panel-hidden])::before,
+  .timeline-workbench:not(.route-collapsed):has(> .map-panel-resize[data-panel-hidden]) > .itinerary-panel {
+    display: none;
+  }
+
+  .timeline-top-row[data-panel-hidden] .day-tabs-shell {
+    visibility: hidden;
+  }
+
+  .timeline-workbench:not(.route-collapsed)::before,
+  .timeline-workbench:not(.route-collapsed) > .itinerary-panel,
+  .timeline-top-row:not(.route-collapsed) .day-tabs-shell {
+    opacity: calc(var(--timeline-collapse-opacity, 1) * var(--timeline-map-reveal-progress, 1));
+  }
+
+  .timeline-workbench:not(.route-collapsed) .timeline-day-column.active {
+    min-width: var(--timeline-collapse-content-width, 0px);
+  }
+
+  .timeline-workbench:not(.route-collapsed):has(> .map-panel-resize[aria-valuemin="0"][data-dragging]) .timeline-day-column.active {
+    min-width: 320px;
   }
 
   .timeline-workbench.route-collapsed :is(.timeline-day-column.active, .timeline-day-preview):has(> .timeline-panel-resize) {
@@ -107,7 +156,7 @@
     outline-offset: -2px;
   }
 
-  .timeline-panel-resize-value {
+  .timeline-panel-resize-tooltip {
     display: none;
     position: absolute;
     inset-inline-start: calc(100% + 5px);
@@ -122,8 +171,69 @@
     pointer-events: none;
   }
 
-  .timeline-panel-resize:is(:hover:not([data-mute-hover]), [data-dragging]) .timeline-panel-resize-value {
+  .timeline-panel-resize:is(:hover:not([data-mute-hover]), [data-dragging]) .timeline-panel-resize-tooltip {
     display: block;
+  }
+
+
+  /* Only the map side of the seam expands. Keep the full divider draggable. */
+  .timeline-workbench:not(.route-collapsed) .itinerary-panel {
+    --board-scrollbar-thumb: rgb(68 92 84 / 17%);
+  }
+
+  .timeline-workbench:not(.route-collapsed) .map-panel-resize {
+    --drop-motion: 300ms cubic-bezier(.22, .82, .28, 1);
+    --drop-scale: calc(115 / 94);
+    --drop-shape: path("M0 0 C0 26 11 31 11 47 C11 63 0 68 0 94 Z");
+    --grip-offset: 3px;
+    --grip-color: rgb(103 132 123 / 70%);
+  }
+
+  .timeline-workbench:not(.route-collapsed) .map-panel-resize:is([data-near], :hover:not([data-mute-hover]), [data-dragging]) {
+    --drop-shape: path("M0 0 C0 25 16 30 16 47 C16 64 0 69 0 94 Z");
+    --grip-offset: 6px;
+    --grip-color: #305e50;
+  }
+
+  .timeline-workbench:not(.route-collapsed) .map-panel-resize::before {
+    inset-block: calc(50% + var(--resize-top-extension) / 2) auto;
+    width: 16px;
+    height: 94px;
+    transform-origin: left center;
+    transform: translateY(-50%) scale(var(--drop-scale));
+    background: var(--timeline-dayboard-glass-background);
+    -webkit-backdrop-filter: var(--timeline-dayboard-glass-filter);
+    backdrop-filter: var(--timeline-dayboard-glass-filter);
+    clip-path: var(--drop-shape);
+    transition: clip-path var(--drop-motion);
+    pointer-events: auto;
+  }
+
+  .timeline-workbench:not(.route-collapsed) .map-panel-resize::after {
+    width: 4px;
+    height: 13px;
+    transform: translate(var(--grip-offset), -50%);
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    color: var(--grip-color);
+    background:
+      linear-gradient(currentColor, currentColor) left / 1px 100% no-repeat,
+      linear-gradient(currentColor, currentColor) right / 1px 100% no-repeat;
+    transition: transform var(--drop-motion), color 180ms;
+  }
+
+  .timeline-workbench:not(.route-collapsed) .map-panel-resize .timeline-panel-resize-tooltip {
+    inset-inline-start: 24px;
+    background: rgb(249 252 250 / 92%);
+    color: #30483f;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .timeline-workbench:not(.route-collapsed) .map-panel-resize::before,
+    .timeline-workbench:not(.route-collapsed) .map-panel-resize::after {
+      transition: none;
+    }
   }
 
   .timeline-top-row .day-tabs { gap: 7px; }
@@ -191,6 +301,7 @@
   }
 
   .timeline-workbench:not(.route-collapsed) .timeline-item {
+    --timeline-card-base: color-mix(in srgb, var(--timeline-card-fill, #eff1ef), var(--timeline-card-ink, #52645f) 5%);
     --timeline-card-opacity: 85%;
   }
 

@@ -14,7 +14,7 @@ test("desktop timeline remembers one width across map and multi-day modes", asyn
     const { x, y, width, height } = await handle.boundingBox();
     const pointerY = fromBottom ? y + height - 18 : y + height / 2;
     if (fromBottom) expect(height).toBeGreaterThan(300);
-    const value = handle.locator(".timeline-panel-resize-value");
+    const value = handle.locator(".timeline-panel-resize-tooltip");
     await page.mouse.move(x + width / 2, pointerY);
     await expect(value).toBeVisible();
     expect((await value.boundingBox()).x).toBeGreaterThan(x + width);
@@ -39,7 +39,7 @@ test("desktop timeline remembers one width across map and multi-day modes", asyn
   });
   expect(scrollbarRight).toBeLessThanOrEqual(handleBounds.x);
   await page.mouse.move(edge + 2, tabs.y + 5);
-  await expect(mapHandle.locator(".timeline-panel-resize-value")).toBeVisible();
+  await expect(mapHandle.locator(".timeline-panel-resize-tooltip")).toBeVisible();
   await dragWidth(mapHandle, 40);
   await expect.poll(panelWidth).toBe(440);
   const firstCard = panel.locator(".timeline-day-column.active .timeline-item").first();
@@ -71,10 +71,122 @@ test("desktop timeline remembers one width across map and multi-day modes", asyn
 
   await page.reload();
   await expect.poll(panelWidth).toBe(440);
-  await mapHandle.dblclick();
+  await dragWidth(mapHandle, -40);
   await expect.poll(panelWidth).toBe(400);
   await page.getByRole("button", { name: "隱藏地圖", exact: true }).click();
   await expect.poll(columnWidths).toEqual(Array(6).fill(400));
   await dayHandle.press("ArrowRight");
   await expect.poll(columnWidths).toEqual(Array(6).fill(410));
+});
+
+test("map grip responds to proximity without taking over nearby pointer targets", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto("/demo/timeline");
+  const grip = page.locator(".timeline-workbench > .map-panel-resize");
+  const value = grip.locator(".timeline-panel-resize-tooltip");
+  const { x } = await grip.boundingBox();
+  const board = await page.locator(".timeline-workbench").boundingBox();
+  const y = board.y + board.height / 2;
+  const shape = () => grip.evaluate(el => getComputedStyle(el, "::before").clipPath);
+  const resting = await shape();
+  expect(resting).toContain("path(");
+
+  await page.mouse.move(x + 32, y);
+  await expect.poll(shape).not.toBe(resting);
+  await expect(value).toBeHidden();
+  expect(await grip.evaluate(el => el.matches(":hover"))).toBe(false);
+  await page.mouse.move(x - 2, y);
+  expect(await grip.evaluate(el => el.matches(":hover"))).toBe(false);
+  await page.mouse.move(x + 5, y);
+  await expect(value).toHaveText("點擊收合，拖曳調整寬度");
+  await page.mouse.move(x + 100, y);
+  await expect.poll(shape).toBe(resting);
+  await expect(value).toBeHidden();
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  expect(await grip.evaluate(el => getComputedStyle(el, "::before").transitionDuration)).toBe("0s");
+  await page.getByRole("button", { name: "隱藏地圖", exact: true }).click();
+  await expect.poll(shape).toBe("none");
+});
+
+test("the map grip collapses on release past minimum and restores or drags open", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto("/demo/timeline");
+
+  const panel = page.locator(".itinerary-panel");
+  const grip = page.locator(".timeline-workbench > .map-panel-resize");
+  const width = () => panel.evaluate(el => el.getBoundingClientRect().width);
+  async function startDrag() {
+    const { x, y, height } = await grip.boundingBox();
+    const start = { x: x + 5, y: y + height / 2 };
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    return delta => page.mouse.move(start.x + delta, start.y, { steps: 8 });
+  }
+
+  let move = await startDrag();
+  await move(-85);
+  await expect.poll(width).toBe(315);
+  await page.mouse.up();
+  await expect.poll(width).toBe(320);
+  move = await startDrag();
+  await move(80);
+  await page.mouse.up();
+  await expect.poll(width).toBe(400);
+
+  move = await startDrag();
+  await move(-135);
+  await expect(grip.getByText("放開收合")).toBeHidden();
+  await move(-136);
+  await expect(grip.getByText("放開收合")).toBeVisible();
+  await expect.poll(width).toBe(264);
+  await expect(panel).toHaveCSS("opacity", "1");
+  await move(-184);
+  await expect.poll(width).toBe(216);
+  const expectedOpacity = String(Math.round((216 / 264) * 1e6) / 1e6);
+  await expect(panel).toHaveCSS("opacity", expectedOpacity);
+  await expect(page.locator(".day-tabs-shell")).toHaveCSS("opacity", expectedOpacity);
+  const halfwayGrip = await grip.boundingBox();
+  await move(-204);
+  expect((await grip.boundingBox()).x).toBeCloseTo(halfwayGrip.x - 20);
+  await move(-85);
+  await expect(panel).toHaveCSS("opacity", "1");
+  await expect(grip.getByText("放開收合")).toBeHidden();
+  await move(-136);
+  await page.mouse.up();
+  await expect(panel).toBeHidden();
+  await expect(page.locator(".day-tabs-shell")).toBeHidden();
+  await expect(grip).toHaveAccessibleName("展開行程面板");
+  await grip.click();
+  await expect.poll(width).toBe(400);
+  await expect(page.locator(".day-tabs-shell")).toBeVisible();
+
+  await grip.click();
+  await expect.poll(async () => {
+    const w = await width();
+    return w > 0 && w < 400;
+  }).toBe(true);
+  await expect(panel).toBeHidden();
+  await grip.click();
+  await expect.poll(async () => {
+    const w = await width();
+    return w > 0 && w < 400;
+  }).toBe(true);
+  await expect.poll(width).toBe(400);
+
+  await grip.click();
+  await expect(panel).toBeHidden();
+  move = await startDrag();
+  await move(160);
+  await expect.poll(width).toBe(160);
+  await expect(panel).toHaveCSS("opacity", "0.606061");
+  await expect(page.locator(".day-tabs-shell")).toHaveCSS("opacity", "0.606061");
+  await move(385);
+  await page.mouse.up();
+  await expect.poll(width).toBe(380);
+
+  await grip.press("Enter");
+  await page.getByRole("button", { name: "隱藏地圖", exact: true }).click();
+  await expect(panel).toBeVisible();
+  await expect.poll(() => panel.locator(".timeline-day-column").first().evaluate(el => el.getBoundingClientRect().width)).toBe(380);
 });

@@ -508,7 +508,7 @@ export function DemoApp({ initialSection }) {
         </div> : null}
         {activeSection === "timeline" ? (
           <>
-            <div className={`timeline-top-row${isRouteLayoutCollapsed ? " route-collapsed" : ""}`} style={panelResize.style}>
+            <div className={`timeline-top-row${isRouteLayoutCollapsed ? " route-collapsed" : ""}`} style={panelResize.style} data-panel-hidden={panelResize.panelHidden || undefined}>
               <DayTabs
                 activeDay={activeDay}
                 dayPrefix="第"
