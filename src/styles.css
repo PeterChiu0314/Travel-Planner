@@ -5061,7 +5061,8 @@ textarea {
 .google-map-surface.is-picking-map-point .google-map-canvas *,
 .google-map-surface.is-picking-map-point .gm-style,
 .google-map-surface.is-picking-map-point .gm-style *,
-.google-map-surface.is-map-add-location .google-map-canvas {
+.google-map-surface.is-map-add-location .google-map-canvas,
+.google-map-surface.is-map-add-location .google-map-canvas * {
   cursor: crosshair !important;
 }
 
@@ -5167,10 +5168,21 @@ textarea {
 }
 
 .places-search-row .map-area-tools {
-  position: static;
+  position: relative;
   top: auto;
   left: auto;
   grid-column: 2;
+}
+
+.map-area-tools .map-add-itinerary-button {
+  position: absolute;
+  inset-inline-start: calc(100% + 8px);
+  inset-block-start: 0;
+  opacity: 0;
+}
+
+.map-add-itinerary-button[aria-hidden="true"] {
+  pointer-events: none;
 }
 
 .places-search-input {
@@ -7149,7 +7161,7 @@ textarea {
     width: min(470px, calc(100% - var(--timeline-dayboard-width) - 40px));
   }
 
-  .timeline-workbench:not(.route-collapsed) .map-area-tools {
+  .timeline-workbench:not(.route-collapsed) .map-area-tools.without-search {
     left: calc(var(--timeline-dayboard-width) + 20px);
   }
 

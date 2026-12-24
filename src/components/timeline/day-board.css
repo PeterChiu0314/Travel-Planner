@@ -65,6 +65,14 @@
     opacity: calc(var(--timeline-collapse-opacity, 1) * var(--timeline-map-reveal-progress, 1));
   }
 
+  .timeline-workbench .map-area-tools .map-add-itinerary-button {
+    opacity: calc(1 - var(--timeline-collapse-opacity, 1) * var(--timeline-map-reveal-progress, 1));
+  }
+
+  .timeline-workbench:has(> .map-panel-resize[data-panel-hidden]) .map-area-tools .map-add-itinerary-button {
+    opacity: 1;
+  }
+
   .timeline-workbench:not(.route-collapsed) .timeline-day-column.active {
     min-width: var(--timeline-collapse-content-width, 0px);
   }

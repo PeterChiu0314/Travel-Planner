@@ -1,5 +1,6 @@
 import { useContext, useEffect, useRef, useState } from "react";
 import { Car, Landmark, Route, Search, X } from "lucide-react";
+import FullMapAddButton from "../components/map/FullMapAddButton.jsx";
 import { buildDestinationMarkerSvg } from "../lib/mapMarkerVisuals.js";
 import { savedPinSvg } from "../features/savedPlaces/savedPinVisuals.js";
 import { SavedContext, samePoint } from "../features/savedPlaces/useSavedPlaces.js";
@@ -72,6 +73,7 @@ function CityPlan({ route }) {
 export default function KyotoMap({
   markers, focusedMapState, onFocusItem, missingMapPointCount, className,
   isMapAddLocationActive = false, mapAddLocationRequestId = 0, onCancelMapAddLocation, onSelectPlaceDetails,
+  fullMapAdd,
 }) {
   const board = useContext(SavedContext);
   const { change } = board;
@@ -227,6 +229,7 @@ export default function KyotoMap({
               <Route aria-hidden="true"/>
             </button>
           )}
+          <FullMapAddButton action={fullMapAdd}/>
         </div>
       </div>
       {(searchMessage || (showResults && searchText && !matches.length)) &&

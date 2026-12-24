@@ -17,8 +17,20 @@ test("demo add itinerary opens the map before showing the new visit form", async
   await expect(cancel).toBeHidden();
   await expect(form).toBeHidden();
 
-  await add.click();
+  const mapAdd = page.locator(".map-add-itinerary-button");
+  const searchWidth = (await search.boundingBox()).width;
+  await expect(mapAdd).toHaveCSS("opacity", "0");
+  await expect(mapAdd).toHaveAttribute("aria-hidden", "true");
+  await page.getByRole("separator", { name: "調整地圖旁行程欄寬" }).press("Enter");
+  await expect(mapAdd).toHaveCSS("opacity", "1");
+  await expect(mapAdd).not.toHaveAttribute("aria-hidden", "true");
+  expect((await search.boundingBox()).width).toBeCloseTo(searchWidth);
+  await expect(page.locator(".map-route-edit-button + .map-add-itinerary-button")).toHaveCount(1);
+  await expect(mapAdd).toHaveText("");
+  await mapAdd.click();
   await expect(search).toBeFocused();
+  await expect(mapAdd).toHaveCSS("opacity", "0");
+  await expect(page.locator(".timeline-column-header").getByRole("button", { name: "新增行程", exact: true })).toBeVisible();
   await search.fill("京都御苑");
   await page.locator(".places-prediction-list").getByRole("button", { name: "京都御苑", exact: true }).click();
   await expect(form).toBeHidden();

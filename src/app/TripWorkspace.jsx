@@ -366,6 +366,9 @@ export function TripWorkspace(props) {
                   dayItems={dayItems}
                   focusedItemId={focusedItemId}
                   {...mapPointPicker}
+                  fullMapAdd={canEdit && !foreignSameDayDragActive && mapPointPicker.onStartMapAddLocation
+                    ? { enabled: panelResize.panelHidden, onClick: mapPointPicker.onStartMapAddLocation }
+                    : undefined}
                   mode="formal"
                   routeOverridePointsBySegment={routeOverridePointsBySegment}
                   routeOverrideSaveError={routeOverrideSaveError}

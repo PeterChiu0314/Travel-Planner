@@ -624,6 +624,7 @@ export function DemoApp({ initialSection }) {
                     dayItems={dayItems}
                     focusedItemId={focusedItemId}
                     {...mapPointPicker}
+                    fullMapAdd={{ enabled: panelResize.panelHidden, onClick: mapPointPicker.onStartMapAddLocation }}
                     headingEyebrow="路線"
                     mode="demo"
                     viewportKey={`demo-day:${activeDay}`}

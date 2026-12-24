@@ -5,6 +5,7 @@ import {savedPinSvg} from "../../../features/savedPlaces/savedPinVisuals.js";
 import {LayersMenu,PlacePreview} from "../../../features/savedPlaces/PlacePreview.jsx";
 import { createPortal } from "react-dom";
 import { Route, Search, X } from "lucide-react";
+import FullMapAddButton from "../FullMapAddButton.jsx";
 import {
   createPlacesAutocompleteSessionManager,
   fetchPlaceDetailsForPrediction,
@@ -258,6 +259,7 @@ export default function GoogleMapProvider(props) {
     mapAddLocationRequestId = 0,
     mapPickingMode = null,
     mapPointPickFeedback = "",
+    fullMapAdd,
     onCancelMapPointPick,
     onCancelMapAddLocation,
     onCancelMapSearchReplace,
@@ -2044,6 +2046,7 @@ export default function GoogleMapProvider(props) {
           {isRouteEditMode ? <X aria-hidden="true" /> : <Route aria-hidden="true" />}
         </button>
       )}
+      <FullMapAddButton action={fullMapAdd} disabled={isRouteEditMode || isPickingMapPoint || isMapSearchReplaceActive} />
     </div>
   );
 

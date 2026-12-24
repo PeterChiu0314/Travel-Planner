@@ -28,6 +28,7 @@ export default function StaticMapProvider({
   focusedMapState = {},
   missingMapPointCount = 0,
   onFocusItem,
+  fullMapAdd,
   isMapAddLocationActive,
   mapAddLocationRequestId,
   onCancelMapAddLocation,
@@ -41,6 +42,7 @@ export default function StaticMapProvider({
   if (b?.DemoMap) {
     return <b.DemoMap markers={markers} focusedMapState={focusedMapState}
       onFocusItem={onFocusItem} missingMapPointCount={missingMapPointCount} className={className}
+      fullMapAdd={fullMapAdd}
       isMapAddLocationActive={isMapAddLocationActive}
       mapAddLocationRequestId={mapAddLocationRequestId}
       onCancelMapAddLocation={onCancelMapAddLocation}

@@ -24,6 +24,12 @@ test("Formal manual selection opens preview before saving, then day switch prese
  });
  await page.addInitScript(()=>{
    class Map {
+     constructor(canvas) {
+       const mapLayer = document.createElement("div");
+       mapLayer.className = "mock-google-map-layer";
+       mapLayer.style.cursor = "grab";
+       canvas.append(mapLayer);
+     }
      addListener(type,fn){if(type==="click") window.mapClick=fn;return {remove(){}};}
      setCenter(){} setZoom(){} panTo(){} fitBounds(){}
    }
@@ -33,8 +39,20 @@ test("Formal manual selection opens preview before saving, then day switch prese
  });
  await boot(page,db,"A",{waitForBudget:false});
  await page.getByRole("button",{name:"行程路線",exact:true}).click();
+ const mapLayer = page.locator(".mock-google-map-layer");
+ const cancelAdd = page.locator(".map-area-tools").getByRole("button",{name:"取消新增地點",exact:true});
+ await expect(mapLayer).toHaveCSS("cursor","grab");
  await page.getByRole("button",{name:"新增行程",exact:true}).click();
- await expect(page.getByRole("button",{name:"取消新增地點",exact:true})).toBeVisible();
+ await expect(mapLayer).toHaveCSS("cursor","crosshair");
+ await cancelAdd.click();
+ await expect(mapLayer).toHaveCSS("cursor","grab");
+ await expect(page.locator(".map-add-itinerary-button")).toHaveCSS("opacity","0");
+ await page.getByRole("separator",{name:"調整地圖旁行程欄寬"}).press("Enter");
+ const fullMapAdd = page.locator(".map-route-edit-button + .map-add-itinerary-button");
+ await expect(fullMapAdd).not.toHaveAttribute("aria-hidden","true");
+ await fullMapAdd.click();
+ await expect(page.locator(".map-add-itinerary-button")).toHaveCSS("opacity","0");
+ await expect(cancelAdd).toBeVisible();
  await expect(page.locator(".map-area-point-button")).toHaveCount(0);
  await expect.poll(()=>page.evaluate(()=>typeof window.mapClick)).toBe("function");
  await page.evaluate(()=>window.mapClick({latLng:{lat:()=>35,lng:()=>135}}));
