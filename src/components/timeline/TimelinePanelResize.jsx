@@ -118,7 +118,7 @@ export function useTimelinePanelResize(multiDay) {
   const style = viewport < desktopMin ? undefined : {
     "--timeline-shared-panel-width": `${visibleWidth}px`,
     ...(sliding && {
-      "--timeline-map-reveal": `${closing ? "timeline-map-hide" : "timeline-map-reveal"} ${mapRevealDuration}ms cubic-bezier(.22, .82, .28, 1) both`,
+      "--timeline-map-reveal": `${closing ? "timeline-map-panel-close" : "timeline-map-panel-open"} ${mapRevealDuration}ms cubic-bezier(.22, .82, .28, 1) both`,
     }),
     ...((sliding || pull > 0) && { "--timeline-collapse-content-width": `${baseWidth}px` }),
     ...((pull > 0 || openingByDrag) && {
@@ -200,7 +200,12 @@ export function useTimelinePanelResize(multiDay) {
     },
   } : null;
 
-  return { handle, style, panelHidden };
+  function revealMapPanel() {
+    setClosing(null);
+    setMapCollapsed(false);
+  }
+
+  return { handle, style, panelHidden, revealMapPanel };
 }
 
 export function TimelinePanelResizeHandle({ handle, map = false }) {

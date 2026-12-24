@@ -28,6 +28,16 @@
   cursor: crosshair;
 }
 
+@media (max-width: 960px) {
+  .timeline-workbench .side-panels:has(.kyoto-map.is-map-add-location) {
+    z-index: 3;
+  }
+
+  .timeline-workbench .side-panels .route-panel > .kyoto-map.is-map-add-location {
+    --map-start: 0px;
+  }
+}
+
 .kyoto-map .saved-layers label {
   white-space: nowrap;
 }

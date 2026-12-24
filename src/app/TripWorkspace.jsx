@@ -121,7 +121,7 @@ export function TripWorkspace(props) {
     activeTripId: activeTrip?.id,
     activeSection,
     canEdit,
-    canLoadRealMap: getMapProviderConfig({
+    canAddLocationOnMap: getMapProviderConfig({
       providerId: import.meta.env.VITE_MAP_PROVIDER,
       apiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY,
       enableRealMap: true,
@@ -130,6 +130,7 @@ export function TripWorkspace(props) {
     isRouteCollapsed,
     isRouteLayoutCollapsed,
     openRouteMap,
+    revealMapPanel: panelResize.revealMapPanel,
     sidePanelsRef,
     toggleRouteMap,
   });

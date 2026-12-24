@@ -6,11 +6,12 @@ export default function useTimelineMapPointPicker({
   activeTripId,
   activeSection,
   canEdit,
-  canLoadRealMap,
+  canAddLocationOnMap,
   isMapClosing,
   isRouteCollapsed,
   isRouteLayoutCollapsed,
   openRouteMap,
+  revealMapPanel,
   sidePanelsRef,
   toggleRouteMap,
 }) {
@@ -53,6 +54,7 @@ export default function useTimelineMapPointPicker({
   }, []);
 
   function startMapAddLocation() {
+    revealMapPanel();
     cancelMapPointPick();
     cancelMapSearchReplace();
     setPickedMapPoint(null);
@@ -146,7 +148,6 @@ export default function useTimelineMapPointPicker({
     function handleDocumentPointerDown(event) {
       const target = event.target;
       if (target?.closest?.(".google-map-surface, .map-point-picker-button, .saved-preview-category-menu")) return;
-      if (target?.closest?.(".map-area-point-button")) return;
       cancelMapPointPick();
     }
 
@@ -163,7 +164,6 @@ export default function useTimelineMapPointPicker({
 
   const mapPointPicker = {
     canPickMapPoint: !isRouteLayoutCollapsed && canEdit && (!mapPointEditorState.isOpen || mapPointEditorState.canPick),
-    hasActiveMapPointEditor: mapPointEditorState.canPick,
     isPickingMapPoint: Boolean(mapPickingMode),
     isMapSearchReplaceActive,
     isMapAddLocationActive,
@@ -178,7 +178,7 @@ export default function useTimelineMapPointPicker({
     onMapPointEditorActiveChange: setMapPointEditorState,
     onPickMapPoint: pickMapPoint,
     onSelectPlaceDetails: selectPlaceDetails,
-    onStartMapAddLocation: canLoadRealMap ? startMapAddLocation : undefined,
+    onStartMapAddLocation: canAddLocationOnMap ? startMapAddLocation : undefined,
     onStartMapSearchReplace: startMapSearchReplace,
     onStartMapPointPick: startMapPointPick,
   };

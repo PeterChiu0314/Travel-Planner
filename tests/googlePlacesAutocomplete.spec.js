@@ -348,7 +348,7 @@ test("Phase 5.6c autocomplete source fetches details before opening the add edit
   expect(stylesSource).toMatch(/\.places-prediction-list,\s*\.places-search-message \{/);
   expect(stylesSource).toContain("padding: 10px 24px;");
   expect(stylesSource).toContain(".route-panel:has(.places-search-overlay) > .panel-heading");
-  expect(googleProviderSource.match(/isPickingMapPoint \|\| isMapAddLocationActive/g)).toHaveLength(2);
+  expect(googleProviderSource).toContain("if (!isPickingMapPoint && !isMapAddLocationActive) return;");
   expect(appSource).toContain('field-inline-error visit-map-url-error');
 });
 
@@ -362,13 +362,12 @@ test("Map add-location tools share the route mask, accent state, order, and sear
   expect(googleProviderSource).toContain('isPickingMapPoint ? "取消選點" : "離開路線編輯模式"');
   expect(googleProviderSource).toContain("isPickingMapPoint ? onCancelMapPointPick : exitRouteEditMode");
   expect(googleProviderSource).toContain("function cancelPlacesSearchInput(event)");
-  expect(googleProviderSource).toContain("const showPlacesSearchCancel = !isMapAddLocationActive && hasPlacesSearchInput");
-  expect(googleProviderSource).toContain('showPlacesSearchCancel ? "清除搜尋"');
-  expect(googleProviderSource).toContain("showPlacesSearchCancel || isPickingMapPoint ? <X");
-  expect(toolsSource.indexOf("map-area-point-button")).toBeLessThan(toolsSource.indexOf("map-route-edit-button"));
+  expect(googleProviderSource).toContain('aria-label="清除搜尋" onClick={cancelPlacesSearchInput}');
+  expect(toolsSource).not.toContain("map-area-point-button");
+  expect(toolsSource).toContain("map-add-location-cancel-button");
   expect(toolsSource).toContain('isRouteEditMode ? <X aria-hidden="true" /> : <Route aria-hidden="true" />');
-  expect(stylesSource).toContain(".google-map-surface.is-map-add-location .places-search-control");
-  expect(stylesSource).toContain(".google-map-surface.is-map-add-location .places-search-button");
+  expect(stylesSource).toContain(".is-map-add-location .places-search-control");
+  expect(stylesSource).toContain(".is-map-add-location .places-search-button");
   expect(stylesSource).toContain("border-color: var(--color-accent)");
   expect(stylesSource).toContain("color: var(--color-accent)");
 });
@@ -422,7 +421,7 @@ test("Phase 5.6d places details show a map preview before opening the add editor
   expect(googleProviderSource).toContain("anchored-${placesPreviewDialogPosition?.placement");
   expect(googleProviderSource).toContain("map.addListener(\"dragstart\", markUserViewportChange)");
   expect(googleProviderSource).toContain("map.addListener(\"zoom_changed\", markUserViewportChange)");
-  expect(googleProviderSource).toContain("if (target?.closest?.(\".google-map-surface\")) return");
+  expect(googleProviderSource).toContain('if (target?.closest?.(".google-map-surface, .saved-preview-category-menu")) return');
   expect(googleProviderSource).toContain("className=\"primary-button places-preview-add-button\"");
   expect(googleProviderSource).toContain("function confirmPlacesPreviewAdd()");
   expect(googleProviderSource).toContain("function cancelPlacesPreview()");
@@ -432,7 +431,7 @@ test("Phase 5.6d places details show a map preview before opening the add editor
   expect(googleProviderSource).toContain("target=\"_blank\"");
   expect(googleProviderSource).not.toContain("window.open(url");
   expect(googleProviderSource).toContain("clearPlacesPreview();");
-  expect(googleProviderSource).toContain("toggleMapAreaPointPick");
+  expect(googleProviderSource).toContain("if (!isPickingMapPoint && !isMapAddLocationActive) return;");
   expect(googleProviderSource).toContain("setPlacesPreview(null)");
   expect(googleProviderSource).not.toContain("setPickedMapPoint(nextPreview)");
   expect(appSource).toContain("void openNewItem(pickedMapPoint)");

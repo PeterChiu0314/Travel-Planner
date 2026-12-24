@@ -1,5 +1,32 @@
 import { expect, test } from "@playwright/test";
 
+test("demo add itinerary opens the map before showing the new visit form", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/demo/timeline?dayBoardPreview=1");
+
+  const add = page.getByRole("button", { name: "新增行程", exact: true });
+  const search = page.getByRole("textbox", { name: "搜尋地點或貼上 Google Maps 連結" });
+  const cancel = page.getByRole("button", { name: "取消新增地點" });
+  const form = page.locator(".timeline-add-editor-anchor .item-form");
+  await expect(page.getByRole("button", { name: "顯示地圖", exact: true })).toBeVisible();
+
+  await add.click();
+  await expect(search).toBeFocused();
+  await expect(form).toBeHidden();
+  await search.press("Escape");
+  await expect(cancel).toBeHidden();
+  await expect(form).toBeHidden();
+
+  await add.click();
+  await expect(search).toBeFocused();
+  await search.fill("京都御苑");
+  await page.locator(".places-prediction-list").getByRole("button", { name: "京都御苑", exact: true }).click();
+  await expect(form).toBeHidden();
+  await page.getByRole("button", { name: "加入行程", exact: true }).click();
+  await expect(form.locator('input[name="location_name"]')).toHaveValue("京都御苑");
+  await expect(cancel).toBeHidden();
+});
+
 test("desktop timeline remembers one width across map and multi-day modes", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto("/demo/timeline");
@@ -176,6 +203,7 @@ test("the map grip collapses on release past minimum and restores or drags open"
 
   await grip.click();
   await expect(panel).toBeHidden();
+  await expect(grip).toHaveAccessibleName("展開行程面板");
   move = await startDrag();
   await move(160);
   await expect.poll(width).toBe(160);

@@ -867,20 +867,18 @@ code {
   opacity: 0.58;
 }
 
-.map-area-point-button.active,
+.map-add-location-cancel-button.active,
 .map-route-edit-button.active {
   border-color: color-mix(in srgb, var(--color-error) 32%, transparent);
   background: rgba(255, 255, 255, 0.18);
   color: var(--color-error-bg);
 }
 
-.google-map-surface.is-map-add-location .places-search-control,
-.google-map-surface.is-map-add-location .map-area-point-button {
+.is-map-add-location .places-search-control {
   border-color: var(--color-accent);
 }
 
-.google-map-surface.is-map-add-location .places-search-button,
-.google-map-surface.is-map-add-location .map-area-point-button {
+.is-map-add-location .places-search-button {
   color: var(--color-accent);
 }
 
@@ -1366,27 +1364,34 @@ code {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 46px;
-  min-width: 46px;
-  height: 34px;
-  min-height: 34px;
-  background: rgba(255, 255, 255, 0.85);
+  gap: 6px;
+  width: auto;
+  min-width: 0;
+  height: 30px;
+  min-height: 30px;
+  padding: 0 9px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: #e4f1ea;
+  color: #265744;
+  box-shadow: none;
+  font: 600 12px/16px system-ui, sans-serif;
+  white-space: nowrap;
 }
 
 .timeline-add-button svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+  flex: none;
   stroke-width: 1.8;
 }
 
-.timeline-add-button svg:first-child {
-  width: 12px;
-  height: 12px;
-  margin-top: 4px;
-  margin-left: 1px;
-}
-
-.timeline-add-button svg:last-child {
-  width: 18px;
-  height: 18px;
+.icon-button.timeline-add-button:hover:not(:disabled) {
+  background: #d2e8db;
+  color: #204d3c;
+  box-shadow: none;
+  transform: none;
 }
 
 .app-shell-workspace .workspace {
@@ -2717,7 +2722,7 @@ textarea {
 .timeline-workbench {
   --timeline-dayboard-width: clamp(380px, calc(30% + 6px), 550px);
   --timeline-dayboard-glass-background: var(--map-glass-bg-fallback);
-  --timeline-dayboard-glass-filter: blur(var(--map-glass-blur)) saturate(var(--map-glass-saturation));
+  --timeline-dayboard-glass-filter: blur(var(--map-glass-blur)) saturate(110%);
   --timeline-dayboard-glass-border: 1px solid var(--map-glass-border);
   --timeline-dayboard-glass-shadow: 6px 0 18px rgba(36, 43, 38, 0.07);
   --timeline-map-transition-duration: 220ms;
@@ -2816,13 +2821,17 @@ textarea {
   color: var(--ink);
 }
 
-.timeline-workbench .itinerary-panel::-webkit-scrollbar {
+.timeline-card-scroll {
+  display: contents;
+}
+
+.timeline-workbench :is(.itinerary-panel, .timeline-card-scroll)::-webkit-scrollbar {
   width: 4px;
   height: 4px;
 }
 
-.timeline-workbench .itinerary-panel::-webkit-scrollbar-button,
-.timeline-workbench .itinerary-panel::-webkit-scrollbar-button:single-button {
+.timeline-workbench :is(.itinerary-panel, .timeline-card-scroll)::-webkit-scrollbar-button,
+.timeline-workbench :is(.itinerary-panel, .timeline-card-scroll)::-webkit-scrollbar-button:single-button {
   display: none;
   width: 0;
   height: 0;
@@ -2830,12 +2839,12 @@ textarea {
   background: transparent;
 }
 
-.timeline-workbench .itinerary-panel::-webkit-scrollbar-track {
+.timeline-workbench :is(.itinerary-panel, .timeline-card-scroll)::-webkit-scrollbar-track {
   border: 0;
   background: transparent;
 }
 
-.timeline-workbench .itinerary-panel::-webkit-scrollbar-thumb {
+.timeline-workbench :is(.itinerary-panel, .timeline-card-scroll)::-webkit-scrollbar-thumb {
   border: 0;
   border-radius: 999px;
   background: var(--board-scrollbar-thumb);
@@ -5051,7 +5060,8 @@ textarea {
 .google-map-surface.is-picking-map-point .google-map-canvas,
 .google-map-surface.is-picking-map-point .google-map-canvas *,
 .google-map-surface.is-picking-map-point .gm-style,
-.google-map-surface.is-picking-map-point .gm-style * {
+.google-map-surface.is-picking-map-point .gm-style *,
+.google-map-surface.is-map-add-location .google-map-canvas {
   cursor: crosshair !important;
 }
 
@@ -5202,6 +5212,14 @@ textarea {
   background: rgba(255, 255, 255, 0.14);
 }
 
+.places-search-control:has(.places-search-clear) .places-search-input {
+  padding-right: 68px;
+}
+
+.places-search-clear {
+  right: 38px;
+}
+
 @supports ((backdrop-filter: blur(10px)) or (-webkit-backdrop-filter: blur(10px))) {
   .places-search-control,
   .map-area-tools .mini-button {
@@ -5218,20 +5236,18 @@ textarea {
     background: rgba(255, 255, 255, 0.2);
   }
 
-  .map-area-point-button.active,
+  .map-add-location-cancel-button.active,
   .map-route-edit-button.active {
     border-color: color-mix(in srgb, var(--color-error) 42%, transparent);
     background: rgba(255, 255, 255, 0.2);
     color: var(--color-error);
   }
 
-  .google-map-surface.is-map-add-location .places-search-control,
-  .google-map-surface.is-map-add-location .map-area-point-button {
+  .is-map-add-location .places-search-control {
     border-color: var(--color-accent);
   }
 
-  .google-map-surface.is-map-add-location .places-search-button,
-  .google-map-surface.is-map-add-location .map-area-point-button {
+  .is-map-add-location .places-search-button {
     color: var(--color-accent);
   }
 

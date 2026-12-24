@@ -31,6 +31,7 @@ import MembersInviteDialog from "../components/members/MembersInviteDialog.jsx";
 import SidebarTripSection from "../components/sidebar/SidebarTripSection.jsx";
 import DayTabs from "../components/timeline/DayTabs.jsx";
 import MultiDayTimelineColumns from "../components/timeline/MultiDayTimelineColumns.jsx";
+import useTimelineMapPointPicker from "../components/timeline/useTimelineMapPointPicker.js";
 import { SavedContext, useSavedPlaces } from "../features/savedPlaces/useSavedPlaces.js";
 import { SavedBoard, SavedToggle } from "../features/savedPlaces/SavedBoard.jsx";
 import KyotoMap from "./KyotoMap.jsx";
@@ -183,18 +184,23 @@ export function DemoApp({ initialSection }) {
     }
   }
   const [focusedItemId, setFocusedItemId] = useState(null);
-  const { isMapClosing, isRouteCollapsed, isRouteLayoutCollapsed, toggleRouteMap } = useTimelineMapTransition(showDayBoardExamples);
-  const [demoPoint, setDemoPoint] = useState(null);
-  useEffect(() => setDemoPoint(null), [activeDay, demoActiveTrip.id, activeSection]);
-  const demoMapPointPicker = {
-    canPickMapPoint: false,
-    isPickingMapPoint: false,
-    mapPointPickFeedback: "",
-    pickedMapPoint: demoPoint,
-    onCancelMapPointPick: null,
-    onPickMapPoint: null,
-    onStartMapPointPick: null,
-  };
+  const { isMapClosing, isRouteCollapsed, isRouteLayoutCollapsed, openRouteMap, toggleRouteMap } = useTimelineMapTransition(showDayBoardExamples);
+  const panelResize = useTimelinePanelResize(isRouteLayoutCollapsed);
+  const sidePanelsRef = useRef(null);
+  const { mapPointPicker, toggleRouteMapWithAddLocationCleanup } = useTimelineMapPointPicker({
+    activeDay,
+    activeTripId: demoActiveTrip.id,
+    activeSection,
+    canEdit: true,
+    canAddLocationOnMap: true,
+    isMapClosing,
+    isRouteCollapsed,
+    isRouteLayoutCollapsed,
+    openRouteMap,
+    revealMapPanel: panelResize.revealMapPanel,
+    sidePanelsRef,
+    toggleRouteMap,
+  });
   const days = useMemo(() => tripDays(demoActiveTrip), [demoActiveTrip]);
   useEffect(() => {
     setIsDemoSidebarTripMenuOpen(false);
@@ -218,7 +224,6 @@ export function DemoApp({ initialSection }) {
     setTimelineItems(rows => applyCrossDayMove(rows, move, dateToInputValue(days[move.target])));
   }
   const dayBoardNavigation = useDayBoardNavigation(activeDay, isRouteLayoutCollapsed);
-  const panelResize = useTimelinePanelResize(isRouteLayoutCollapsed);
   const saved = useSavedPlaces({
     collapsed:isRouteLayoutCollapsed, day:activeDay,
     trip:demoActiveTrip, user:"demo", canEdit:true,
@@ -523,7 +528,7 @@ export function DemoApp({ initialSection }) {
                 type="button"
                 title={isRouteCollapsed ? "顯示地圖" : "隱藏地圖"}
                 aria-label={isRouteCollapsed ? "顯示地圖" : "隱藏地圖"}
-                onClick={toggleRouteMap}
+                onClick={toggleRouteMapWithAddLocationCleanup}
               >
                 {isRouteCollapsed ? (
                   <MapIcon size={18} strokeWidth={2.2} aria-hidden="true" />
@@ -535,9 +540,6 @@ export function DemoApp({ initialSection }) {
             <SavedContext.Provider value={{
               ...saved,
               DemoMap: KyotoMap,
-              addCandidate: point => setDemoPoint({
-                ...point, googleMapsUri: point.mapUrl, pickedAt: Date.now(), source: "places-details",
-              }),
             }}>
             <div className={`content-grid timeline-workbench${isRouteLayoutCollapsed ? " route-collapsed" : ""}`} style={panelResize.style}>
               {isRouteLayoutCollapsed ? (
@@ -572,7 +574,8 @@ export function DemoApp({ initialSection }) {
                   dayTitle={`DAY ${activeDay + 1}`}
                   disableDraftAutosave
                   focusedItemId={focusedItemId}
-                  {...demoMapPointPicker}
+                  {...mapPointPicker}
+                  canPickMapPoint={false}
                   headingEyebrow="行程"
                   members={demoMembers}
                   onApplyAlternative={applyTimelineAlternative}
@@ -616,11 +619,11 @@ export function DemoApp({ initialSection }) {
                 </button>
               ) : null}
               {isRouteLayoutCollapsed ? null : (
-                <aside className={`side-panels${isMapClosing ? " is-closing" : ""}`}>
+                <aside className={`side-panels${isMapClosing ? " is-closing" : ""}`} ref={sidePanelsRef}>
                   <RoutePanel
                     dayItems={dayItems}
                     focusedItemId={focusedItemId}
-                    {...demoMapPointPicker}
+                    {...mapPointPicker}
                     headingEyebrow="路線"
                     mode="demo"
                     viewportKey={`demo-day:${activeDay}`}

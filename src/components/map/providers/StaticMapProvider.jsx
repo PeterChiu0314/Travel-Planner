@@ -28,6 +28,10 @@ export default function StaticMapProvider({
   focusedMapState = {},
   missingMapPointCount = 0,
   onFocusItem,
+  isMapAddLocationActive,
+  mapAddLocationRequestId,
+  onCancelMapAddLocation,
+  onSelectPlaceDetails,
   className = "route-map",
 }) {
   const endpointIds = focusedMapState.transportEndpointMarkerIds || {};
@@ -36,7 +40,11 @@ export default function StaticMapProvider({
   const b=useContext(SavedContext);
   if (b?.DemoMap) {
     return <b.DemoMap markers={markers} focusedMapState={focusedMapState}
-      onFocusItem={onFocusItem} missingMapPointCount={missingMapPointCount} className={className}/>;
+      onFocusItem={onFocusItem} missingMapPointCount={missingMapPointCount} className={className}
+      isMapAddLocationActive={isMapAddLocationActive}
+      mapAddLocationRequestId={mapAddLocationRequestId}
+      onCancelMapAddLocation={onCancelMapAddLocation}
+      onSelectPlaceDetails={onSelectPlaceDetails}/>;
   }
   const bounds = buildBounds(coordinateMarkers);
   const stops=b?.layers.stops??true;

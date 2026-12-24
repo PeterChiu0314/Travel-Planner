@@ -17,6 +17,11 @@ test("Formal manual selection opens preview before saving, then day switch prese
      .replace(/const apiKey = [^;]+;/,'const apiKey = "mock";');
    await route.fulfill({response,body});
  });
+ await page.route("**/src/app/TripWorkspace.jsx*",async route=>{
+   const response=await route.fetch();
+   const body=(await response.text()).replace(/canAddLocationOnMap: getMapProviderConfig\([\s\S]*?\)\.canLoadRealMap,/, "canAddLocationOnMap: true,");
+   await route.fulfill({response,body});
+ });
  await page.addInitScript(()=>{
    class Map {
      addListener(type,fn){if(type==="click") window.mapClick=fn;return {remove(){}};}
@@ -28,7 +33,10 @@ test("Formal manual selection opens preview before saving, then day switch prese
  });
  await boot(page,db,"A",{waitForBudget:false});
  await page.getByRole("button",{name:"行程路線",exact:true}).click();
- await page.locator(".map-area-point-button").click();
+ await page.getByRole("button",{name:"新增行程",exact:true}).click();
+ await expect(page.getByRole("button",{name:"取消新增地點",exact:true})).toBeVisible();
+ await expect(page.locator(".map-area-point-button")).toHaveCount(0);
+ await expect.poll(()=>page.evaluate(()=>typeof window.mapClick)).toBe("function");
  await page.evaluate(()=>window.mapClick({latLng:{lat:()=>35,lng:()=>135}}));
  const dialog=page.locator(".saved-preview");
  await dialog.getByLabel("地點名稱").fill("新景點");
@@ -37,7 +45,6 @@ test("Formal manual selection opens preview before saving, then day switch prese
  await dialog.getByRole("button",{name:"收藏",exact:true}).click();
  expect(db.rows.trip_saved_places[0].places[0].type).toBe("food");
  await expect(dialog).toHaveCount(0);
- await page.getByLabel("取消選點",{exact:true}).first().click();
  await page.locator(".saved-toggle").click();
  await page.locator(".saved-name").click();
  await dialog.getByLabel("編輯收藏").click();
@@ -158,7 +165,8 @@ test("Demo map toolbar searches local places and supports point picking", async 
   await query.press("Enter");
   await expect(preview.getByRole("link", {name:"Google Maps"})).toHaveAttribute("href", /35\.02,135\.76/);
   await search.getByRole("button", {name:"清除搜尋"}).click();
-  await search.getByRole("button", {name:"在地圖選點新增景點"}).click();
+  await expect(search.locator(".map-area-point-button")).toHaveCount(0);
+  await page.getByRole("button", {name:"新增行程",exact:true}).click();
   await page.locator(".kyoto-area").click({position:{x:80,y:180}});
   await expect(preview.getByLabel("地點名稱")).toHaveValue("地圖選點");
 });

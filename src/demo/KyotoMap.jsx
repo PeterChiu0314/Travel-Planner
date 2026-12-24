@@ -1,5 +1,5 @@
-import { useContext, useEffect, useState } from "react";
-import { Car, Landmark, MapPin, Route, Search, X } from "lucide-react";
+import { useContext, useEffect, useRef, useState } from "react";
+import { Car, Landmark, Route, Search, X } from "lucide-react";
 import { buildDestinationMarkerSvg } from "../lib/mapMarkerVisuals.js";
 import { savedPinSvg } from "../features/savedPlaces/savedPinVisuals.js";
 import { SavedContext, samePoint } from "../features/savedPlaces/useSavedPlaces.js";
@@ -69,12 +69,16 @@ function CityPlan({ route }) {
   </svg>;
 }
 
-export default function KyotoMap({ markers, focusedMapState, onFocusItem, missingMapPointCount, className }) {
+export default function KyotoMap({
+  markers, focusedMapState, onFocusItem, missingMapPointCount, className,
+  isMapAddLocationActive = false, mapAddLocationRequestId = 0, onCancelMapAddLocation, onSelectPlaceDetails,
+}) {
   const board = useContext(SavedContext);
+  const { change } = board;
+  const searchInputRef = useRef(null);
   const [query, setQuery] = useState("");
   const [showResults, setShowResults] = useState(false);
   const [searchMessage, setSearchMessage] = useState("");
-  const [picking, setPicking] = useState(false);
   const searchText = query.trim().toLocaleLowerCase();
   const matches = searchText && !isGoogleMapsUrl(query)
     ? [...board.places, ...landmarks.filter(place => !board.places.some(saved => samePoint(saved, place)))]
@@ -84,6 +88,15 @@ export default function KyotoMap({ markers, focusedMapState, onFocusItem, missin
   useEffect(() => {
     if (board.selected) setCandidate(null);
   }, [board.selected]);
+  useEffect(() => {
+    if (!mapAddLocationRequestId) return;
+    setCandidate(null);
+    setQuery("");
+    setShowResults(false);
+    setSearchMessage("");
+    change({ selected: null });
+    if (isMapAddLocationActive) searchInputRef.current?.focus({ preventScroll: true });
+  }, [change, isMapAddLocationActive, mapAddLocationRequestId]);
   const point = board.selected || candidate;
   const stops = markers.filter(marker => marker.hasCoordinates);
   const missing = markers.filter(marker => !marker.hasCoordinates);
@@ -122,12 +135,11 @@ export default function KyotoMap({ markers, focusedMapState, onFocusItem, missin
     setShowResults(true);
   }
   function resetTools() {
-    setPicking(false);
     setQuery("");
     setShowResults(false);
     setSearchMessage("");
   }
-  return <div className={className + " kyoto-map"} onClick={event => {
+  return <div className={`${className} kyoto-map${isMapAddLocationActive ? " is-map-add-location" : ""}`} onClick={event => {
     if (!event.target.closest("button, .places-search-overlay, .saved-preview")) {
       setShowResults(false);
       close();
@@ -136,17 +148,21 @@ export default function KyotoMap({ markers, focusedMapState, onFocusItem, missin
     if (event.key === "Escape") {
       resetTools();
       close();
+      if (isMapAddLocationActive) onCancelMapAddLocation?.();
     }
   }}>
-    <div className={"kyoto-area" + (picking ? " is-picking" : "")} onClick={event => {
-      if (!picking || event.target.closest("button")) return;
+    <div className={"kyoto-area" + (isMapAddLocationActive ? " is-picking" : "")} onClick={event => {
+      if (!isMapAddLocationActive || event.target.closest("button")) return;
       event.stopPropagation();
+      if (point) {
+        close();
+        return;
+      }
       const bounds = event.currentTarget.getBoundingClientRect();
       chooseCoordinates({
         latitude: 35.05 - (event.clientY - bounds.top) / bounds.height / 10,
         longitude: 135.73 + (event.clientX - bounds.left) / bounds.width / 10,
       });
-      setPicking(false);
     }}>
       <CityPlan route={board.layers.route ? route : []}/>
       <span className="kyoto-district">京都市</span>
@@ -181,38 +197,41 @@ export default function KyotoMap({ markers, focusedMapState, onFocusItem, missin
     <form className="places-search-overlay" role="search" onSubmit={submitSearch}>
       <div className="places-search-row">
         <div className="places-search-control">
-          <input className="places-search-input" aria-label="搜尋地點或貼上 Google Maps 連結"
-            autoComplete="off" placeholder="搜尋地點或貼上 Google Maps 連結" value={query} disabled={picking}
+          <input ref={searchInputRef} className="places-search-input" aria-label="搜尋地點或貼上 Google Maps 連結"
+            autoComplete="off" placeholder="搜尋地點或貼上 Google Maps 連結" value={query}
             onChange={event => {
               setQuery(event.target.value);
               setSearchMessage("");
               setShowResults(!isGoogleMapsUrl(event.target.value));
             }}/>
-          <button className="places-search-button" type="submit" aria-label="搜尋地點" disabled={picking}>
+          {searchText && (
+            <button className="places-search-button places-search-clear" type="button" aria-label="清除搜尋"
+              onClick={() => { resetTools(); close(); searchInputRef.current?.focus({ preventScroll: true }); }}>
+              <X aria-hidden="true" size={16}/>
+            </button>
+          )}
+          <button className="places-search-button" type="submit" aria-label="搜尋地點">
             <Search aria-hidden="true" size={16} strokeWidth={2.2}/>
           </button>
         </div>
         <div className="map-area-tools in-search-row">
           <LayersMenu/>
-          {board.canEdit && <button type="button"
-            className={"mini-button map-area-point-button" + (picking ? " active" : searchText ? " search-cancel" : "")}
-            aria-label={searchText ? "清除搜尋" : picking ? "取消選點" : "在地圖選點新增景點"}
-            onClick={() => {
-              close();
-              if (searchText || picking) resetTools();
-              else setPicking(true);
-            }}>
-            {searchText || picking ? <X aria-hidden="true"/> : <MapPin aria-hidden="true"/>}
-          </button>}
-          <button type="button" className="mini-button map-route-edit-button" aria-label="編輯地圖路線"
-            title="路線編輯可在正式地圖使用" disabled>
-            <Route aria-hidden="true"/>
-          </button>
+          {isMapAddLocationActive ? (
+            <button type="button" className="mini-button map-add-location-cancel-button active"
+              title="取消新增地點" aria-label="取消新增地點" onClick={onCancelMapAddLocation}>
+              <X aria-hidden="true"/>
+            </button>
+          ) : (
+            <button type="button" className="mini-button map-route-edit-button" aria-label="編輯地圖路線"
+              title="路線編輯可在正式地圖使用" disabled>
+              <Route aria-hidden="true"/>
+            </button>
+          )}
         </div>
       </div>
-      {(searchMessage || picking || (showResults && searchText && !matches.length)) &&
+      {(searchMessage || (showResults && searchText && !matches.length)) &&
         <div className="places-search-message" role="status">
-          {searchMessage || (picking ? "請在地圖上點選位置" : "示意圖找不到符合的地點")}
+          {searchMessage || "示意圖找不到符合的地點"}
         </div>}
       {showResults && matches.length > 0 && <div className="places-prediction-list">
         {matches.map(place => <button type="button" className="places-prediction-option"
@@ -225,6 +244,9 @@ export default function KyotoMap({ markers, focusedMapState, onFocusItem, missin
         </button>)}
       </div>}
     </form>
+    {isMapAddLocationActive && !point && (
+      <div className="map-point-picker-hint">搜尋地點，或點擊地圖選點</div>
+    )}
     <div className="kyoto-caption">
       京都示意圖
       {missing.length && board.layers.stops ? <details>
@@ -239,6 +261,9 @@ export default function KyotoMap({ markers, focusedMapState, onFocusItem, missin
     </div>
     {point && <PlacePreview key={point.key || point.mapUrl} point={point} close={close}
       anchor={project(point)}
-      add={value=>{board.addCandidate(value);close();}}/>}
+      add={value=>{
+        onSelectPlaceDetails?.({ ...value, googleMapsUri: value.mapUrl });
+        close();
+      }}/>}
   </div>;
 }

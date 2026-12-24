@@ -4,7 +4,7 @@ import {SavedContext,samePoint} from "../../../features/savedPlaces/useSavedPlac
 import {savedPinSvg} from "../../../features/savedPlaces/savedPinVisuals.js";
 import {LayersMenu,PlacePreview} from "../../../features/savedPlaces/PlacePreview.jsx";
 import { createPortal } from "react-dom";
-import { MapPin, Route, Search, X } from "lucide-react";
+import { Route, Search, X } from "lucide-react";
 import {
   createPlacesAutocompleteSessionManager,
   fetchPlaceDetailsForPrediction,
@@ -252,8 +252,6 @@ export default function GoogleMapProvider(props) {
     focusedMapState = {},
     markers = [],
     missingMapPointCount = 0,
-    canPickMapPoint = false,
-    hasActiveMapPointEditor = false,
     isPickingMapPoint = false,
     isMapAddLocationActive = false,
     isMapSearchReplaceActive = false,
@@ -269,7 +267,6 @@ export default function GoogleMapProvider(props) {
     onRouteEditCollaborationEvent,
     onRouteEditPresenceChange,
     onSelectPlaceDetails,
-    onStartMapPointPick,
     providerConfig = {},
     routeOverridePointsBySegment = {},
     routeOverrideSaveError = "",
@@ -360,7 +357,6 @@ export default function GoogleMapProvider(props) {
   const placesSearchAvailable = status === "ready" && providerConfig.placesEnabled === true && placesReady;
   const canSearchPlaces = placesSearchAvailable && !isPickingMapPoint && !isRouteEditMode;
   const showPlacesSearchOverlay = placesSearchAvailable;
-  const disableMapAreaPointPick = isRouteEditMode || isMapSearchReplaceActive || !canPickMapPoint;
 
   const handleMapElementRef = useCallback((element) => {
     mapElementRef.current = element;
@@ -645,20 +641,6 @@ export default function GoogleMapProvider(props) {
     } finally {
       placesSessionManagerRef.current.resetSessionToken();
     }
-  }
-
-  function toggleMapAreaPointPick(event) {
-    event.preventDefault();
-    event.stopPropagation();
-    if (disableMapAreaPointPick) return;
-    clearPendingPoi();
-    clearPlacesPreview();
-    resetPlacesSearch();
-    if (isPickingMapPoint) {
-      onCancelMapPointPick?.();
-      return;
-    }
-    onStartMapPointPick?.(isMapAddLocationActive ? "map-add" : hasActiveMapPointEditor ? "editor" : "map-add");
   }
 
   function cancelPlacesSearchInput(event) {
@@ -1883,9 +1865,9 @@ export default function GoogleMapProvider(props) {
         clearPendingPoi();
         return;
       }
-      if (!isPickingMapPoint) return;
+      if (!isPickingMapPoint && !isMapAddLocationActive) return;
       if (Number.isFinite(latitude) && Number.isFinite(longitude)) {
-        if(mapPickingMode==="map-add" && saved) showPlacesPreview({latitude,longitude});
+        if (isMapAddLocationActive) showPlacesPreview({ latitude, longitude });
         else onPickMapPoint?.({ latitude, longitude });
       }
     });
@@ -1894,7 +1876,7 @@ export default function GoogleMapProvider(props) {
       mapPointClickListenerRef.current?.remove?.();
       mapPointClickListenerRef.current = null;
     };
-  }, [isPickingMapPoint, isRouteEditMode, mapPickingMode, onCancelMapPointPick, onPickMapPoint, pendingPoi, placesPreview, status]);
+  }, [isMapAddLocationActive, isPickingMapPoint, isRouteEditMode, mapPickingMode, onCancelMapPointPick, onPickMapPoint, pendingPoi, placesPreview, status]);
 
   useEffect(() => {
     clearPendingPoi();
@@ -1990,8 +1972,7 @@ export default function GoogleMapProvider(props) {
               : placesSearchStatus === "error"
                 ? "\u641c\u5c0b\u66ab\u6642\u7121\u6cd5\u4f7f\u7528"
                 : "");
-  const hasPlacesSearchInput = Boolean(placesSearchInput.trim());
-  const showPlacesSearchCancel = !isMapAddLocationActive && hasPlacesSearchInput;
+  const showPlacesSearchCancel = Boolean(placesSearchInput.trim()) && !isPickingMapPoint && !isRouteEditMode;
   const routeEditOverlayPanes = routeEditOverlayRect
     ? [
         { name: "top", style: { height: `${routeEditOverlayRect.top}px`, left: 0, right: 0, top: 0 } },
@@ -2039,19 +2020,6 @@ export default function GoogleMapProvider(props) {
   const renderMapAreaTools = (extraClassName = "") => (
     <div className={`map-area-tools${extraClassName ? ` ${extraClassName}` : ""}`}>
       <LayersMenu/>
-      {canPickMapPoint ? (
-        <button
-          className={`mini-button map-area-point-button${isPickingMapPoint || isMapAddLocationActive ? " active" : ""}${showPlacesSearchCancel ? " search-cancel" : ""}`}
-          type="button"
-          title={showPlacesSearchCancel ? "清除搜尋" : isPickingMapPoint ? "取消選點" : "在地圖選點新增景點"}
-          aria-label={showPlacesSearchCancel ? "清除搜尋" : isPickingMapPoint ? "取消選點" : "在地圖選點新增景點"}
-          disabled={showPlacesSearchCancel ? false : isRouteEditMode || isMapSearchReplaceActive}
-          onClick={showPlacesSearchCancel ? cancelPlacesSearchInput : toggleMapAreaPointPick}
-          onPointerDown={(event) => event.stopPropagation()}
-        >
-          {showPlacesSearchCancel || isPickingMapPoint ? <X aria-hidden="true" /> : <MapPin aria-hidden="true" />}
-        </button>
-      ) : null}
       {isMapAddLocationActive ? (
         <button
           className="mini-button map-add-location-cancel-button active"
@@ -2151,6 +2119,12 @@ export default function GoogleMapProvider(props) {
                 submitPlacesSearch(placesSearchInput);
               }}
             />
+            {showPlacesSearchCancel && (
+              <button className="places-search-button places-search-clear" type="button"
+                aria-label="清除搜尋" onClick={cancelPlacesSearchInput}>
+                <X aria-hidden="true" size={16} />
+              </button>
+            )}
             <button
               aria-label="搜尋地點"
               className="places-search-button"
@@ -2250,9 +2224,9 @@ export default function GoogleMapProvider(props) {
         </div>
       ) : null}
       {!showPlacesSearchOverlay ? renderMapAreaTools("without-search") : null}
-      {mapPointPickFeedback ? (
+      {mapPointPickFeedback || (isMapAddLocationActive && !placesPreview && !pendingPoi) ? (
         <div className="map-point-picker-hint">
-          {mapPointPickFeedback === "picked"
+          {isMapAddLocationActive ? "搜尋地點，或點擊地圖選點" : mapPointPickFeedback === "picked"
             ? "\u5df2\u8a2d\u5b9a\u5730\u5716\u4f4d\u7f6e"
             : mapPickingMode === "map-add"
               ? "\u9ede\u64ca\u5730\u5716\u65b0\u589e\u5730\u9ede"

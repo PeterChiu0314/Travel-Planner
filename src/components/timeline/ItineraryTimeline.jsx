@@ -20,7 +20,7 @@ import {
   Files,
   Lock,
   LockOpen,
-  MapPin,
+  MapPinPlus,
   MessageCircleWarning,
   Navigation,
   Pencil,
@@ -884,15 +884,14 @@ export function ItineraryTimeline({
           className="icon-button timeline-add-button"
           disabled={!canMutateThisDay}
           type="button"
-          title="新增行程"
-          aria-label="新增行程"
           onClick={onStartMapAddLocation || (() => void openNewItem())}
         >
-          <Plus aria-hidden="true" />
-          <MapPin aria-hidden="true" />
+          <MapPinPlus aria-hidden="true" />
+          <span>新增行程</span>
         </button>
       </div>
 
+      <div className="timeline-card-scroll">
       {fixedNotice ? (
         <div className="notice inline-error" role="alert">
           <span>{fixedNotice}</span>
@@ -1223,6 +1222,7 @@ export function ItineraryTimeline({
           {renderVisitEditorForm()}
         </div>
       ) : null}
+      </div>
     </div>
     <PreviewDragContext.Provider value={{ canDrag: cross.canDrag, renderGap: cross.renderGap }}>
       {children}

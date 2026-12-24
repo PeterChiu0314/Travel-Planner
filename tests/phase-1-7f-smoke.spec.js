@@ -68,8 +68,17 @@ async function setTimelineTime(form, name, value) {
   await field.getByRole("option", { name: value, exact: true }).click();
 }
 
-async function openDemoNewVisitForm(page, title, startTime, endTime) {
+async function addDemoVisitFromMap(page) {
   await page.locator(".timeline-add-button").click();
+  const search = page.getByRole("textbox", { name: "搜尋地點或貼上 Google Maps 連結" });
+  await expect(search).toBeFocused();
+  await search.fill("https://www.google.com/maps?q=35.01,135.75");
+  await search.press("Enter");
+  await page.getByRole("button", { name: "加入行程", exact: true }).click();
+}
+
+async function openDemoNewVisitForm(page, title, startTime, endTime) {
+  await addDemoVisitFromMap(page);
   const form = page.locator(".timeline-day-column.active .item-form:not(.transport-editor-form)");
   await expect(form.locator(".form-mode-label")).toHaveText("新增行程");
   await form.locator('input[name="location_name"]').fill(title);
@@ -629,7 +638,7 @@ test("Phase 5.9 new visit editor uses the same transparent card controls as the 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/demo/timeline");
 
-  await page.locator(".timeline-add-button").click();
+  await addDemoVisitFromMap(page);
   const form = page.locator(".timeline-day-column.active .timeline-add-editor-anchor .item-form");
   await expect(form.locator(".form-mode-label")).toHaveText("新增行程");
   await expect(form.locator(".outlined-field > legend")).toHaveText(["類型", "目的地", "開始", "結束", "停留時間"]);
