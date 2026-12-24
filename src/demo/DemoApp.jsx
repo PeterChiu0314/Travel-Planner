@@ -38,6 +38,7 @@ import { nextUntimedAppendOrder, sortScheduleItems } from "../lib/timelineUntime
 import { desktopNavItems, desktopNavIcons } from "../app/navigation.js";
 import { tripTodayIndex } from "../components/trip/tripDetails.js";
 import { useDayBoardNavigation, useTimelineMapTransition } from "../components/timeline/timelineNavigation.js";
+import { TimelinePanelResizeHandle, useTimelinePanelResize } from "../components/timeline/TimelinePanelResize.jsx";
 import { buildTripDateChangePreview, syncTimelineItemDatesForTripStart, timelineItemIdsRemovedByShortening } from "../components/trip/tripDateChange.js";
 import {
   demoId,
@@ -217,6 +218,7 @@ export function DemoApp({ initialSection }) {
     setTimelineItems(rows => applyCrossDayMove(rows, move, dateToInputValue(days[move.target])));
   }
   const dayBoardNavigation = useDayBoardNavigation(activeDay, isRouteLayoutCollapsed);
+  const panelResize = useTimelinePanelResize(isRouteLayoutCollapsed);
   const saved = useSavedPlaces({
     collapsed:isRouteLayoutCollapsed, day:activeDay,
     trip:demoActiveTrip, user:"demo", canEdit:true,
@@ -506,7 +508,7 @@ export function DemoApp({ initialSection }) {
         </div> : null}
         {activeSection === "timeline" ? (
           <>
-            <div className={`timeline-top-row${isRouteLayoutCollapsed ? " route-collapsed" : ""}`}>
+            <div className={`timeline-top-row${isRouteLayoutCollapsed ? " route-collapsed" : ""}`} style={panelResize.style}>
               <DayTabs
                 activeDay={activeDay}
                 dayPrefix="第"
@@ -537,7 +539,7 @@ export function DemoApp({ initialSection }) {
                 ...point, googleMapsUri: point.mapUrl, pickedAt: Date.now(), source: "places-details",
               }),
             }}>
-            <div className={`content-grid timeline-workbench${isRouteLayoutCollapsed ? " route-collapsed" : ""}`}>
+            <div className={`content-grid timeline-workbench${isRouteLayoutCollapsed ? " route-collapsed" : ""}`} style={panelResize.style}>
               {isRouteLayoutCollapsed ? (
                 <button
                   className="board-scroll-button left"
@@ -549,8 +551,11 @@ export function DemoApp({ initialSection }) {
                   <ChevronLeft aria-hidden="true" />
                 </button>
               ) : null}
+              {(!isRouteLayoutCollapsed || (!dayBoardNavigation.scrollState.left && !saved.open)) && <TimelinePanelResizeHandle handle={panelResize.handle} map />}
+
               <section className="panel itinerary-panel" ref={dayBoardNavigation.boardRef}>
                 <ItineraryTimeline
+                  resizeHandle={isRouteLayoutCollapsed && (activeDay !== 0 || dayBoardNavigation.scrollState.left || saved.open) ? panelResize.handle : null}
                   accommodations={accommodations} onViewStay={viewStay} onSetStay={setDemoStayLink}
                   stayDate={days[activeDay] && dateToInputValue(days[activeDay])} jumpToCard={jumpToCard}
                   activeDay={activeDay}
@@ -585,6 +590,9 @@ export function DemoApp({ initialSection }) {
                 >
                 {isRouteLayoutCollapsed ? (
                   <MultiDayTimelineColumns
+                    resizeHandle={panelResize.handle}
+
+                    hideFirstResizeHandle={!dayBoardNavigation.scrollState.left && !saved.open}
                     activeDay={activeDay}
                     alternativesByItem={alternativesByItem}
                     budgetsByItem={budgetsByItem}

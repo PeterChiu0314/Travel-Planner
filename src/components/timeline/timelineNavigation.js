@@ -26,6 +26,12 @@ export function useDayBoardNavigation(activeDay, isEnabled) {
         const board = boardRef.current;
         const column = board?.querySelector(`[data-day-index="${dayIndex}"]`);
         if (!board || !column) return;
+        if (window.matchMedia("(min-width: 961px)").matches) {
+          const visibleLeft = board.getBoundingClientRect().left + board.clientLeft;
+          const visibleRight = visibleLeft + board.clientWidth;
+          const bounds = column.getBoundingClientRect();
+          if (bounds.left >= visibleLeft - 1 && bounds.right <= visibleRight + 1) return;
+        }
         board.scrollTo({
           left: Math.max(0, column.offsetLeft - board.offsetLeft - 340),
           behavior: "smooth",

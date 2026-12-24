@@ -37,6 +37,7 @@ import { timelineTypeKey, timelineTypeLabels as typeLabels } from "../../lib/tim
 import { transportCardTitle } from "../../lib/timelineTransportCategories.js";
 import TransportCategoryIcon from "./TransportCategoryIcon.jsx";
 import TimelineVisitIcon from "./TimelineVisitIcon.jsx";
+import { TimelinePanelResizeHandle } from "./TimelinePanelResize.jsx";
 import { isTimedVisit } from "../../lib/timelineUntimedOrdering.js";
 import { BodyPortal } from "../FormControls.jsx";
 import { timelineCollaboratorColorKey } from "./timelinePresence.js";
@@ -199,6 +200,7 @@ export function ItineraryTimeline({
   onSaveAlternative,
   onSaveItem,
   onToggleItemFixed,
+  resizeHandle,
   restoreDrafts = true,
   useEditLocks = true,
 }) {
@@ -872,6 +874,7 @@ export function ItineraryTimeline({
       sensors={dndSensors}
     >
     <div className="timeline-day-column active" data-day-index={activeDay} ref={activeDayColumnRef} style={{ order: activeDay }}>
+      <TimelinePanelResizeHandle handle={resizeHandle} />
       <div className="panel-heading timeline-column-header">
         <div className="timeline-column-title">
           <p className="eyebrow">{dayTitle || headingEyebrow}</p>

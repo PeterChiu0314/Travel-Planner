@@ -276,8 +276,8 @@ test("Phase 5.8 transport insertion stays centered and triggers from adjacent ca
   });
 
   expect(restingMetrics).not.toBeNull();
-  expect(Math.abs(restingMetrics.zoneHeight - 10)).toBeLessThanOrEqual(1);
-  expect(Math.abs(restingMetrics.nextTop - restingMetrics.previousBottom - 10)).toBeLessThanOrEqual(1);
+  expect(Math.abs(restingMetrics.zoneHeight - 4)).toBeLessThanOrEqual(1);
+  expect(Math.abs(restingMetrics.nextTop - restingMetrics.previousBottom - 4)).toBeLessThanOrEqual(1);
   expect(Math.abs(restingMetrics.zoneWidth - restingMetrics.previousWidth)).toBeLessThanOrEqual(1);
 
   const upperEdgeTarget = await zone.evaluate((element) => {
@@ -345,7 +345,7 @@ test("Phase 5.8 transport insertion stays centered and triggers from adjacent ca
   expect(expandedMetrics.rightPadding).toBe("20px");
 
   await page.mouse.move(0, 0);
-  await expect.poll(async () => (await zone.boundingBox())?.height ?? 0).toBeLessThan(11);
+  await expect.poll(async () => (await zone.boundingBox())?.height ?? 0).toBeLessThan(6);
 
   const lowerEdgeTarget = await zone.evaluate((element) => {
     const entry = element.closest(".timeline-sortable-entry");

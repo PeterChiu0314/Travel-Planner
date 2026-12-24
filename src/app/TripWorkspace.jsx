@@ -16,6 +16,7 @@ import { SavedBoard, SavedToggle } from "../features/savedPlaces/SavedBoard.jsx"
 import { supabase } from "../lib/supabase.js";
 import { sortScheduleItems } from "../lib/timelineUntimedOrdering.js";
 import { useDayBoardNavigation, useTimelineMapTransition } from "../components/timeline/timelineNavigation.js";
+import { TimelinePanelResizeHandle, useTimelinePanelResize } from "../components/timeline/TimelinePanelResize.jsx";
 import { ItineraryTimeline } from "../components/timeline/ItineraryTimeline.jsx";
 import { BudgetPanel } from "../components/budget/BudgetPanel.jsx";
 
@@ -108,6 +109,7 @@ export function TripWorkspace(props) {
     [days, items],
   );
   const dayBoardNavigation = useDayBoardNavigation(activeDay, isRouteLayoutCollapsed);
+  const panelResize = useTimelinePanelResize(isRouteLayoutCollapsed);
   const saved = useSavedPlaces({
     collapsed:isRouteLayoutCollapsed, day:activeDay,
     trip:activeTrip,user:currentUserId,client:supabase,canEdit,reload:props.reloadTimeline,
@@ -157,7 +159,7 @@ export function TripWorkspace(props) {
       ) : null}
 
       {isTodayMode || isBudgetMode || isAccommodationMode || isTodoMode || isLuggageMode || isSettlementMode ? null : (
-        <div className={`timeline-top-row${isRouteLayoutCollapsed ? " route-collapsed" : ""}`}>
+        <div className={`timeline-top-row${isRouteLayoutCollapsed ? " route-collapsed" : ""}`} style={panelResize.style}>
           <DayTabs
             activeDay={activeDay}
             days={days}
@@ -273,7 +275,7 @@ export function TripWorkspace(props) {
           isTodayMode || isBudgetMode || isAccommodationMode || isTodoMode || isLuggageMode || isSettlementMode
             ? " hidden-section"
             : ""
-        }`}
+        }`} style={panelResize.style}
       >
         {isRouteLayoutCollapsed ? (
           <button
@@ -286,8 +288,11 @@ export function TripWorkspace(props) {
             <ChevronLeft aria-hidden="true" />
           </button>
         ) : null}
+        {(!isRouteLayoutCollapsed || (!dayBoardNavigation.scrollState.left && !saved.open)) && <TimelinePanelResizeHandle handle={panelResize.handle} map />}
+
         <section className="panel itinerary-panel" ref={dayBoardNavigation.boardRef}>
           <ItineraryTimeline
+                  resizeHandle={isRouteLayoutCollapsed && (activeDay !== 0 || dayBoardNavigation.scrollState.left || saved.open) ? panelResize.handle : null}
                   accommodations={accommodations} onViewStay={viewStay} onSetStay={stayActions.setItineraryStay}
                   stayDate={days[activeDay] && dateToInputValue(days[activeDay])} jumpToCard={jumpToCard}
                 activeTrip={activeTrip}
@@ -327,6 +332,9 @@ export function TripWorkspace(props) {
               >
               {isRouteLayoutCollapsed ? (
                 <MultiDayTimelineColumns
+                  resizeHandle={panelResize.handle}
+
+                  hideFirstResizeHandle={!dayBoardNavigation.scrollState.left && !saved.open}
                   activeDay={activeDay}
                   alternativesByItem={alternativesByItem}
                   budgetsByItem={budgetsByItem}

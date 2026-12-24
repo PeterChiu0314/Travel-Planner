@@ -10,6 +10,7 @@ import { timelineTypeColors as typeColors, timelineTypeLabels as typeLabels } fr
 import { buildTimelineVisitDisplayOrder, isTimedVisit } from "../../lib/timelineUntimedOrdering.js";
 import TransportCategoryIcon from "./TransportCategoryIcon.jsx";
 import TimelineVisitIcon from "./TimelineVisitIcon.jsx";
+import { TimelinePanelResizeHandle } from "./TimelinePanelResize.jsx";
 
 export default function MultiDayTimelineColumns({
   activeDay,
@@ -20,6 +21,8 @@ export default function MultiDayTimelineColumns({
   itemsByDay,
   onActiveDay,
   onFocusItem,
+  resizeHandle,
+  hideFirstResizeHandle,
 }) {
   const { renderGap } = useContext(PreviewDragContext) || {};
   const otherDays = days
@@ -49,6 +52,7 @@ export default function MultiDayTimelineColumns({
             }
           }}
         >
+          <TimelinePanelResizeHandle handle={day.index === 0 && hideFirstResizeHandle ? null : resizeHandle} />
           <div className="timeline-day-preview-heading timeline-column-header">
             <div className="timeline-column-title">
               <p className="eyebrow">Day {day.index + 1}</p>

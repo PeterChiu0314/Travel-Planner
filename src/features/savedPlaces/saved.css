@@ -676,13 +676,12 @@
   }
   .timeline-top-row:has(.saved-toggle) {padding-right:100px;flex-shrink:0}
   .timeline-workbench:has(.kyoto-map), .timeline-workbench:has(.saved-board) {
-    --timeline-dayboard-width: 326px;
     flex: 1;
     height:auto;
     max-height:none;
     margin-inline:-10px;
   }
-  .timeline-workbench:not(.route-collapsed):has(.saved-board) {--timeline-dayboard-width:326px;--saved-width:212px}
+  .timeline-workbench:not(.route-collapsed):has(.saved-board) {--saved-width:212px}
   .timeline-workbench .kyoto-map .saved-preview {--preview-padding:12px}
   .timeline-workbench .kyoto-map .saved-preview footer button {padding:6px 9px}
   .app-shell-workspace:has(.saved-toggle) .trip-header {flex-shrink:0}
@@ -700,6 +699,12 @@
 }
 .timeline-workbench:not(.route-collapsed):has(.saved-board) .places-search-overlay{width:min(470px,calc(100% - var(--timeline-dayboard-width) - 130px))}
 @media(max-width:1200px){
- .timeline-workbench:not(.route-collapsed):has(.saved-board){--timeline-dayboard-width: min(350px,37%);--saved-width:200px}
+ .timeline-workbench:not(.route-collapsed):has(.saved-board){--saved-width:200px}
  .saved-preview.places-preview-dialog{--preview-padding:8px}
+}
+
+@media (max-width: 960px) {
+  .timeline-workbench:not(.route-collapsed):has(.saved-board) {
+    --timeline-dayboard-width: min(350px, 37%);
+  }
 }
