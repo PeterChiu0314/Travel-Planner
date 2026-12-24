@@ -301,8 +301,7 @@
   }
 
   .timeline-workbench:not(.route-collapsed) .timeline-item {
-    --timeline-card-base: color-mix(in srgb, var(--timeline-card-fill, #eff1ef), var(--timeline-card-ink, #52645f) 5%);
-    --timeline-card-opacity: 85%;
+    background: rgba(255, 255, 255, 0.85);
   }
 
   .timeline-workbench [data-visit-category="transport"] {
@@ -414,7 +413,7 @@
   .timeline-workbench .time-connector {height:1px;width:12px;margin:0 7px;background:#92a39f}
   .timeline-workbench .item-main {grid-area:2/2/3/4;justify-content:start}
   .timeline-workbench .item-summary-placeholder { display: none; }
-  .timeline-workbench .item-main h4 {font-size:17px;font-weight:650;line-height:24px;margin:0 0 3px;color:#192825}
+  .timeline-workbench .item-main h4 {font-size:16px;font-weight:500;line-height:24px;margin:0 0 3px;color:#192825}
   .timeline-workbench .timeline-item h4 {
     white-space: normal;
     display: -webkit-box;
