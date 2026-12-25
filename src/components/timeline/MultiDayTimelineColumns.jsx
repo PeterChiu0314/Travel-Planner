@@ -9,7 +9,6 @@ import { transportPairKey } from "../../lib/timelineTransportationRoles.js";
 import { timelineTypeColors as typeColors, timelineTypeLabels as typeLabels } from "../../lib/timelineTypeStyles.js";
 import { buildTimelineVisitDisplayOrder, isTimedVisit } from "../../lib/timelineUntimedOrdering.js";
 import TransportCategoryIcon from "./TransportCategoryIcon.jsx";
-import TimelineVisitIcon from "./TimelineVisitIcon.jsx";
 import { TimelinePanelResizeHandle } from "./TimelinePanelResize.jsx";
 
 export default function MultiDayTimelineColumns({
@@ -94,7 +93,6 @@ export default function MultiDayTimelineColumns({
                       onFocusItem(item.id);
                     }}
                   >
-                    <TimelineVisitIcon type={item.type} />
                     <span className="timeline-preview-content">
                       <strong>{destination}</strong>
                       {secondaryText ? <em>{secondaryText}</em> : null}

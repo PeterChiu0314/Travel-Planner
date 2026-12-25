@@ -34,7 +34,7 @@ import { buildGoogleMapsDirectionsUrl } from "../../lib/googleMapsNavigation.js"
 import { isTransportationCard, transportPairKey } from "../../lib/timelineTransportationRoles.js";
 import { buildTransportPairState, transportPairNeedsReview } from "../../lib/timelineTransportPairs.js";
 import { timelineTypeKey, timelineTypeLabels as typeLabels } from "../../lib/timelineTypeStyles.js";
-import { transportCardTitle } from "../../lib/timelineTransportCategories.js";
+import { transportCardParts } from "../../lib/timelineTransportCategories.js";
 import TransportCategoryIcon from "./TransportCategoryIcon.jsx";
 import TimelineVisitIcon from "./TimelineVisitIcon.jsx";
 import { TimelinePanelResizeHandle } from "./TimelinePanelResize.jsx";
@@ -57,6 +57,7 @@ function SortableTimelineEntry({ children, disabled = false, hasFlowAttachments 
     isDragging,
     listeners,
     setNodeRef,
+    setActivatorNodeRef,
     transform,
     transition,
   } = useSortable({
@@ -77,18 +78,19 @@ function SortableTimelineEntry({ children, disabled = false, hasFlowAttachments 
       ref={setNodeRef}
       style={style}
     >
-      <TimelineDragHandleContext.Provider value={disabled ? null : { attributes, listeners }}>
+      <TimelineDragHandleContext.Provider value={disabled ? null : { attributes, listeners, setActivatorNodeRef }}>
         {children}
       </TimelineDragHandleContext.Provider>
     </div>
   );
 }
 
-function TimelineDragHandle({ children, className = "" }) {
+function TimelineDragHandle({ children }) {
   const dragHandle = useContext(TimelineDragHandleContext);
   return (
     <div
-      className={className}
+      className="timeline-card-leading"
+      ref={dragHandle?.setActivatorNodeRef}
       data-drag-handle={dragHandle ? "true" : undefined}
       {...(dragHandle?.attributes || {})}
       {...(dragHandle?.listeners || {})}
@@ -583,6 +585,7 @@ export function ItineraryTimeline({
     const expanded = expandedId === item.id;
     const budgets = budgetsByItem[item.id] || [];
     const category = item.transport_category || defaultTransportCategory;
+    const { name, duration } = transportCardParts(item);
     const note = item.transport_note || item.transportation_note || item.description || item.note;
     const { fromItem, toItem } = transportEndpointItems(item);
     const navigationUrl = buildGoogleMapsDirectionsUrl({ fromItem, toItem, transportCategory: category });
@@ -611,7 +614,15 @@ export function ItineraryTimeline({
           </span>
         </span>
         <div className="transport-card-main">
-          <strong>{transportCardTitle(item)}</strong>
+          <strong>
+            <span className="transport-label" title={name}>{name}</span>
+            {duration && (
+              <>
+                <span className="transport-leader">・</span>
+                <span className="transport-duration">{duration}</span>
+              </>
+            )}
+          </strong>
           {hasWarning ? (
             <span className="transport-warning-badge" aria-label="交通資訊需確認">
               <MessageCircleWarning aria-hidden="true" />
@@ -1035,16 +1046,18 @@ export function ItineraryTimeline({
                 focusOrToggleTimelineCard(item);
               }}
             >
-              <span className="destination-sequence-badge">
-                <span className="destination-sequence-desktop">{String(index + 1).padStart(2, "0")}</span>
-                <span className="destination-sequence-mobile">{index + 1}</span>
-              </span>
-              <TimelineVisitIcon type={displayItem.type} />
-              <TimelineDragHandle className="time-block">
+              <TimelineDragHandle>
+                <span className="destination-sequence-badge">
+                  <span className="destination-sequence-desktop">{String(index + 1).padStart(2, "0")}</span>
+                  <span className="destination-sequence-mobile">{index + 1}</span>
+                </span>
+                <TimelineVisitIcon type={displayItem.type} />
+              </TimelineDragHandle>
+              <div className="time-block">
                 <span>{isTimedVisit(item) ? formatTimeDisplay(item.start_time) : "--:--"}</span>
                 <span className="time-connector" aria-hidden="true" />
                 <span>{isTimedVisit(item) ? formatTimeDisplay(item.end_time) : ""}</span>
-              </TimelineDragHandle>
+              </div>
               <div className="item-main">
                 <h4>{stay ? <button type="button" className="timeline-linked-title" aria-expanded={isExpanded}
                   onClick={event => {

@@ -338,7 +338,7 @@ test("demo untimed drag uses unified continuation without confirmation-only effe
   await expect(untimed).toBeVisible();
   await expect(untimed).toHaveClass(/drag-enabled/);
 
-  const dragHandle = untimed.locator(".time-block");
+  const dragHandle = untimed.locator(".timeline-card-leading");
   await dragHandle.focus();
   await page.keyboard.press("Space");
   await page.waitForTimeout(100);

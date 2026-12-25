@@ -4545,12 +4545,12 @@ textarea {
   text-align: center;
 }
 
-.time-block[data-drag-handle="true"] {
+:is(.timeline-card-leading, .timeline-preview-leading)[data-drag-handle="true"] {
   cursor: grab;
   touch-action: none;
 }
 
-.time-block[data-drag-handle="true"]:active {
+:is(.timeline-card-leading, .timeline-preview-leading)[data-drag-handle="true"]:active {
   cursor: grabbing;
 }
 

@@ -13,6 +13,7 @@ function boards(page) {
     const b = await (before == null ? day(to).locator(".timeline-empty") : rows(to).nth(before)).boundingBox();
     await page.mouse.move(a.x+a.width/2,a.y+a.height/2);
     await page.mouse.down();
+    await page.mouse.move(a.x+a.width/2,b.y+14,{steps:8});
     await page.mouse.move(b.x+70,b.y+14,{steps:18});
     const gap = day(to).locator(".timeline-cross-insertion");
     await expect(gap).toBeVisible();

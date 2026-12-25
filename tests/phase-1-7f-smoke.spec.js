@@ -1220,9 +1220,9 @@ test("demo timeline exposes dnd-kit visit drag handles without native card dragg
 
   await source.click();
   await source.getByTitle("編輯").click();
-  await expect(page.locator('.timeline-item .time-block[data-drag-handle="true"]')).toHaveCount(0);
+  await expect(page.locator('.timeline-item .timeline-card-leading[data-drag-handle="true"]')).toHaveCount(0);
   await page.locator(".item-form").getByRole("button", { name: "取消" }).click();
-  const sourceHandle = source.locator('.time-block[data-drag-handle="true"]');
+  const sourceHandle = source.locator('.timeline-card-leading[data-drag-handle="true"]');
   await expect(sourceHandle).toHaveCount(1);
   await expect(page.locator('.transport-card [data-drag-handle="true"]')).toHaveCount(0);
 
@@ -1235,9 +1235,9 @@ test("demo timeline exposes dnd-kit visit drag handles without native card dragg
   await expect(page.locator(".transport-warning-stack")).toHaveCount(0);
 
   await airportCard.getByTitle("鎖定").click();
-  await expect(airportCard.locator('.time-block[data-drag-handle="true"]')).toHaveCount(0);
-  await expect(parkingCard.locator('.time-block[data-drag-handle="true"]')).toHaveCount(1);
-  await expect(lunchCard.locator('.time-block[data-drag-handle="true"]')).toHaveCount(1);
+  await expect(airportCard.locator('.timeline-card-leading[data-drag-handle="true"]')).toHaveCount(0);
+  await expect(parkingCard.locator('.timeline-card-leading[data-drag-handle="true"]')).toHaveCount(1);
+  await expect(lunchCard.locator('.timeline-card-leading[data-drag-handle="true"]')).toHaveCount(1);
   expect(supabaseRequests).toEqual([]);
   expect(failures).toEqual([]);
 });
