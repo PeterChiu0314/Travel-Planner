@@ -51,7 +51,7 @@ test("Formal manual selection opens preview before saving, then day switch prese
  const fullMapAdd = page.locator(".map-route-edit-button + .map-add-itinerary-button");
  await expect(fullMapAdd).not.toHaveAttribute("aria-hidden","true");
  await fullMapAdd.click();
- await expect(page.locator(".map-add-itinerary-button")).toHaveCSS("opacity","0");
+ await expect(page.locator(".itinerary-panel")).toBeHidden();
  await expect(cancelAdd).toBeVisible();
  await expect(page.locator(".map-area-point-button")).toHaveCount(0);
  await expect.poll(()=>page.evaluate(()=>typeof window.mapClick)).toBe("function");
@@ -67,6 +67,7 @@ test("Formal manual selection opens preview before saving, then day switch prese
  await page.locator(".saved-name").click();
  await dialog.getByLabel("編輯收藏").click();
  await dialog.getByLabel("備註",{exact:true}).fill("保留草稿");
+ await page.getByRole("separator",{name:"展開行程面板"}).press("Enter");
  await page.locator('.day-tab[data-day-index="1"]').click();
  await expect(dialog.getByLabel("備註",{exact:true})).toHaveValue("保留草稿");
  await dialog.getByText("取消").click();

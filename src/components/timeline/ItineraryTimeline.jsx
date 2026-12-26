@@ -603,6 +603,12 @@ export function ItineraryTimeline({
           hasWarning ? ` warning ${warningClass}-warning` : ""
         }${remoteSelection ? " timeline-item-remote-selected" : ""}`}
         data-remote-selection-label={remoteSelection?.userName || undefined}
+        tabIndex={0}
+        onKeyDown={(event) => {
+          if (event.target !== event.currentTarget || !["Enter", " "].includes(event.key)) return;
+          event.preventDefault();
+          focusOrToggleTimelineCard(item);
+        }}
         style={remoteSelectionStyle}
         onClick={() => {
           focusOrToggleTimelineCard(item);
@@ -1041,6 +1047,12 @@ export function ItineraryTimeline({
               data-visit-category={timelineTypeKey(displayItem.type)}
               style={isForeignDragSource ? foreignDragStyle : remoteSelectionStyle}
               title={hasBlockingTimelineEditor ? "請先儲存或放棄目前編輯，再重排行程" : undefined}
+              tabIndex={0}
+              onKeyDown={(event) => {
+                if (event.target !== event.currentTarget || !["Enter", " "].includes(event.key)) return;
+                event.preventDefault();
+                event.currentTarget.click();
+              }}
               onClick={() => {
                 if (isPickingMapPoint) return;
                 focusOrToggleTimelineCard(item);

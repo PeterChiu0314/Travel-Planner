@@ -27,14 +27,19 @@ test("demo add itinerary opens the map before showing the new visit form", async
   expect((await search.boundingBox()).width).toBeCloseTo(searchWidth);
   await expect(page.locator(".map-route-edit-button + .map-add-itinerary-button")).toHaveCount(1);
   await expect(mapAdd).toHaveText("");
+  const panel = page.locator(".itinerary-panel");
   await mapAdd.click();
   await expect(search).toBeFocused();
-  await expect(mapAdd).toHaveCSS("opacity", "0");
-  await expect(page.locator(".timeline-column-header").getByRole("button", { name: "新增行程", exact: true })).toBeVisible();
+  await expect(panel).toBeHidden();
   await search.fill("京都御苑");
   await page.locator(".places-prediction-list").getByRole("button", { name: "京都御苑", exact: true }).click();
+  const confirmAdd = page.getByRole("button", { name: "加入行程", exact: true });
+  await expect(confirmAdd).toBeVisible();
+  await expect(panel).toBeHidden();
   await expect(form).toBeHidden();
-  await page.getByRole("button", { name: "加入行程", exact: true }).click();
+  await confirmAdd.click();
+  await expect(panel).toBeVisible();
+  await expect(mapAdd).toHaveCSS("opacity", "0");
   await expect(form.locator('input[name="location_name"]')).toHaveValue("京都御苑");
   await expect(cancel).toBeHidden();
 });
@@ -229,4 +234,65 @@ test("the map grip collapses on release past minimum and restores or drags open"
   await page.getByRole("button", { name: "隱藏地圖", exact: true }).click();
   await expect(panel).toBeVisible();
   await expect.poll(() => panel.locator(".timeline-day-column").first().evaluate(el => el.getBoundingClientRect().width)).toBe(380);
+});
+
+test("map-only place preview reveals the Day Board for cancel and save", async ({ page }) => {
+  await page.setViewportSize({ width: 1500, height: 960 });
+  await page.goto("/demo/timeline");
+
+  const panel = page.locator(".itinerary-panel");
+  const form = panel.locator(".timeline-add-editor-anchor .item-form");
+  const search = page.getByRole("textbox", { name: "搜尋地點或貼上 Google Maps 連結" });
+  const visit = panel.locator(".timeline-day-column.active .timeline-item").filter({ hasText: "京都御苑" });
+  async function openFromMapOnly() {
+    await page.getByRole("separator", { name: "調整地圖旁行程欄寬" }).press("Enter");
+    await expect(panel).toBeHidden();
+    await search.fill("京都御苑");
+    await page.locator(".places-prediction-list").getByRole("button", { name: "京都御苑", exact: true }).click();
+    const add = page.getByRole("button", { name: "加入行程", exact: true });
+    await expect(add).toBeVisible();
+    await expect(panel).toBeHidden();
+    await add.click();
+    await expect(form).toBeVisible();
+    await expect(form.locator('input[name="location_name"]')).toHaveValue("京都御苑");
+    await expect(form.locator('input[name="location_name"]')).toBeInViewport();
+  }
+
+  await openFromMapOnly();
+  await form.getByRole("button", { name: "取消", exact: true }).click();
+  await expect(form).toBeHidden();
+  await expect(visit).toHaveCount(0);
+  await page.getByRole("button", { name: "清除搜尋", exact: true }).click();
+
+  await openFromMapOnly();
+  await form.getByRole("button", { name: "儲存", exact: true }).click();
+  await expect(form).toBeHidden();
+  await expect(visit).toBeVisible();
+});
+
+test("focused itinerary card keeps the brand outline when switching to multi-day view", async ({ page }) => {
+  await page.setViewportSize({ width: 1500, height: 960 });
+  await page.goto("/demo/timeline");
+  const mapMarker = page.getByRole("button", { name: "關西機場", exact: true }).and(page.locator(".static-map-marker"));
+  const card = page.locator(".timeline-day-column.active .timeline-item").filter({ hasText: "關西機場" });
+
+  await mapMarker.click();
+  await expect(card).toHaveClass(/\bfocused\b/);
+  const brandColor = await card.evaluate(element => {
+    const sample = document.createElement("span");
+    sample.style.color = "var(--color-primary)";
+    element.append(sample);
+    const color = getComputedStyle(sample).color;
+    sample.remove();
+    return color;
+  });
+  await expect(card).toHaveCSS("border-top-color", brandColor);
+
+  await page.getByRole("button", { name: "隱藏地圖", exact: true }).click();
+  await expect(page.locator(".timeline-workbench.route-collapsed")).toBeVisible();
+  await expect(card).toHaveClass(/\bfocused\b/);
+  await expect(card).toHaveCSS("border-top-color", brandColor);
+
+  await page.getByRole("button", { name: "顯示地圖", exact: true }).click();
+  await expect(mapMarker).toHaveClass(/\bfocused\b/);
 });

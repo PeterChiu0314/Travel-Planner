@@ -1,6 +1,18 @@
 # CURRENT_TASK.md
 
-Updated 2026-12-22. This handoff tracks current work, protected behavior, rollout evidence and the next step. See docs/archive/ for completed checkpoint logs.
+Updated 2026-12-26. This handoff tracks current work, protected behavior, rollout evidence and the next step. See docs/archive/ for completed checkpoint logs.
+
+## 2026-12-26 — Day Board redesign and Issue #81
+
+Branch `codex/day-board-redesign` builds on the previously pushed `b20d61a`. The [local Timeline preview](http://127.0.0.1:5174/demo/timeline) shows the current desktop design.
+
+- With the map open, the transport header and left icon ring are both 28 px high. In the collapsed state the visible outline sits 6 px from each adjacent itinerary card. The left icon and connector axis stay in place when the card expands. The lower connector extends to the next card. Only the header has an outline in the expanded state.
+- The navigation icon sits inside the header without its own outline or hover fill. Hover deepens the enabled icon color without covering the header border. Focused itinerary cards use the brand-green outline in both map and multi-day views.
+- [Issue #81](https://github.com/PeterChiu0314/Travel-Planner/issues/81) keeps the itinerary panel collapsed while starting a map-only search or previewing a map place. Confirming the place opens the panel and scrolls to the standard add form. The regression test covers cancellation and saving. Collecting a place leaves the panel collapsed.
+
+Local build passed. The Day Board resize, saved places, cross-day drag and marker focus suites passed 22 cases. One authenticated Formal cross-day case was skipped. Local Chromium checks at 1920 px and 1100 px confirmed the frame height, spacing and connector alignment. The navigation hover check covered enabled and disabled styles in both card states.
+
+Hosted Preview acceptance for this update is pending. This change contains no database migration.
 
 ## 2026-12-22 — Issue #77 encoded Untimed peer edits
 

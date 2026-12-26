@@ -54,7 +54,6 @@ export default function useTimelineMapPointPicker({
   }, []);
 
   function startMapAddLocation() {
-    revealMapPanel();
     cancelMapPointPick();
     cancelMapSearchReplace();
     setPickedMapPoint(null);
@@ -88,6 +87,7 @@ export default function useTimelineMapPointPicker({
 
   function pickMapPoint(point) {
     if (!point) return;
+    if (mapPickingMode === "map-add") revealMapPanel();
     setPickedMapPoint({ ...point, pickedAt: Date.now(), source: mapPickingMode || "editor" });
     setMapPickingMode(null);
     setMapPointPickFeedback("picked");
@@ -102,6 +102,8 @@ export default function useTimelineMapPointPicker({
     const longitude = Number(details?.longitude);
     if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
     const isMapUrlPoint = details.source === "map-url";
+    const source = isMapUrlPoint || !isMapSearchReplaceActive ? "places-details" : "places-replace";
+    if (source === "places-details") revealMapPanel();
     setPickedMapPoint({
       displayName: details.displayName || "",
       type: details.type, note: details.note,
@@ -112,7 +114,7 @@ export default function useTimelineMapPointPicker({
       longitude,
       pickedAt: Date.now(),
       placeId: details.id || "",
-      source: isMapUrlPoint || !isMapSearchReplaceActive ? "places-details" : "places-replace",
+      source,
     });
     if (mapPickingMode === "map-add") cancelMapPointPick();
     if (isMapAddLocationActive) finishMapAddLocation();
