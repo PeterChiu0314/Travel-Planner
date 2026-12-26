@@ -731,7 +731,7 @@ test("demo trip switch resets an out-of-range selected day board", async ({ page
   await expect(page).toHaveURL("/");
 });
 
-test("Phase 5.8 Timeline cards stage focus before expansion and reset across markers and days", async ({ page }) => {
+test("Phase 5.8 Timeline visits focus first and transport cards expand immediately", async ({ page }) => {
   const failures = collectConsoleFailures(page);
   const supabaseRequests = collectSupabaseRequests(page);
 
@@ -761,13 +761,19 @@ test("Phase 5.8 Timeline cards stage focus before expansion and reset across mar
   await expect(page.locator(".timeline-day-column.active .timeline-item.expanded")).toHaveCount(0);
 
   const firstTransport = page.locator(".timeline-day-column.active .transport-card").first();
-  await firstTransport.click();
+  const transportLabel = firstTransport.locator(".transport-label");
+  await transportLabel.click();
+  await expect(firstTransport).toHaveClass(/focused/);
+  await expect(firstTransport).toHaveClass(/expanded/);
+
+  await transportLabel.click();
   await expect(firstTransport).toHaveClass(/focused/);
   await expect(firstTransport).not.toHaveClass(/expanded/);
 
-  await firstTransport.click();
-  await expect(firstTransport).toHaveClass(/focused/);
+  await firstTransport.press("Enter");
   await expect(firstTransport).toHaveClass(/expanded/);
+  await firstTransport.press("Space");
+  await expect(firstTransport).not.toHaveClass(/expanded/);
 
   const routePanel = page.locator(".side-panels > .route-panel");
   await page.getByRole("button", { name: "隱藏地圖", exact: true }).click();

@@ -4654,6 +4654,7 @@ textarea {
 .item-details .item-detail-note {
   font-weight: 400;
   white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 
 .linked-budget-list,

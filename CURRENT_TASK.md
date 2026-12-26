@@ -4,15 +4,15 @@ Updated 2026-12-26. This handoff tracks current work, protected behavior, rollou
 
 ## 2026-12-26 — Day Board redesign and Issue #81
 
-Branch `codex/day-board-redesign` builds on the previously pushed `b20d61a`. The [local Timeline preview](http://127.0.0.1:5174/demo/timeline) shows the current desktop design.
+Branch `codex/day-board-redesign` builds on `c588490`. The user accepted the desktop Timeline layout in the [local preview](http://127.0.0.1:5174/demo/timeline).
 
-- With the map open, the transport header and left icon ring are both 28 px high. In the collapsed state the visible outline sits 6 px from each adjacent itinerary card. The left icon and connector axis stay in place when the card expands. The lower connector extends to the next card. Only the header has an outline in the expanded state.
-- The navigation icon sits inside the header without its own outline or hover fill. Hover deepens the enabled icon color without covering the header border. Focused itinerary cards use the brand-green outline in both map and multi-day views.
-- [Issue #81](https://github.com/PeterChiu0314/Travel-Planner/issues/81) keeps the itinerary panel collapsed while starting a map-only search or previewing a map place. Confirming the place opens the panel and scrolls to the standard add form. The regression test covers cancellation and saving. Collecting a place leaves the panel collapsed.
+- With the map open, the transport header and left icon ring are both 28 px high. The collapsed outline sits 6 px from each adjacent visit. Expansion holds the icon and upper connector in place and extends the dashed lower connector to the next visit. The expanded budget row ends 8 px before the next card.
+- Transport cards expand on the first click and collapse on the next. Their borders keep the resting color after selection. Hover and keyboard focus have separate cues. Navigation sits inside the header without an individual border. Expanded navigation, edit and delete share the visit action size, spacing and borderless style.
+- An outdated transport pair uses a muted red header and icon ring. A circle alert replaces the category icon. The confirmation action sits below the message, with both set to weight 400. Confirming clears the warning and keeps the card expanded.
+- Visit cards retain the brand-green selection outline. With the map open, the icon centers on the title and note, or on the title and tags if the note is empty. The single-line note summary stays in place when the card expands. The details repeat the full note with its original line breaks below the divider and use equal 16 px inline padding. Visit details omit legacy address and transport note text. Kyoto Demo legacy visit transport notes were cleared. Formal data and standalone transport notes were preserved.
+- [Issue #81](https://github.com/PeterChiu0314/Travel-Planner/issues/81) keeps the itinerary panel collapsed while starting a map-only search or previewing a place. Confirming the place opens the panel and scrolls to the add form. The regression test covers cancellation and saving. Collecting a place leaves the panel collapsed.
 
-Local build passed. The Day Board resize, saved places, cross-day drag and marker focus suites passed 22 cases. One authenticated Formal cross-day case was skipped. Local Chromium checks at 1920 px and 1100 px confirmed the frame height, spacing and connector alignment. The navigation hover check covered enabled and disabled styles in both card states.
-
-Hosted Preview acceptance for this update is pending. This change contains no database migration.
+Local build and 15 targeted Chromium tests passed. Additional browser checks measured note truncation and line breaks, icon alignment, fixed header positions during expansion, equal detail padding and warning confirmation. Hosted Preview acceptance for this revision remains pending. This change contains no database migration.
 
 ## 2026-12-22 — Issue #77 encoded Untimed peer edits
 

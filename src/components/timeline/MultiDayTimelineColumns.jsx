@@ -74,7 +74,7 @@ export default function MultiDayTimelineColumns({
             {visits.length ? (
               visits.map((item, index) => {
                 const destination = item.location_name || item.location || item.title;
-                const secondaryText = item.note || item.description || item.transportation_note;
+                const secondaryText = item.description || item.note;
                 const linkedBudgetTotal = (budgetsByItem[item.id] || []).reduce(
                   (sum, budget) => sum + Number(budget.twd_amount ?? budget.amount ?? 0),
                   0,

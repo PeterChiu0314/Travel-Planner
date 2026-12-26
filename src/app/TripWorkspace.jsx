@@ -293,6 +293,7 @@ export function TripWorkspace(props) {
 
         <section className="panel itinerary-panel" ref={dayBoardNavigation.boardRef}>
           <ItineraryTimeline
+                  useDesktopMapLayout={!isRouteLayoutCollapsed && Boolean(panelResize.style)}
                   resizeHandle={isRouteLayoutCollapsed && (activeDay !== 0 || dayBoardNavigation.scrollState.left || saved.open) ? panelResize.handle : null}
                   accommodations={accommodations} onViewStay={viewStay} onSetStay={stayActions.setItineraryStay}
                   stayDate={days[activeDay] && dateToInputValue(days[activeDay])} jumpToCard={jumpToCard}
