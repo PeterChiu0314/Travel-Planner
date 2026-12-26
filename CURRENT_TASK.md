@@ -1,6 +1,16 @@
 # CURRENT_TASK.md
 
-Updated 2026-12-26. This handoff tracks current work, protected behavior, rollout evidence and the next step. See docs/archive/ for completed checkpoint logs.
+Updated 2026-12-27. This handoff tracks current work, protected behavior, rollout evidence and the next step. See docs/archive/ for completed checkpoint logs.
+
+## 2026-12-27 — Day Board visit editor and alternative page turn
+
+The user accepted this revision on `codex/day-board-redesign` in the [local Timeline Demo](http://127.0.0.1:5174/demo/timeline). It builds on `ff3ee20` and applies to existing visits in the desktop layout with the map open.
+
+- The inline editor keeps the card number and category icon aligned. Destination text is 14 px and notes are 13 px. Time fields share the available width, with duration on a second row in narrow panels. Alternative editing shows the original destination and uses the same field styles.
+- More Settings keeps 42 px rows with lighter labels. Both editors share equal-width map actions and a pale URL field. Footer actions are 36 px high, including Add Stay, Return to Main and Delete Alternative.
+- Keep the rounded corner at 31 × 31 px at rest and 57 × 50 px on hover. The light gray paper reveals a subtle switch icon. Hover lifts the corner in 330 ms and leaving lowers it in 270 ms. Only a successful swap turns the page (540 ms). The incoming page starts flat and curls back to the small corner over 520 ms, even if the pointer stays in place. Preserve keyboard access, reduced motion and fixed-visit protection.
+
+Local build and five targeted Playwright checks passed. Additional Demo checks covered 320–440 px panels, draft retention, map and stay controls, hover, keyboard switching and the return animation. Hosted Preview acceptance is pending. No database migration or Production release is included.
 
 ## 2026-12-26 — Day Board redesign and Issue #81
 

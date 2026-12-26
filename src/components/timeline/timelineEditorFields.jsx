@@ -1,6 +1,8 @@
+import TimelineVisitIcon from "./TimelineVisitIcon.jsx";
 import ConflictNotice from "../ConflictNotice.jsx";
 import {
   Bed,
+  Check,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
@@ -11,7 +13,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { buildGoogleMapsDirectionsUrl } from "../../lib/googleMapsNavigation.js";
-import { timelineTypeLabels as typeLabels } from "../../lib/timelineTypeStyles.js";
+import { timelineTypeKey, timelineTypeLabels as typeLabels } from "../../lib/timelineTypeStyles.js";
 import { timeToMinutes } from "../../lib/timelineTime.js";
 import { transportCardTitle } from "../../lib/timelineTransportCategories.js";
 import TransportCategoryIcon from "./TransportCategoryIcon.jsx";
@@ -278,23 +280,38 @@ export function timelineEditorFields({
     );
   }
 
-  function renderVisitEditorForm() {
+  function renderVisitEditorForm(sequence = null) {
     const alternativeError = alternativeErrorByItem[editingId || "new"];
     const originalDestination = form.location_name || form.location || form.title || "未命名行程";
+    const cardEdit = sequence !== null;
+    const typeField = isAlternativeEditor
+      ? <TimelineTypeField value={activeVisitForm.type || "attraction"} onValueChange={(type) => updateActiveVisitForm({ type })} />
+      : <TimelineTypeField value={form.type} onValueChange={(type) => setForm({ ...form, type })} />;
+    const timeRow = (
+      <div className="visit-editor-time-row">
+        {cardEdit && <span className="visit-editor-number">{String(sequence).padStart(2, "0")}</span>}
+        <TimelineSegmentedTimeField label="開始" name="start_time" value={form.start_time} onValueChange={(nextValue) => updateVisitTime("start_time", nextValue, getDurationMinutes(form.start_time, form.end_time))} />
+        <span className="visit-time-link" aria-hidden="true" />
+        <TimelineSegmentedTimeField label="結束" name="end_time" value={form.end_time} onValueChange={(nextValue) => updateVisitTime("end_time", nextValue)} />
+        <span className="visit-time-link" aria-hidden="true" />
+        <TimelineDurationField disabled={!form.start_time} inputRef={visitDurationRef} maxMinutes={Math.max(0, 24 * 60 - 5 - (timeToMinutes(form.start_time) || 0))} value={durationInput} onCommit={commitDurationInput} onInputChange={setDurationInput} />
+      </div>
+    );
     return (
-      <form autoComplete="off" className="item-form" onSubmit={submit}>
+      <form autoComplete="off" className={cardEdit ? "item-form visit-card-editor" : "item-form"} onSubmit={submit}>
         <input name="item_type" type="hidden" value="visit" />
         {isAlternativeEditor ? (
           <>
             <div className="alternative-editor-heading">
+              {cardEdit && <span className="visit-editor-number">{String(sequence).padStart(2, "0")}</span>}
               <span className="form-mode-label">{form.alternative_id ? "編輯備案" : "新增備案"}</span>
-              <span className="alternative-origin-label">{`原行程：${originalDestination}`}</span>
+              <span className="alternative-origin-label" title={originalDestination}>{`原行程：${originalDestination}`}</span>
             </div>
             {alternativeError ? (
               <div className="notice inline-error" role="alert"><span>{alternativeError}</span></div>
             ) : null}
-            <div className="visit-editor-primary-row">
-              <TimelineTypeField value={activeVisitForm.type || "attraction"} onValueChange={(type) => updateActiveVisitForm({ type })} />
+            <div className="visit-editor-primary-row" data-visit-category={cardEdit ? timelineTypeKey(activeVisitForm.type || "attraction") : undefined}>
+              {cardEdit ? <TimelineVisitIcon type={activeVisitForm.type || "attraction"} /> : typeField}
               <OutlinedField className="destination-field" label="備案目的地">
                 <input
                   aria-label="備案目的地"
@@ -305,6 +322,7 @@ export function timelineEditorFields({
                   onChange={(event) => updateActiveVisitForm({ title: event.target.value, location_name: event.target.value })}
                 />
               </OutlinedField>
+              {cardEdit && typeField}
             </div>
             <FloatingOutlinedField className="full-label visit-note-field" label="備註">
               <AutoGrowingTextarea
@@ -337,19 +355,15 @@ export function timelineEditorFields({
             {timeError ? <div className="notice inline-error" role="alert"><span>{timeError}</span></div> : null}
             {alternativeError ? <div className="notice inline-error" role="alert"><span>{alternativeError}</span></div> : null}
             {foreignSameDayDragActive ? <div className="notice inline-error" role="alert"><span>{foreignDragSaveBlockedMessage}</span></div> : null}
-            <div className="visit-editor-primary-row">
-              <TimelineTypeField value={form.type} onValueChange={(type) => setForm({ ...form, type })} />
+            {cardEdit && timeRow}
+            <div className="visit-editor-primary-row" data-visit-category={cardEdit ? timelineTypeKey(form.type) : undefined}>
+              {cardEdit ? <TimelineVisitIcon type={form.type} /> : typeField}
               <OutlinedField className="destination-field" label="目的地">
                 <input aria-label="目的地" autoComplete="off" placeholder="請輸入目的地名稱" name="location_name" required value={form.location_name || form.location} onChange={(event) => setForm({ ...form, title: event.target.value, location: event.target.value, location_name: event.target.value })} />
               </OutlinedField>
+              {cardEdit && typeField}
             </div>
-            <div className="visit-editor-time-row">
-              <TimelineSegmentedTimeField label="開始" name="start_time" value={form.start_time} onValueChange={(nextValue) => updateVisitTime("start_time", nextValue, getDurationMinutes(form.start_time, form.end_time))} />
-              <span className="visit-time-link" aria-hidden="true" />
-              <TimelineSegmentedTimeField label="結束" name="end_time" value={form.end_time} onValueChange={(nextValue) => updateVisitTime("end_time", nextValue)} />
-              <span className="visit-time-link" aria-hidden="true" />
-              <TimelineDurationField disabled={!form.start_time} inputRef={visitDurationRef} maxMinutes={Math.max(0, 24 * 60 - 5 - (timeToMinutes(form.start_time) || 0))} value={durationInput} onCommit={commitDurationInput} onInputChange={setDurationInput} />
-            </div>
+            {!cardEdit && timeRow}
             <FloatingOutlinedField className="full-label visit-note-field" label="備註">
               <AutoGrowingTextarea aria-label="備註" autoComplete="off" name="description" placeholder="備註" rows="2" value={form.description || form.note} onChange={(event) => setForm({ ...form, note: event.target.value, description: event.target.value })} />
             </FloatingOutlinedField>
@@ -357,7 +371,10 @@ export function timelineEditorFields({
             <div className="form-actions">
               <div className="visit-settings-footer-slot" ref={setStaySettingsFooter} />
               <button className="ghost-button item-form-cancel-button" type="button" disabled={isSavingStayLink} onClick={() => closeEditor()}>取消</button>
-              <button className="primary-button compact" disabled={!canMutateThisDay || isResolvingMapUrl || isSavingStayLink} type="submit">儲存</button>
+              <button className="primary-button compact" disabled={!canMutateThisDay || isResolvingMapUrl || isSavingStayLink} type="submit">
+                {cardEdit && <Check aria-hidden="true" />}
+                儲存
+              </button>
             </div>
           </>
         )}

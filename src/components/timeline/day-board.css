@@ -425,6 +425,49 @@
   .timeline-workbench .timeline-item .alternative-flip-button {
     border-bottom-right-radius: 13px;
   }
+  .visit-page-corner {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 1;
+  }
+  .timeline-workbench:not(.route-collapsed) .timeline-item.visit-page-copy {
+    position: absolute;
+    inset: 0 0 auto;
+    min-height: 0;
+    border-color: transparent;
+    background: #fefefd;
+    background-clip: padding-box;
+    transition: none;
+    pointer-events: none;
+  }
+  .visit-paper-curl {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 80px;
+    height: 80px;
+    overflow: visible;
+  }
+  .timeline-workbench .visit-page-corner .alternative-flip-button {
+    inset: auto 0 0 auto;
+    width: 54px;
+    height: 54px;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    pointer-events: auto;
+  }
+  .visit-page-corner .alternative-flip-button:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: -3px;
+  }
+  .visit-page-corner:has(button:disabled) .visit-paper-curl {
+    opacity: .28;
+  }
+  .item-expanded-content:has(.visit-page-corner) .item-expanded-alternative {
+    padding-right: 30px;
+  }
   .timeline-workbench .timeline-card-leading {
     grid-area: 1 / 1 / 3 / 2;
     display: grid;
@@ -937,4 +980,291 @@
   .timeline-workbench:not(.route-collapsed) .map-panel-resize {
     --resize-top-extension: 66px;
   }
+}
+
+/* In-place editing for existing visits in the desktop map pane. */
+.timeline .visit-card-editor {
+  --editor-fill: #f5f7f6;
+  --editor-leading: 46px;
+  border-radius: 14px;
+  border-color: #52786b;
+  container-type: inline-size;
+}
+
+.visit-card-editor > .form-mode-label,
+.visit-card-editor > .visit-map-point-section .visit-map-url-editor legend,
+.visit-card-editor > :is(.visit-editor-time-row, .visit-editor-primary-row) legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.visit-card-editor > :is(.visit-editor-time-row, .visit-editor-primary-row) {
+  margin: 10px 2px 0;
+  align-items: center;
+  gap: 5px;
+  grid-template-columns: var(--editor-leading) minmax(0, 1fr) 68px;
+}
+
+.visit-card-editor > .visit-editor-time-row {
+  margin-top: 3px;
+  --time-gap: clamp(10px, 4cqi, 18px);
+  gap: 0;
+  grid-template-columns: calc(var(--editor-leading) + 5px) minmax(0, 1fr) var(--time-gap)
+    minmax(0, 1fr) var(--time-gap) minmax(106px, 1.35fr);
+}
+
+.visit-card-editor .visit-editor-number {
+  margin-right: 5px;
+  text-align: center;
+  font: 650 11px/11px "Segoe UI", sans-serif;
+  letter-spacing: .66px;
+  color: #4d635b;
+}
+
+.visit-card-editor > :is(.visit-editor-time-row, .visit-editor-primary-row) .outlined-field,
+.visit-card-editor > .visit-note-field {
+  border: 0;
+  background: var(--editor-fill);
+  border-radius: 7px;
+  padding: 0;
+}
+
+.visit-card-editor > :is(.visit-editor-time-row, .visit-editor-primary-row) .outlined-field:focus-within,
+.visit-card-editor > .visit-note-field:focus-within {
+  box-shadow: inset 0 0 0 1px #719689;
+}
+
+.visit-card-editor > :is(.visit-editor-time-row, .visit-editor-primary-row) .outlined-field-control {
+  width: 100%;
+  margin: 0;
+}
+
+.visit-card-editor .visit-time-field { height: 32px; }
+.visit-card-editor .visit-time-link {
+  margin-inline: 2px;
+  transform: none;
+}
+.visit-card-editor .visit-time-link:last-of-type { visibility: hidden; }
+.visit-card-editor .timeline-time-segments { padding-left: 6px; }
+.timeline .visit-card-editor .timeline-time-segments,
+.timeline .visit-card-editor input.timeline-time-segment {
+  color: #366356;
+  font: 600 14px/20px "Segoe UI", sans-serif;
+  letter-spacing: .2px;
+}
+.timeline .visit-card-editor input.timeline-time-segment { width: 17px; padding: 0; }
+.visit-card-editor .timeline-time-separator { transform: none; }
+.visit-card-editor > :is(.visit-editor-time-row, .visit-editor-primary-row) .timeline-time-menu-toggle {
+  width: 21px;
+  flex: none;
+  border: 0;
+}
+.visit-card-editor .visit-time-field .timeline-time-menu { min-width: 84px; }
+.visit-card-editor :is(.duration, .visit-type-field) .timeline-time-menu { left: auto; min-width: 108px; }
+.timeline .visit-card-editor .duration input:not([type="hidden"]),
+.visit-card-editor .visit-type-field .timeline-type-select-value {
+  padding-left: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #315c50;
+}
+
+.visit-card-editor .visit-editor-primary-row .timeline-visit-icon {
+  grid-area: auto;
+  align-self: center;
+  border-color: transparent;
+  background: color-mix(in srgb, var(--timeline-card-fill, #eff1ef) 80%, white);
+}
+.visit-card-editor .visit-editor-primary-row .destination-field {
+  height: 36px;
+  margin-right: -5px;
+  max-width: none;
+  border-radius: 7px 0 0 7px;
+}
+.timeline .visit-card-editor .destination-field input:not([type="hidden"]) {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 24px;
+  color: #192825;
+  padding-inline: 8px;
+  text-overflow: ellipsis;
+}
+.visit-card-editor .visit-editor-primary-row .visit-type-field {
+  height: 36px;
+  border-radius: 0 7px 7px 0;
+}
+.visit-card-editor .visit-type-field .timeline-type-select-value {
+  align-self: center;
+  border-left: 1px solid #d6e0db;
+}
+
+.visit-card-editor > .visit-note-field {
+  display: grid;
+  grid-template-columns: calc(var(--editor-leading) + 5px) minmax(0, 1fr);
+  margin: 10px 2px 0;
+  min-height: 70px;
+}
+.timeline .item-form.visit-card-editor > .visit-note-field .floating-outlined-label {
+  max-width: none;
+  position: static;
+  grid-area: 1 / 1;
+  transform: none;
+  background: transparent;
+  color: #687e75;
+  padding: 10px 0 0 8px;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 19px;
+}
+.timeline .visit-card-editor > .visit-note-field textarea {
+  grid-area: 1 / 2;
+  padding: 10px 8px;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.45;
+  color: #737b79;
+}
+
+@container (291px <= width < 318px) {
+  .visit-card-editor > .visit-editor-time-row {
+    --time-gap: 7px;
+  }
+  .visit-card-editor .timeline-time-segments { padding-left: 2px; }
+  .visit-card-editor > .visit-editor-time-row .timeline-time-menu-toggle { width: 18px; }
+}
+
+@container (width < 291px) {
+  .visit-card-editor > .visit-editor-time-row {
+    grid-template-columns: calc(var(--editor-leading) + 5px) minmax(0, 1fr) 12px minmax(0, 1fr);
+    row-gap: 7px;
+  }
+  .visit-card-editor .visit-time-link:last-of-type { display: none; }
+  .visit-card-editor .visit-time-field.duration { grid-column: 2 / -1; }
+}
+
+.visit-card-editor > .alternative-editor-heading {
+  display: grid;
+  grid-template-columns: calc(var(--editor-leading) + 5px) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0;
+  margin: 3px 2px 0;
+  min-height: 24px;
+}
+
+.visit-card-editor .alternative-origin-label {
+  margin-left: 10px;
+  line-height: 18px;
+  font-size: 12px;
+  text-align: right;
+}
+
+.visit-card-editor :is(.visit-map-point-toggle, .visit-settings-parent, .visit-settings-breadcrumb h3, .visit-settings-heading) {
+  font-weight: 500;
+}
+
+.visit-card-editor .visit-settings-row strong {
+  font-weight: 400;
+}
+
+.visit-card-editor .visit-settings-panel:has(> .visit-map-point-actions) {
+  align-content: start;
+  padding: 0;
+  gap: 7px;
+  background: transparent;
+}
+
+.visit-card-editor > .visit-map-point-section .visit-map-point-actions {
+  gap: 8px;
+}
+
+.visit-card-editor > .visit-map-point-section .visit-map-point-actions button {
+  flex: 1;
+  min-height: 36px;
+  justify-content: center;
+}
+
+.visit-card-editor > .visit-map-point-section .visit-map-url-editor:not(.invalid) {
+  background: var(--editor-fill);
+  border-color: transparent;
+  border-radius: 7px;
+}
+
+.visit-card-editor > .visit-map-point-section .visit-map-url-editor:focus-within {
+  box-shadow: inset 0 0 0 1px #719689;
+}
+
+.visit-card-editor > .visit-map-point-section .visit-map-url-editor {
+  height: 36px;
+  padding-block: 0;
+}
+
+.timeline .visit-card-editor > .visit-map-point-section .visit-map-url-editor input:not([type="hidden"]) {
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.visit-card-editor > .form-actions {
+  align-items: center;
+  gap: 8px;
+  margin: 12px 2px 0;
+}
+
+.visit-card-editor > .form-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 7px;
+  font-family: "Microsoft JhengHei", sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+  box-shadow: none;
+}
+
+.visit-card-editor > .form-actions button svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 1.8;
+}
+
+.visit-card-editor > .form-actions > .item-form-cancel-button {
+  color: #58665f;
+  background: transparent;
+}
+
+.visit-card-editor > .form-actions > button.primary-button {
+  padding-inline: 16px;
+  color: white;
+  background: #285347;
+}
+
+.visit-card-editor .form-actions .visit-settings-add-stay,
+.visit-card-editor > .form-actions > .alternative-editor-return-button {
+  color: #285347;
+  background: #e8f0eb;
+}
+
+.visit-card-editor > .form-actions > .alternative-editor-delete-button {
+  padding-inline: 8px;
+  color: #ab4541;
+  background: transparent;
+}
+
+.visit-card-editor > .form-actions > .alternative-editor-delete-button:hover { background: #fbeeed; }
+.visit-card-editor > .form-actions > .item-form-cancel-button:enabled:hover { background: var(--editor-fill); }
+.visit-card-editor > .form-actions > .primary-button:enabled:hover { background: #1e4339; }
+.visit-card-editor .form-actions .visit-settings-add-stay:enabled:hover,
+.visit-card-editor > .form-actions > .alternative-editor-return-button:hover {
+  background: #dbe9e1;
+  text-decoration: none;
 }

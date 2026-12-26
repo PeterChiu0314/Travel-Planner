@@ -38,6 +38,7 @@ import { timelineTypeKey, timelineTypeLabels as typeLabels } from "../../lib/tim
 import { transportCardParts } from "../../lib/timelineTransportCategories.js";
 import TransportCategoryIcon from "./TransportCategoryIcon.jsx";
 import TimelineVisitIcon from "./TimelineVisitIcon.jsx";
+import AlternativePageCorner from "./AlternativePageCorner.jsx";
 import { TimelinePanelResizeHandle } from "./TimelinePanelResize.jsx";
 import { isTimedVisit } from "../../lib/timelineUntimedOrdering.js";
 import { BodyPortal } from "../FormControls.jsx";
@@ -441,6 +442,7 @@ export function ItineraryTimeline({
       return;
     }
     setAlternativeFaceByItem((current) => ({ ...current, [item.id]: false }));
+    return true;
   }
 
   async function deleteAlternative(itemId, alternativeId) {
@@ -748,7 +750,13 @@ export function ItineraryTimeline({
       ? typeLabels[item.type] || typeLabels.attraction
       : typeLabels[alternative?.type] || typeLabels.attraction;
     const relatedDestination = isAlternativeFace ? visitDestination(item) : alternativeDestination(alternative);
-    const alternativeFlipButton = !isEffectiveFixedVisit(item) ? (
+    const alternativeFlipButton = isEffectiveFixedVisit(item) ? null : useDesktopMapLayout ? (
+      <AlternativePageCorner
+        available={Boolean(alternative)}
+        disabled={!alternative || !canMutateThisDay}
+        onFlip={() => flipAlternativeFace(item, alternative)}
+      />
+    ) : (
       <button
         className="alternative-flip-button"
         disabled={!alternative || !canMutateThisDay}
@@ -762,7 +770,7 @@ export function ItineraryTimeline({
       >
         <Repeat2 aria-hidden="true" />
       </button>
-    ) : null;
+    );
     return (
       <>
         {alternativeError ? (
@@ -1044,7 +1052,7 @@ export function ItineraryTimeline({
               <div className="timeline-remote-insertion-line" aria-hidden="true" style={foreignDragStyle} />
             ) : null}
             {isEditingVisitHere ? (
-              renderVisitEditorForm()
+              renderVisitEditorForm(useDesktopMapLayout ? index + 1 : null)
             ) : (
             <article
               className={`timeline-item${focusedItemId === item.id ? " focused" : ""}${isExpanded ? " expanded" : ""}${
