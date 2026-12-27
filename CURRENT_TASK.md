@@ -4,7 +4,7 @@ Updated 2026-12-27. This handoff tracks current work, protected behavior, rollou
 
 ## 2026-12-27 — Day Board visit editor and alternative page turn
 
-The user accepted this revision on `codex/day-board-redesign` in the [local Timeline Demo](http://127.0.0.1:5174/demo/timeline). It builds on `ff3ee20` and applies to existing visits in the desktop layout with the map open.
+The user accepted this revision on `codex/day-board-redesign` in the [local Timeline Demo](http://127.0.0.1:5174/demo/timeline). The editor and page turn in `ef4b689` apply to existing visits in the desktop layout with the map open. See [desktop design](DESIGN.md#7-行程路線桌面工作區), [card specification](docs/timeline-card-ui-spec.md) and [Timeline UX rules](docs/UX_RULES.md#timeline-ux-rules).
 
 - The inline editor keeps the card number and category icon aligned. Destination text is 14 px and notes are 13 px. Time fields share the available width, with duration on a second row in narrow panels. Alternative editing shows the original destination and uses the same field styles.
 - More Settings keeps 42 px rows with lighter labels. Both editors share equal-width map actions and a pale URL field. Footer actions are 36 px high, including Add Stay, Return to Main and Delete Alternative.

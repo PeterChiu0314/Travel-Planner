@@ -89,19 +89,19 @@ Do:
 
 - Use card-based readability.
 - Sort naturally by date and time.
-- Show time, title, place, transport note, and budget summary clearly.
+- Keep the visit note preview on one line with ellipsis. Repeat the complete note below the divider with original line breaks. Omit legacy transport notes and addresses from visit details. Standalone transportation cards keep their own notes.
 - Let details expand from the card.
 - Keep map links easy to open.
 - Keep route/map context available on desktop.
 - Treat transportation-category places such as airports, stations, parking lots, rental-car points, and ports as destinations when they are visit cards: they should keep markers, route-line participation, and destination sequence numbers when they have valid coordinates.
-- For Timeline drag reorder, keep drag activation on an intentional handle such as the time block instead of the whole card, so normal card click/edit interactions stay predictable.
-- When the map is open, constrain drag previews vertically to the active Day Board below the date header. When the map is collapsed, allow eligible visits to move by their time handle between boards, including preview and empty days. Keep the selected day, show the insertion line and scroll horizontally near the edges. Keep fixed visits and transport cards in place. Confirm both days together only for transport removal or automatic conversion to Untimed.
+- Use the entire leading sequence and category icon column as the desktop drag handle. Keep card selection, editing and action clicks separate.
+- When the map is open, constrain drag previews vertically to the active Day Board below the date header. When the map is collapsed, allow eligible visits to move by their leading handle between boards, including preview and empty days. Keep the selected day, show the insertion line and scroll horizontally near the edges. Keep fixed visits and transport cards in place. Confirm both days together only for transport removal or automatic conversion to Untimed.
 - Keep transportation cards visually attached to their semantic visit pair during drag preview, but do not make transportation cards themselves draggable.
 - For collaborative drag presence, keep the remote signal quiet: show who is dragging, show a muted insertion line when available, and disable same-day destination drag handles only while the foreign drag is active.
 - Treat collaborative drag presence as a soft coordination hint, not as official order state.
-- Keep the visit editor compact: type and destination share one row; start, end, and duration share one linked row; notes start at two lines and grow only as needed.
+- In the desktop map pane, edit existing visits in place. Keep the number and icon aligned with the reading view. Put time first, then destination and type, then the note. Give duration its own row when space is tight. New visits and other layouts keep type and destination first.
 - Keep visit time input on a 24-hour, five-minute system. Hours and minutes must be independently focusable and adjustable by typing, arrow keys, and wheel; provide a custom scrollable menu with multiple visible time options rather than relying on browser-native `datalist` UI, and do not add plus/minus controls.
-- Keep the first two visit-editor control rows at the compact 36 px height, and let notes start at two lines with restrained padding before auto-growing.
+- Use the [Timeline card specification](timeline-card-ui-spec.md#6-visit-addedit-interface) for field heights, responsive thresholds and footer actions. Preserve auto-growing notes.
 - Preserve the existing start/end/duration linkage and overlap validation when changing the editor UI.
 - Keep one ordinary Save action for time edits. The unified Planner automatically repacks the affected downstream segment; do not restore a separate manual "接續" action.
 - Use complete Timed or complete Untimed states only. Affected segments remove historical gaps while preserving visit duration; fixed/24:00 overflow are the only automatic Untimed reasons.
@@ -136,11 +136,11 @@ Do:
 - Use real transparency masks for overflowing Day Tabs; do not simulate fading by painting over tabs with guessed background colors.
 - Hide an edge hint when its corresponding scroll direction is no longer available.
 - Keep selected Day Boards slightly inset after automatic horizontal positioning so edge controls do not cover card content.
-- Keep Map-expanded and Map-collapsed visit cards on the same typography, spacing, and action-control system.
+- Keep the thin selected outline when switching between the desktop map and multi-day layouts. Scope the inline editor, curled corner and transport capsule to the map pane.
 - Let expanded visit details use the card width below the divider without changing the compact information layout above it.
-- In expanded visit details, use compact unframed metadata rows. Linked budget uses `Wallet` + heading, a thin divider, and a content-width pale-green tag that stays on the same row when space permits and wraps as one content group when constrained. Existing alternatives use a 400-weight `Files` + heading followed by a divider and 400-weight plain read-only summary that wrap together when constrained, while reserving the lower-right flip-control area. Keep expanded note copy at regular weight.
+- Keep the Wallet heading and content-width expense or budget tags together when space permits. Omit the amount divider in the map pane. Keep the Files heading, divider and read-only alternative summary clear of the lower-right page corner.
 - Use familiar Lucide icons for lock, edit, delete, add, map, route, and directional actions, with accessible labels or tooltips.
-- Treat the future map area as a full workspace surface, not as a decorative nested card.
+- Keep the alternative and main visit in one draft until Save. The folded corner switches an existing alternative only. Hover and focus are visual cues. Turn the page only on successful activation, then restore the small fold even under a stationary pointer. Preserve reduced motion, keyboard operation and fixed-visit restrictions.
 - Use Timeline-specific selectors for layout overrides instead of changing global `.panel` or `.content-grid` behavior.
 - Keep Formal Timeline and `/demo/timeline` on shared components and shared Timeline CSS.
 
@@ -163,13 +163,13 @@ Do:
 - Keep Autocomplete suggestions biased toward the current map viewport when available, but treat this as a soft ranking hint.
 - Let users pan/zoom the map without triggering search requests by itself.
 - Use marker-anchored overlays for selected Places preview and pending POI confirmation so dialogs feel connected to the map location.
-- Require an explicit Add to itinerary action before opening the Timeline add editor.
+- In map-only mode, keep the itinerary pane closed while selecting, previewing or collecting a place. Open it and scroll to the new editor when the user confirms Add to itinerary on the preview.
 - Keep the editor prefill parseable by the existing map URL validation, using `https://www.google.com/maps?q={lat},{lng}` for Places-derived coordinates.
 - Preserve user input on failed Place Details fetches so the user can adjust the search.
 - Show editor point status and actions without exposing place names, addresses, coordinates, or full Map URLs in the collapsed point section.
-- Keep the point section collapsed by default. Its header uses a compact `更改地點` disclosure on the left and an always-available `Maps` external link on the right; expanding reveals the Adjust Point and Search/Replace actions plus the Google Maps URL input.
+- Open the main map controls through `更多設定` → `地圖點位`. Keep the alternative map section open. Both use the same point adjustment, search/replace and URL controls.
 - Reuse the existing map-pick and Places search/preview lifecycles for Adjust Point and Search/Replace; keep their results in the active editor draft until Save.
-- Apply a completed Google Maps URL on blur or Enter without a separate Apply button, collapse the point section after success, and keep it expanded with an inline parse error on failure.
+- In the main editor, apply a complete Google Maps URL on blur or Enter. In the alternative editor, Enter applies the URL and the map section stays open. Show parse errors inline.
 - During Search/Replace, mask non-Map UI while keeping the Map, Places suggestions, preview, confirmation, and cancellation controls interactive.
 
 Do not:
@@ -186,14 +186,14 @@ Transportation cards complete the travel flow between visit cards.
 
 Do:
 
-- Keep transportation cards visually smaller and quieter than visit cards.
+- Keep transportation cards compact. One click expands the card. In the map pane keep the dashed connector and icon centered and stationary while expanding or collapsing.
 - Render valid transportation cards only between their adjacent `from_item_id` / `to_item_id` visit pair.
 - Treat only true transportation cards as transportation cards. A visit/destination whose category or type is transportation is still a destination, not the small connector card between visits.
 - Keep invalid transportation cards visible in the Day warning area below the date header and above the first normal visit card.
 - Use one shared lightweight warning pattern for transportation warnings.
-- In collapsed state, keep warnings compact: small `⚠` icon or short warning text only.
+- With the map open, replace the transport icon with CircleAlert and tint its ring and the capsule muted red. Keep the underlying transport category intact.
 - In expanded state, show the warning reason and available actions.
-- For general warnings, allow confirm/edit/delete.
+- For general warnings allow confirm, edit and delete. Keep the card expanded after confirmation.
 - For invalid pair warnings, allow expand/edit/delete, but do not show confirm because confirming cannot repair placement.
 - Keep insert zones lightweight so they do not break Day Board card density.
 - Keep Demo Timeline behavior aligned with the formal Timeline.
