@@ -842,16 +842,23 @@ test("visit editor stages alternative changes and saves them with the main itine
   await expect(form.getByRole("button", { name: "刪除備案" })).toHaveCount(0);
   await expect(form.locator(".alternative-editor-actions button")).toHaveText(["返回主行程"]);
   await expect(form.locator(".alternative-editor-return-button .lucide-chevron-left")).toHaveCount(1);
-  await expect(form.locator(".alternative-editor-return-button")).toHaveCSS("min-height", "34px");
+  await expect(form.locator(".alternative-editor-return-button")).toHaveCSS("min-height", "36px");
   await expect(form.locator(".alternative-editor-return-button")).toHaveCSS("font-weight", "500");
-  await expect(form.locator(".alternative-editor-return-button")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(form.locator(".alternative-editor-return-button")).toHaveCSS("background-color", "rgb(232, 240, 235)");
+  await form.getByRole("textbox", { name: "備案目的地" }).fill("捨棄的備案");
+  await expect(form.locator(".alternative-editor-actions button")).toHaveText(["刪除並返回", "儲存並返回"]);
+  await form.getByRole("button", { name: "刪除並返回" }).click();
+  await expect(form.locator(".form-mode-label")).toHaveText("編輯行程");
+  await form.getByRole("button", { name: "更多設定", exact: true }).click();
+  await form.getByRole("button", { name: "建立備案" }).click();
+  await expect(form.getByRole("textbox", { name: "備案目的地" })).toHaveValue("");
   await form.getByRole("textbox", { name: "備案目的地" }).fill("備案 F");
   await form.getByRole("textbox", { name: "備註" }).fill("備案草稿備註");
   await expect(form.getByRole("button", { name: "更改地點" })).toHaveCount(0);
   await expect(form.getByText("地圖點位", { exact: true })).toBeVisible();
   await expect(form.getByRole("button", { name: "調整點位" })).toBeVisible();
   await expect(form.getByRole("button", { name: "搜尋替換" })).toBeVisible();
-  await form.getByRole("button", { name: "返回主行程" }).click();
+  await form.getByRole("button", { name: "儲存並返回" }).click();
 
   await expect(form.locator(".form-mode-label")).toHaveText("編輯行程");
   await expect(form.locator('input[name="location_name"]')).toHaveValue("主行程 E");
@@ -862,14 +869,14 @@ test("visit editor stages alternative changes and saves them with the main itine
   await expect(form.locator(".form-mode-label")).toHaveText("新增備案");
   await expect(form.getByRole("textbox", { name: "備案目的地" })).toHaveValue("備案 F");
   await form.getByRole("textbox", { name: "Google Maps URL" }).fill("https://www.google.com/maps/place/not-a-coordinate");
-  await form.getByRole("button", { name: "返回主行程" }).click();
+  await form.getByRole("button", { name: "儲存並返回" }).click();
   await expect(form.locator(".form-mode-label")).toHaveText("編輯行程");
   await form.getByRole("button", { name: "儲存", exact: true }).click();
   await expect(form.locator(".form-mode-label")).toHaveText("新增備案");
   await expect(form.getByRole("textbox", { name: "備案目的地" })).toHaveValue("備案 F");
   await expect(form.locator(".visit-map-url-error")).toBeVisible();
   await form.getByRole("textbox", { name: "Google Maps URL" }).fill("https://www.google.com/maps?q=25.033,121.5654");
-  await form.getByRole("button", { name: "返回主行程" }).click();
+  await form.getByRole("button", { name: "儲存並返回" }).click();
   await expect(form.locator('input[name="location_name"]')).toHaveValue("主行程 E");
   await form.getByRole("button", { name: "儲存", exact: true }).click();
   await expect(form).toHaveCount(0);
@@ -1006,7 +1013,7 @@ test("alternative switch preserves slot order, time, transports, and Fixed prote
   await form.getByRole("button", { name: "建立備案" }).click();
   await form.getByRole("textbox", { name: "備案目的地" }).fill("備案停車場");
   await form.getByRole("textbox", { name: "備註" }).fill("原子交換測試");
-  await form.getByRole("button", { name: "返回主行程" }).click();
+  await form.getByRole("button", { name: "儲存並返回" }).click();
   await form.getByRole("button", { name: "儲存", exact: true }).click();
   await expect(form).toHaveCount(0);
 

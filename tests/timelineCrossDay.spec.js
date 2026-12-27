@@ -7,6 +7,8 @@ function boards(page) {
   const day = n => page.locator(`.itinerary-panel [data-day-index="${n}"]`);
   const rows = n => day(n).locator("[data-preview-visit-id],[data-sortable-visit-id]");
   async function drag(from,index,to,before,whileDragging) {
+    // Drag coordinates must come from the settled board, after the cards arrive.
+    await expect(page.locator("html")).not.toHaveAttribute("data-map-slide", /in|out/);
     const sourceRow = rows(from).nth(index);
     const sourceBox = await sourceRow.boundingBox();
     const a = await sourceRow.locator("[data-drag-handle]").first().boundingBox();

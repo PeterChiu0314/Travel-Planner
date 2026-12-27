@@ -57,7 +57,7 @@ function CreateStayDialog({ item, stay, tripStartDate, tripEndDate, onSave, clos
   </StayDialog>;
 }
 
-function InlineStayPicker({ item, stay, stays, date, disabled, onSave }) {
+export function InlineStayPicker({ item, stay, stays, date, disabled, onSave }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const pending = useRef(false);

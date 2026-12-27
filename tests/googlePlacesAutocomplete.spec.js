@@ -26,10 +26,10 @@ test("Dayboard add waits for a ready Map and enters the shared add-location flow
   const googleProviderSource = readRepoFile("src/components/map/providers/GoogleMapProvider.lazy.jsx");
 
   expect(appSource).toContain("onClick={onStartMapAddLocation || (() => void openNewItem())}");
-  expect(pickerSource).toContain("if (isRouteLayoutCollapsed || isMapClosing)");
+  expect(pickerSource).toContain("if (isRouteLayoutCollapsed)");
   expect(pickerSource).toContain("openRouteMap();");
-  expect(pickerSource).toContain('animation.animationName === "timeline-map-reveal"');
-  expect(pickerSource).toContain("Promise.allSettled(revealAnimations.map((animation) => animation.finished))");
+  expect(pickerSource).toContain("if (!isMapAddLocationPending || isRouteLayoutCollapsed || isMapOpening) return");
+  expect(pickerSource).toContain("if (sidePanelsRef.current) activateMapAddLocation()");
   expect(pickerSource).toContain("function toggleRouteMapWithAddLocationCleanup()");
   expect(pickerSource).toContain("if (!isRouteCollapsed && (isMapAddLocationActive || isMapAddLocationPending)) cancelMapAddLocation()");
   expect(appSource).toContain("onClick={toggleRouteMapWithAddLocationCleanup}");

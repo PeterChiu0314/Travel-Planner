@@ -46,7 +46,15 @@ function readDayWidths() {
   }
 }
 
-export function useTimelinePanelResize(multiDay, tripId, activeDay) {
+function legacyDayWidth(widths, tripId) {
+  const prefix = tripId + ":";
+  const firstDay = Object.keys(widths)
+    .filter(key => key.startsWith(prefix) && Number.isFinite(widths[key]))
+    .sort((a, b) => Number(a.slice(prefix.length)) - Number(b.slice(prefix.length)))[0];
+  return widths[firstDay];
+}
+
+export function useTimelinePanelResize(multiDay, tripId) {
   const [viewport, setViewport] = useState(() => window.innerWidth);
   const [saved, setSaved] = useState(readWidth);
   const [dayWidths, setDayWidths] = useState(readDayWidths);
@@ -58,20 +66,21 @@ export function useTimelinePanelResize(multiDay, tripId, activeDay) {
   const [collapsePull, setCollapsePull] = useState(0);
   const drag = useRef(null);
   const { defaultWidth, widthLimit } = desktopLayout(viewport);
-  const dayKey = multiDay ? `${tripId}:${activeDay}` : null;
-  const draft = resizeDraft?.dayKey === dayKey ? resizeDraft.width : null;
+  const boardKey = multiDay ? tripId ?? null : null;
+  const draft = resizeDraft?.boardKey === boardKey ? resizeDraft.width : null;
   const max = multiDay ? panelMax : Math.round(widthLimit);
   const min = multiDay ? panelMin : Math.min(panelMin, max, saved ?? defaultWidth);
-  const width = Math.min(max, draft ?? (multiDay ? getDayWidth(activeDay) : saved ?? defaultWidth));
+  const width = Math.min(max, draft ?? (multiDay ? getBoardWidth() : saved ?? defaultWidth));
 
-  function getDayWidth(dayIndex) {
-    const key = `${tripId}:${dayIndex}`;
-    const value = resizeDraft?.dayKey === key ? resizeDraft.width : dayWidths[key];
+  function getBoardWidth() {
+    const value = Object.hasOwn(dayWidths, tripId)
+      ? dayWidths[tripId]
+      : legacyDayWidth(dayWidths, tripId);
     return Number.isFinite(value) ? clamp(value, panelMin, panelMax) : defaultDayWidth;
   }
 
-  function setDraft(nextWidth, key = dayKey) {
-    setResizeDraft(nextWidth === null ? null : { dayKey: key, width: nextWidth });
+  function setDraft(nextWidth, key = boardKey) {
+    setResizeDraft(nextWidth === null ? null : { boardKey: key, width: nextWidth });
   }
   const collapsed = !multiDay && mapCollapsed && viewport >= desktopMin;
   const panelHidden = collapsed && draft === null && !closing;
@@ -101,7 +110,7 @@ export function useTimelinePanelResize(multiDay, tripId, activeDay) {
     setMapCollapsed(true);
   }
 
-  function save(nextWidth, key = dayKey) {
+  function save(nextWidth, key = boardKey) {
     if (key !== null) {
       const next = { ...dayWidths, [key]: nextWidth };
       setDayWidths(next);
@@ -138,7 +147,7 @@ export function useTimelinePanelResize(multiDay, tripId, activeDay) {
     } else if (gesture.collapsePending || tappedGrip) {
       closeMapPanel(gesture.width, gesture.collapsePull);
     } else if (gesture.width !== gesture.startWidth) {
-      save(gesture.width, gesture.dayKey);
+      save(gesture.width, gesture.boardKey);
     }
   }
 
@@ -174,7 +183,7 @@ export function useTimelinePanelResize(multiDay, tripId, activeDay) {
       event.currentTarget.setPointerCapture(event.pointerId);
       const board = !multiDay && event.currentTarget.parentElement.getBoundingClientRect();
       drag.current = {
-        pointerId: event.pointerId, dayKey, startX: event.clientX, startY: event.clientY,
+        pointerId: event.pointerId, boardKey, startX: event.clientX, startY: event.clientY,
         startWidth: width, startedCollapsed: panelHidden,
         width: panelHidden ? null : width, moved: false, collapsePending: false, collapsePull: 0,
         onGrip: board && Math.abs(event.clientY - (board.y + board.height / 2)) <= 57.5,
@@ -202,7 +211,7 @@ export function useTimelinePanelResize(multiDay, tripId, activeDay) {
       const snapPoints = [panelMin, 380, panelMax];
       const snap = snapPoints.find(point => point >= min && point <= max && Math.abs(point - next) <= 10);
       gesture.width = snap ?? next;
-      setDraft(gesture.width, gesture.dayKey);
+      setDraft(gesture.width, gesture.boardKey);
     },
     onPointerUp(event) { endDrag(event, true); },
     onPointerCancel(event) { endDrag(event, false); },
@@ -238,7 +247,7 @@ export function useTimelinePanelResize(multiDay, tripId, activeDay) {
     setMapCollapsed(false);
   }
 
-  return { handle, style, panelHidden, revealMapPanel, getDayWidth };
+  return { handle, style, panelHidden, revealMapPanel };
 }
 
 export function TimelinePanelResizeHandle({ handle, map = false }) {

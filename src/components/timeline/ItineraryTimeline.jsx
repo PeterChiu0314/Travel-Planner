@@ -133,7 +133,7 @@ function ExpandedBudgetRow({ budgets = [], emptyLabel = "尚未連動預算" }) 
   return (
     <ExpandedReferenceRow icon={Wallet} label={budgets.some(budget => budget.expenseScope) ? "支出" : "預算"}>
       {budgets.length ? budgets.map(budget => (
-        <span className="pill" key={budget.id}>
+        <span className="pill timeline-budget-tag" key={budget.id}>
           {budget.title} · {formatMoney(budget.twd_amount ?? budget.amount)}
         </span>
       )) : <span className="pill muted-text">{emptyLabel}</span>}
@@ -152,7 +152,7 @@ function StayReferenceTag({ stay, onView, summary = false }) {
   );
 }
 
-import StayLinkControl from "./StayLinkControl.jsx";
+import StayLinkControl, { InlineStayPicker } from "./StayLinkControl.jsx";
 import { isScheduledStay, linkedStay } from "../../features/stays/stayReferences.js";
 
 export function ItineraryTimeline({
@@ -203,7 +203,6 @@ export function ItineraryTimeline({
   onSaveItem,
   onToggleItemFixed,
   resizeHandle,
-  dayWidth,
   restoreDrafts = true,
   useEditLocks = true,
   useDesktopCardLayout = false,
@@ -257,9 +256,19 @@ export function ItineraryTimeline({
   }
 
   const scheduledStays = accommodations.filter(isScheduledStay);
+  const getDraftStay = id => scheduledStays.find(stay => stay.id === id);
   function renderStayControl(itemId, draft, editor) {
+    if (!onSetStay) return null;
+    if (!itemId) {
+      return <InlineStayPicker item={draft} stay={getDraftStay(draft.pending_stay_id)}
+        stays={scheduledStays} date={stayDate} disabled={!canMutateThisDay || editor.saving}
+        onSave={(_item, _previousStay, stayId) => {
+          editor.selectDraftStay(stayId);
+          return { ok: true };
+        }} />;
+    }
     const item = dayItems.find(row => row.id === itemId);
-    if (!item || !onSetStay) return null;
+    if (!item) return null;
     const stay = linkedStay(accommodations, itemId);
     async function saveLink(...args) {
       editor.setSaving(true);
@@ -305,6 +314,8 @@ export function ItineraryTimeline({
     renderVisitEditorForm,
   } = useTimelineEditor({
     renderStayControl,
+    onSetStay,
+    getDraftStay,
     getLinkedStay: id => linkedStay(scheduledStays, id),
     onStartMapSearchReplace,
     alternativeErrorByItem,
@@ -887,7 +898,7 @@ export function ItineraryTimeline({
       }}
       sensors={dndSensors}
     >
-    <div className="timeline-day-column active" data-day-index={activeDay} ref={activeDayColumnRef} style={{ order: activeDay, "--timeline-multi-day-width": dayWidth === undefined ? undefined : `${dayWidth}px` }}>
+    <div className="timeline-day-column active" data-day-index={activeDay} ref={activeDayColumnRef} style={{ order: activeDay }}>
       <TimelinePanelResizeHandle handle={resizeHandle} />
       <div className="panel-heading timeline-column-header">
         <div className="timeline-column-title">
@@ -1010,7 +1021,7 @@ export function ItineraryTimeline({
             ) : null}
             <TimelineHeightTransition state={isEditingVisitHere ? "editing" : isExpanded ? "expanded" : "collapsed"}>
             {isEditingVisitHere ? (
-              renderVisitEditorForm(useDesktopCardLayout ? index + 1 : null)
+              renderVisitEditorForm({ desktop: useDesktopCardLayout, sequence: index + 1 })
             ) : (
             <article
               className={`timeline-item${focusedItemId === item.id ? " focused" : ""}${isExpanded ? " expanded" : ""}${
@@ -1204,7 +1215,9 @@ export function ItineraryTimeline({
       </DragOverlay></OverlayHost>
       {isOpen && !isTransportEditor && !editingId ? (
         <div className="timeline-add-editor-anchor" data-timeline-add-editor="true" ref={newVisitEditorRef}>
-          {renderVisitEditorForm()}
+          <TimelineHeightTransition state="editing">
+            {renderVisitEditorForm({ desktop: useDesktopCardLayout })}
+          </TimelineHeightTransition>
         </div>
       ) : null}
       </div>

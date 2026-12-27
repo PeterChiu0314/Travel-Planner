@@ -97,6 +97,7 @@ export function createDemoTimelineCommands({
     }
 
     if (insertingVisit) moveDemoReferences(new Map(), meta.timelineSchedulePlan.removedTransportIds);
+    const updatedAt = new Date().toISOString();
     const newItemId = demoId(nextPayload.item_type === "transport" ? "demo-transport" : "demo-itinerary");
     setTimelineItems((current) => {
       const currentDayVisits = sortedVisitItems(current.filter((item) => item.day_index === activeDay));
@@ -110,12 +111,12 @@ export function createDemoTimelineCommands({
           trip_id: demoActiveTrip.id,
           day_index: activeDay,
           sort_order: sortOrder,
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
+          created_at: updatedAt,
+          updated_at: updatedAt,
         },
       ];
     });
-    return { ok: true, data: { id: newItemId } };
+    return { ok: true, data: { id: newItemId, trip_id: demoActiveTrip.id, updated_at: updatedAt } };
   }
 
   function reorderTimelineDestinationPackages({

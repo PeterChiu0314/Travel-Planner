@@ -41,10 +41,23 @@ test("demo add itinerary opens the map before showing the new visit form", async
   await expect(panel).toBeVisible();
   await expect(mapAdd).toHaveCSS("opacity", "0");
   await expect(form.locator('input[name="location_name"]')).toHaveValue("京都御苑");
+  await expect(form).toHaveClass(/visit-card-editor/);
+  const title = form.getByText("新增行程", { exact: true });
+  await expect(title).toBeVisible();
+  const layout = await form.evaluate((editor) => {
+    const heading = editor.querySelector(".form-mode-label").getBoundingClientRect();
+    const times = editor.querySelector(".visit-editor-time-row").getBoundingClientRect();
+    return { height: heading.height, above: heading.bottom <= times.top, left: heading.left === times.left };
+  });
+  expect(layout.height).toBeGreaterThan(12);
+  expect(layout.above && layout.left).toBe(true);
+  await expect(form.locator(".visit-editor-time-row + .visit-editor-primary-row .timeline-visit-icon")).toBeVisible();
+  await expect(form.locator(".visit-editor-number")).toHaveCount(0);
+  await expect(form.getByRole("button", { name: "儲存" }).locator("svg")).toHaveCount(1);
   await expect(cancel).toBeHidden();
 });
 
-test("desktop multi-day columns keep individual widths when selection or mode changes", async ({ page }) => {
+test("desktop multi-day columns share a width independently from the map", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto("/demo/timeline");
 
@@ -53,17 +66,17 @@ test("desktop multi-day columns keep individual widths when selection or mode ch
   const mapHandle = page.getByRole("separator", { name: "調整地圖旁行程欄寬" });
   const dayHandle = panel.locator(".timeline-day-column.active > .day-panel-resize");
 
-  async function dragWidth(handle, delta, fromBottom = false) {
+  async function dragWidth(handle, delta, verifyWhileDragging) {
     await expect(handle).toBeVisible();
     const { x, y, width, height } = await handle.boundingBox();
-    const pointerY = fromBottom ? y + height - 18 : y + height / 2;
-    if (fromBottom) expect(height).toBeGreaterThan(300);
+    const pointerY = y + height / 2;
     const value = handle.locator(".timeline-panel-resize-tooltip");
     await page.mouse.move(x + width / 2, pointerY);
     await expect(value).toBeVisible();
     expect((await value.boundingBox()).x).toBeGreaterThan(x + width);
     await page.mouse.down();
     await page.mouse.move(x + width / 2 + delta, pointerY, { steps: 8 });
+    if (verifyWhileDragging) await verifyWhileDragging();
     await page.mouse.up();
     await expect(value).toBeHidden();
   }
@@ -95,12 +108,17 @@ test("desktop multi-day columns keep individual widths when selection or mode ch
   const selected = await active.boundingBox();
   const dayBounds = await dayHandle.boundingBox();
   expect(Math.abs(dayBounds.x - selected.x - selected.width)).toBeLessThanOrEqual(1);
-  await dragWidth(dayHandle, -40);
-  await expect.poll(columnWidths).toEqual([320, 360, 360, 360, 360, 360]);
+  await dragWidth(dayHandle, -40, async () => {
+    await expect.poll(columnWidths).toEqual(Array(6).fill(320));
+  });
+  await expect.poll(columnWidths).toEqual(Array(6).fill(320));
   await page.getByRole("button", { name: /DAY 3/ }).click();
   await expect(active).toHaveAttribute("data-day-index", "2");
   await expect(active.locator(".day-panel-resize")).toHaveCount(1);
-  await expect.poll(columnWidths).toEqual([320, 360, 360, 360, 360, 360]);
+  await expect.poll(columnWidths).toEqual(Array(6).fill(320));
+  await dragWidth(dayHandle, 60, async () => {
+    await expect.poll(columnWidths).toEqual(Array(6).fill(380));
+  });
 
   await page.getByRole("button", { name: "顯示地圖", exact: true }).click();
   await expect.poll(panelWidth).toBe(440);
@@ -116,12 +134,12 @@ test("desktop multi-day columns keep individual widths when selection or mode ch
   await dragWidth(mapHandle, -40);
   await expect.poll(panelWidth).toBe(400);
   await page.getByRole("button", { name: "隱藏地圖", exact: true }).click();
-  await expect.poll(columnWidths).toEqual([320, 360, 360, 360, 360, 360]);
+  await expect.poll(columnWidths).toEqual(Array(6).fill(380));
   await page.getByRole("button", { name: /DAY 3/ }).click();
   await dayHandle.press("ArrowRight");
-  await expect.poll(columnWidths).toEqual([320, 360, 370, 360, 360, 360]);
+  await expect.poll(columnWidths).toEqual(Array(6).fill(390));
   await page.getByRole("button", { name: /DAY 1/ }).click();
-  await expect.poll(columnWidths).toEqual([320, 360, 370, 360, 360, 360]);
+  await expect.poll(columnWidths).toEqual(Array(6).fill(390));
 });
 
 test("map grip responds to proximity without taking over nearby pointer targets", async ({ page }) => {
@@ -237,7 +255,13 @@ test("the map grip collapses on release past minimum and restores or drags open"
   await grip.press("Enter");
   await page.getByRole("button", { name: "隱藏地圖", exact: true }).click();
   await expect(panel).toBeVisible();
-  await expect.poll(() => panel.locator(".timeline-day-column").first().evaluate(el => el.getBoundingClientRect().width)).toBe(380);
+  await expect(panel.locator(".timeline-day-preview").first()).toBeVisible();
+  await expect(panel.locator(".timeline-day-column.active")).toHaveCSS("width", "360px");
+  await expect(page.locator(".timeline-workbench > .side-panels")).toHaveCount(0);
+  await page.getByRole("button", { name: "顯示地圖", exact: true }).click();
+  await expect(grip).toHaveAccessibleName("展開行程面板");
+  await grip.press("Enter");
+  await expect.poll(width).toBe(380);
 });
 
 test("map-only place preview reveals the Day Board for cancel and save", async ({ page }) => {
@@ -262,16 +286,32 @@ test("map-only place preview reveals the Day Board for cancel and save", async (
     await expect(form.locator('input[name="location_name"]')).toBeInViewport();
   }
 
+  async function openStayPicker() {
+    await form.getByRole("button", { name: "更多設定", exact: true }).click();
+    await form.getByRole("button", { name: /關聯住宿/ }).click();
+    const choice = form.getByRole("group", { name: "選擇住宿" }).getByRole("button").first();
+    await expect(choice).toHaveAttribute("aria-pressed", "false");
+    return choice;
+  }
+
   await openFromMapOnly();
+  const canceledStay = await openStayPicker();
+  await canceledStay.click();
+  await expect(canceledStay).toHaveAttribute("aria-pressed", "true");
   await form.getByRole("button", { name: "取消", exact: true }).click();
   await expect(form).toBeHidden();
   await expect(visit).toHaveCount(0);
   await page.getByRole("button", { name: "清除搜尋", exact: true }).click();
 
   await openFromMapOnly();
+  const selectedStay = await openStayPicker();
+  const stayName = await selectedStay.locator(".stay-choice-detail > span").textContent();
+  await selectedStay.click();
+  await expect(selectedStay).toHaveAttribute("aria-pressed", "true");
+  await expect(visit).toHaveCount(0);
   await form.getByRole("button", { name: "儲存", exact: true }).click();
   await expect(form).toBeHidden();
-  await expect(visit).toBeVisible();
+  await expect(visit.getByRole("button", { name: `查看住宿：${stayName}` })).toBeVisible();
 });
 
 test("focused itinerary card keeps the brand outline when switching to multi-day view", async ({ page }) => {

@@ -99,7 +99,7 @@ Do:
 - Keep transportation cards visually attached to their semantic visit pair during drag preview, but do not make transportation cards themselves draggable.
 - For collaborative drag presence, keep the remote signal quiet: show who is dragging, show a muted insertion line when available, and disable same-day destination drag handles only while the foreign drag is active.
 - Treat collaborative drag presence as a soft coordination hint, not as official order state.
-- In both desktop layouts, edit existing visits in place. Keep the number and icon aligned with the reading view. Put time first, then destination and type, then the note. Give duration its own row when space is tight. New visits and other layouts keep type and destination first.
+- In both desktop layouts, edit existing visits in place. Keep the number and icon aligned with the reading view. Put time first, then destination and type, then the note. Give duration its own row when space is tight. New desktop visits share the same fields with a visible 「新增行程」 heading at the top left. Mobile keeps type and destination first.
 - Keep visit time input on a 24-hour, five-minute system. Hours and minutes must be independently focusable and adjustable by typing, arrow keys, and wheel; provide a custom scrollable menu with multiple visible time options rather than relying on browser-native `datalist` UI, and do not add plus/minus controls.
 - Use the [Timeline card specification](timeline-card-ui-spec.md#6-visit-addedit-interface) for field heights, responsive thresholds and footer actions. Preserve auto-growing notes.
 - Preserve the existing start/end/duration linkage and overlap validation when changing the editor UI.

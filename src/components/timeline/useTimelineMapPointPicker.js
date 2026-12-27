@@ -7,7 +7,7 @@ export default function useTimelineMapPointPicker({
   activeSection,
   canEdit,
   canAddLocationOnMap,
-  isMapClosing,
+  isMapOpening,
   isRouteCollapsed,
   isRouteLayoutCollapsed,
   openRouteMap,
@@ -59,7 +59,7 @@ export default function useTimelineMapPointPicker({
     setPickedMapPoint(null);
     mapAddLocationPendingRef.current = true;
     setIsMapAddLocationPending(true);
-    if (isRouteLayoutCollapsed || isMapClosing) {
+    if (isRouteLayoutCollapsed) {
       openRouteMap();
       return;
     }
@@ -121,24 +121,9 @@ export default function useTimelineMapPointPicker({
   }
 
   useLayoutEffect(() => {
-    if (!isMapAddLocationPending || isRouteLayoutCollapsed) return undefined;
-    const sidePanels = sidePanelsRef.current;
-    if (!sidePanels) return undefined;
-    const revealAnimations = typeof sidePanels.getAnimations === "function"
-      ? sidePanels.getAnimations().filter((animation) => animation.animationName === "timeline-map-reveal")
-      : [];
-    if (!revealAnimations.length) {
-      activateMapAddLocation();
-      return undefined;
-    }
-    let cancelled = false;
-    Promise.allSettled(revealAnimations.map((animation) => animation.finished)).then(() => {
-      if (!cancelled) activateMapAddLocation();
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [activateMapAddLocation, isMapAddLocationPending, isRouteLayoutCollapsed]);
+    if (!isMapAddLocationPending || isRouteLayoutCollapsed || isMapOpening) return undefined;
+    if (sidePanelsRef.current) activateMapAddLocation();
+  }, [activateMapAddLocation, isMapAddLocationPending, isRouteLayoutCollapsed, isMapOpening, sidePanelsRef]);
 
   useEffect(() => {
     cancelMapAddLocation();

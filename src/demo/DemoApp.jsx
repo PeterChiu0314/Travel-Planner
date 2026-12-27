@@ -184,16 +184,15 @@ export function DemoApp({ initialSection }) {
     }
   }
   const [focusedItemId, setFocusedItemId] = useState(null);
-  const { isMapClosing, isRouteCollapsed, isRouteLayoutCollapsed, openRouteMap, toggleRouteMap } = useTimelineMapTransition(showDayBoardExamples);
-  const panelResize = useTimelinePanelResize(isRouteLayoutCollapsed, demoActiveTrip.id, activeDay);
-  const sidePanelsRef = useRef(null);
+  const { sidePanelsRef, isMapOpening, isRouteCollapsed, isRouteLayoutCollapsed, openRouteMap, toggleRouteMap } = useTimelineMapTransition(showDayBoardExamples);
+  const panelResize = useTimelinePanelResize(isRouteLayoutCollapsed, demoActiveTrip.id);
   const { mapPointPicker, toggleRouteMapWithAddLocationCleanup } = useTimelineMapPointPicker({
     activeDay,
     activeTripId: demoActiveTrip.id,
     activeSection,
     canEdit: true,
     canAddLocationOnMap: true,
-    isMapClosing,
+    isMapOpening,
     isRouteCollapsed,
     isRouteLayoutCollapsed,
     openRouteMap,
@@ -559,7 +558,6 @@ export function DemoApp({ initialSection }) {
                 <ItineraryTimeline
                   useDesktopCardLayout={Boolean(panelResize.style)}
                   resizeHandle={isRouteLayoutCollapsed ? panelResize.handle : null}
-                  dayWidth={isRouteLayoutCollapsed ? panelResize.getDayWidth(activeDay) : undefined}
                   accommodations={accommodations} onViewStay={viewStay} onSetStay={setDemoStayLink}
                   stayDate={days[activeDay] && dateToInputValue(days[activeDay])} jumpToCard={jumpToCard}
                   activeDay={activeDay}
@@ -596,7 +594,6 @@ export function DemoApp({ initialSection }) {
                 {isRouteLayoutCollapsed ? (
                   <MultiDayTimelineColumns
                     desktop={Boolean(panelResize.style)}
-                    getDayWidth={panelResize.getDayWidth}
                     accommodations={accommodations}
                     activeDay={activeDay}
                     alternativesByItem={alternativesByItem}
@@ -620,8 +617,8 @@ export function DemoApp({ initialSection }) {
                   <ChevronRight aria-hidden="true" />
                 </button>
               ) : null}
-              {isRouteLayoutCollapsed ? null : (
-                <aside className={`side-panels${isMapClosing ? " is-closing" : ""}`} ref={sidePanelsRef}>
+              {isRouteCollapsed ? null : (
+                <aside className="side-panels" ref={sidePanelsRef}>
                   <RoutePanel
                     dayItems={dayItems}
                     focusedItemId={focusedItemId}

@@ -1,6 +1,6 @@
 # Timeline Card UI Specification
 
-Desktop baseline updated 2026-12-27. The [Day Board design](../DESIGN.md#7-行程路線桌面工作區) covers the locally accepted redesign on `codex/day-board-redesign`. Both desktop modes use the same card components, inline editor and page turn. The inline edit treatment requires an existing visit. Other layouts and new visits retain their existing controls.
+Desktop baseline updated 2026-12-27. The [Day Board design](../DESIGN.md#7-行程路線桌面工作區) covers the locally accepted redesign on `codex/day-board-redesign`. Both desktop modes use the same card components, inline editor and page turn. Both desktop modes use the same form design for new and existing visits. New visits show 「新增行程」 above the time row at the top left and receive a sequence number after saving and ordering. Mobile keeps its existing controls.
 
 Primary implementation in [Timeline](../src/components/timeline/): `ItineraryTimeline.jsx`, `timelineEditorFields.jsx`, `AlternativePageCorner.jsx` and `day-board.css` over [base styles](../src/styles.css).
 
@@ -202,14 +202,14 @@ Unlinked visit text remains `尚未連動預算`.
 
 ### 6.1 Main field layout
 
-For existing visits in both desktop modes:
+For new and existing visits in both desktop modes:
 
-- Align the sequence and category icon with the reading view. Start and end share the top row with duration. The 32 px fields stretch with the panel. Below 291 px of **editor content width**, duration moves below start and end. Test panel widths from 320 through 440 px.
+- Align the category icon and any existing sequence number with the reading view. Start and end share the top row with duration. The 32 px fields stretch with the panel. New visits use the full time row without a number slot. Duration moves below start and end when editor content width falls below 255 px for new visits or 291 px for existing visits. Test panel widths from 320 through 440 px.
 - Use 14 px / 600 time segments and 12 px / 500 duration and type values. Place destination (14 px / 500) and type together on the second row, 36 px high. Use 7 px corners and `#f5f7f6` fields.
 - Keep the note label on the left. Use a 70 px minimum field, 13 px / 400 text, 10 px vertical and 8 px horizontal textarea padding. Preserve growth, the 118 px textarea cap and internal scroll.
 - Footer buttons use 36 px height, 7 px corners, 13 px / 500 text and 8 px gaps. Right-align plain Cancel and deep-green Save with a check. Add Stay uses a pale-green plus button on the left in the stay panel.
 
-New visits and mobile layouts keep type and destination first, linked time controls second, then the floating note. Preserve segmented 24-hour entry, linked duration, menus and keyboard behavior in both layouts.
+Mobile layouts keep type and destination first, linked time controls second, then the floating note. Preserve segmented 24-hour entry, linked duration, menus and keyboard behavior in both layouts.
 
 ### 6.2 Time controls
 

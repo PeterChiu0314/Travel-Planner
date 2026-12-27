@@ -4,7 +4,7 @@ import SettlementPanel from "../components/SettlementPanel.jsx";
 import TodayMode from "../components/TodayMode.jsx";
 import { dateToInputValue, formatDate } from "../lib/displayFormat.js";
 import { getMapProviderConfig } from "../lib/mapProviderConfig.js";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { LuggagePanel } from "../components/luggage/LuggagePanel.jsx";
 import { ChevronLeft, ChevronRight, Map as MapIcon, PanelRightClose } from "lucide-react";
 import RoutePanel from "../components/map/RoutePanel.jsx";
@@ -95,8 +95,7 @@ export function TripWorkspace(props) {
     }
   }
   const [focusedItemId, setFocusedItemId] = useState(null);
-  const sidePanelsRef = useRef(null);
-  const { isMapClosing, isRouteCollapsed, isRouteLayoutCollapsed, openRouteMap, toggleRouteMap } = useTimelineMapTransition();
+  const { sidePanelsRef, isMapOpening, isRouteCollapsed, isRouteLayoutCollapsed, openRouteMap, toggleRouteMap } = useTimelineMapTransition();
   const alternativesByItem = useMemo(() => {
     const next = {};
     alternatives.forEach((alternative) => {
@@ -109,7 +108,7 @@ export function TripWorkspace(props) {
     [days, items],
   );
   const dayBoardNavigation = useDayBoardNavigation(activeDay, isRouteLayoutCollapsed);
-  const panelResize = useTimelinePanelResize(isRouteLayoutCollapsed, activeTrip?.id, activeDay);
+  const panelResize = useTimelinePanelResize(isRouteLayoutCollapsed, activeTrip?.id);
   const saved = useSavedPlaces({
     collapsed:isRouteLayoutCollapsed, day:activeDay,
     trip:activeTrip,user:currentUserId,client:supabase,canEdit,reload:props.reloadTimeline,
@@ -126,7 +125,7 @@ export function TripWorkspace(props) {
       apiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY,
       enableRealMap: true,
     }).canLoadRealMap,
-    isMapClosing,
+    isMapOpening,
     isRouteCollapsed,
     isRouteLayoutCollapsed,
     openRouteMap,
@@ -295,7 +294,6 @@ export function TripWorkspace(props) {
           <ItineraryTimeline
                   useDesktopCardLayout={Boolean(panelResize.style)}
                   resizeHandle={isRouteLayoutCollapsed ? panelResize.handle : null}
-                  dayWidth={isRouteLayoutCollapsed ? panelResize.getDayWidth(activeDay) : undefined}
                   accommodations={accommodations} onViewStay={viewStay} onSetStay={stayActions.setItineraryStay}
                   stayDate={days[activeDay] && dateToInputValue(days[activeDay])} jumpToCard={jumpToCard}
                 activeTrip={activeTrip}
@@ -336,7 +334,6 @@ export function TripWorkspace(props) {
               {isRouteLayoutCollapsed ? (
                 <MultiDayTimelineColumns
                   desktop={Boolean(panelResize.style)}
-                  getDayWidth={panelResize.getDayWidth}
                   accommodations={accommodations}
                   activeDay={activeDay}
                   alternativesByItem={alternativesByItem}
@@ -362,8 +359,8 @@ export function TripWorkspace(props) {
                 <ChevronRight aria-hidden="true" />
               </button>
             ) : null}
-            {isRouteLayoutCollapsed ? null : (
-              <aside className={`side-panels${isMapClosing ? " is-closing" : ""}`} ref={sidePanelsRef}>
+            {isRouteCollapsed ? null : (
+              <aside className="side-panels" ref={sidePanelsRef}>
                 <RoutePanel key={saved.scope}
                   dayItems={dayItems}
                   focusedItemId={focusedItemId}

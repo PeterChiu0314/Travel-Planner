@@ -21,7 +21,6 @@ export default function MultiDayTimelineColumns({
   onActiveDay,
   onFocusItem,
   desktop = false,
-  getDayWidth,
   accommodations = [],
 }) {
   const { renderGap } = useContext(PreviewDragContext) || {};
@@ -44,7 +43,7 @@ export default function MultiDayTimelineColumns({
           key={day.date.toISOString()}
           role="button"
           tabIndex={0}
-          style={{ order: day.index, "--timeline-multi-day-width": getDayWidth ? `${getDayWidth(day.index)}px` : undefined }}
+          style={{ order: day.index }}
           onClick={() => onActiveDay(day.index)}
           onKeyDown={(event) => {
             if (event.target !== event.currentTarget) return;
