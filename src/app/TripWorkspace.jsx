@@ -109,7 +109,7 @@ export function TripWorkspace(props) {
     [days, items],
   );
   const dayBoardNavigation = useDayBoardNavigation(activeDay, isRouteLayoutCollapsed);
-  const panelResize = useTimelinePanelResize(isRouteLayoutCollapsed);
+  const panelResize = useTimelinePanelResize(isRouteLayoutCollapsed, activeTrip?.id, activeDay);
   const saved = useSavedPlaces({
     collapsed:isRouteLayoutCollapsed, day:activeDay,
     trip:activeTrip,user:currentUserId,client:supabase,canEdit,reload:props.reloadTimeline,
@@ -289,12 +289,13 @@ export function TripWorkspace(props) {
             <ChevronLeft aria-hidden="true" />
           </button>
         ) : null}
-        {(!isRouteLayoutCollapsed || (!dayBoardNavigation.scrollState.left && !saved.open)) && <TimelinePanelResizeHandle handle={panelResize.handle} map />}
+        {!isRouteLayoutCollapsed && <TimelinePanelResizeHandle handle={panelResize.handle} map />}
 
         <section className="panel itinerary-panel" ref={dayBoardNavigation.boardRef}>
           <ItineraryTimeline
-                  useDesktopMapLayout={!isRouteLayoutCollapsed && Boolean(panelResize.style)}
-                  resizeHandle={isRouteLayoutCollapsed && (activeDay !== 0 || dayBoardNavigation.scrollState.left || saved.open) ? panelResize.handle : null}
+                  useDesktopCardLayout={Boolean(panelResize.style)}
+                  resizeHandle={isRouteLayoutCollapsed ? panelResize.handle : null}
+                  dayWidth={isRouteLayoutCollapsed ? panelResize.getDayWidth(activeDay) : undefined}
                   accommodations={accommodations} onViewStay={viewStay} onSetStay={stayActions.setItineraryStay}
                   stayDate={days[activeDay] && dateToInputValue(days[activeDay])} jumpToCard={jumpToCard}
                 activeTrip={activeTrip}
@@ -334,9 +335,9 @@ export function TripWorkspace(props) {
               >
               {isRouteLayoutCollapsed ? (
                 <MultiDayTimelineColumns
-                  resizeHandle={panelResize.handle}
-
-                  hideFirstResizeHandle={!dayBoardNavigation.scrollState.left && !saved.open}
+                  desktop={Boolean(panelResize.style)}
+                  getDayWidth={panelResize.getDayWidth}
+                  accommodations={accommodations}
                   activeDay={activeDay}
                   alternativesByItem={alternativesByItem}
                   budgetsByItem={budgetsByItem}

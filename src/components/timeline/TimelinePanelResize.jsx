@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 
 const storageKey = "travel-planner.timeline-widths";
+const dayWidthsStorageKey = "travel-planner.timeline-day-widths";
+const defaultDayWidth = 360;
 const desktopMin = 961;
 const compactDesktopMax = 1100;
 const panelMin = 320;
@@ -36,10 +38,19 @@ function desktopLayout(viewport) {
   return { defaultWidth: Math.round(defaultWidth), widthLimit };
 }
 
-export function useTimelinePanelResize(multiDay) {
+function readDayWidths() {
+  try {
+    return JSON.parse(window.localStorage.getItem(dayWidthsStorageKey)) || {};
+  } catch {
+    return {};
+  }
+}
+
+export function useTimelinePanelResize(multiDay, tripId, activeDay) {
   const [viewport, setViewport] = useState(() => window.innerWidth);
   const [saved, setSaved] = useState(readWidth);
-  const [draft, setDraft] = useState(null);
+  const [dayWidths, setDayWidths] = useState(readDayWidths);
+  const [resizeDraft, setResizeDraft] = useState(null);
   const [mapCollapsed, setMapCollapsed] = useState(false);
   const [revealing, setRevealing] = useState(false);
   const [closing, setClosing] = useState(null);
@@ -47,9 +58,21 @@ export function useTimelinePanelResize(multiDay) {
   const [collapsePull, setCollapsePull] = useState(0);
   const drag = useRef(null);
   const { defaultWidth, widthLimit } = desktopLayout(viewport);
-  const max = Math.round(widthLimit);
-  const width = Math.min(max, draft ?? saved ?? defaultWidth);
-  const min = Math.min(panelMin, max, saved ?? defaultWidth);
+  const dayKey = multiDay ? `${tripId}:${activeDay}` : null;
+  const draft = resizeDraft?.dayKey === dayKey ? resizeDraft.width : null;
+  const max = multiDay ? panelMax : Math.round(widthLimit);
+  const min = multiDay ? panelMin : Math.min(panelMin, max, saved ?? defaultWidth);
+  const width = Math.min(max, draft ?? (multiDay ? getDayWidth(activeDay) : saved ?? defaultWidth));
+
+  function getDayWidth(dayIndex) {
+    const key = `${tripId}:${dayIndex}`;
+    const value = resizeDraft?.dayKey === key ? resizeDraft.width : dayWidths[key];
+    return Number.isFinite(value) ? clamp(value, panelMin, panelMax) : defaultDayWidth;
+  }
+
+  function setDraft(nextWidth, key = dayKey) {
+    setResizeDraft(nextWidth === null ? null : { dayKey: key, width: nextWidth });
+  }
   const collapsed = !multiDay && mapCollapsed && viewport >= desktopMin;
   const panelHidden = collapsed && draft === null && !closing;
 
@@ -78,7 +101,17 @@ export function useTimelinePanelResize(multiDay) {
     setMapCollapsed(true);
   }
 
-  function save(nextWidth) {
+  function save(nextWidth, key = dayKey) {
+    if (key !== null) {
+      const next = { ...dayWidths, [key]: nextWidth };
+      setDayWidths(next);
+      try {
+        window.localStorage.setItem(dayWidthsStorageKey, JSON.stringify(next));
+      } catch {
+        // Keep the in-memory preference when storage is unavailable.
+      }
+      return;
+    }
     setSaved(nextWidth);
     try {
       window.localStorage.setItem(storageKey, JSON.stringify({ width: nextWidth }));
@@ -105,7 +138,7 @@ export function useTimelinePanelResize(multiDay) {
     } else if (gesture.collapsePending || tappedGrip) {
       closeMapPanel(gesture.width, gesture.collapsePull);
     } else if (gesture.width !== gesture.startWidth) {
-      save(gesture.width);
+      save(gesture.width, gesture.dayKey);
     }
   }
 
@@ -141,7 +174,7 @@ export function useTimelinePanelResize(multiDay) {
       event.currentTarget.setPointerCapture(event.pointerId);
       const board = !multiDay && event.currentTarget.parentElement.getBoundingClientRect();
       drag.current = {
-        pointerId: event.pointerId, startX: event.clientX, startY: event.clientY,
+        pointerId: event.pointerId, dayKey, startX: event.clientX, startY: event.clientY,
         startWidth: width, startedCollapsed: panelHidden,
         width: panelHidden ? null : width, moved: false, collapsePending: false, collapsePull: 0,
         onGrip: board && Math.abs(event.clientY - (board.y + board.height / 2)) <= 57.5,
@@ -169,7 +202,7 @@ export function useTimelinePanelResize(multiDay) {
       const snapPoints = [panelMin, 380, panelMax];
       const snap = snapPoints.find(point => point >= min && point <= max && Math.abs(point - next) <= 10);
       gesture.width = snap ?? next;
-      setDraft(gesture.width);
+      setDraft(gesture.width, gesture.dayKey);
     },
     onPointerUp(event) { endDrag(event, true); },
     onPointerCancel(event) { endDrag(event, false); },
@@ -205,7 +238,7 @@ export function useTimelinePanelResize(multiDay) {
     setMapCollapsed(false);
   }
 
-  return { handle, style, panelHidden, revealMapPanel };
+  return { handle, style, panelHidden, revealMapPanel, getDayWidth };
 }
 
 export function TimelinePanelResizeHandle({ handle, map = false }) {
@@ -214,17 +247,36 @@ export function TimelinePanelResizeHandle({ handle, map = false }) {
   const separator = useRef(null);
   const { label, width, min, max, multiDay, panelHidden, collapsePending,
     onPointerDown, onPointerUp, onPointerCancel, onLostPointerCapture, ...events } = handle ?? {};
-  const showDrop = map && multiDay === false;
+  const showDrop = Boolean(handle);
 
   useEffect(() => {
     if (!showDrop) return;
     const grip = separator.current;
-    const workbench = grip.parentElement;
+    const workbench = grip.closest(".timeline-workbench");
+    const panel = grip.closest(".itinerary-panel");
+    const cards = grip.parentElement.querySelector(".timeline-card-scroll");
+    // Keep the drop on the day surface even when the other days are taller.
+    function centerGrip() {
+      const gripTop = grip.getBoundingClientRect().top;
+      const viewportCenter = panel.getBoundingClientRect().top + panel.clientHeight / 2;
+      const cardsBottom = cards.getBoundingClientRect().bottom;
+      const center = Math.min(viewportCenter, cardsBottom - 58);
+      grip.style.setProperty("--grip-center", `${center - gripTop}px`);
+    }
+    const observer = panel && new ResizeObserver(centerGrip);
+    if (panel) {
+      observer.observe(panel);
+      observer.observe(cards);
+      panel.addEventListener("scroll", centerGrip, { passive: true });
+    }
     // Observe the surrounding area without covering the map or scrollbar.
     function approach(event) {
       if (event.pointerType === "touch" || event.buttons) return;
       const bounds = workbench.getBoundingClientRect();
-      const dy = event.clientY - (bounds.y + bounds.height / 2);
+      const center = panel
+        ? grip.getBoundingClientRect().top + parseFloat(grip.style.getPropertyValue("--grip-center"))
+        : bounds.y + bounds.height / 2;
+      const dy = event.clientY - center;
       const near = Math.abs(dy) < 46 &&
         Math.hypot(event.clientX - grip.getBoundingClientRect().x - 6, dy) < 46;
       grip.toggleAttribute("data-near", near);
@@ -237,11 +289,13 @@ export function TimelinePanelResizeHandle({ handle, map = false }) {
     workbench.addEventListener("pointerdown", clear, true);
     return () => {
       clear();
+      observer?.disconnect();
+      panel?.removeEventListener("scroll", centerGrip);
       workbench.removeEventListener("pointermove", approach, true);
       workbench.removeEventListener("pointerleave", clear);
       workbench.removeEventListener("pointerdown", clear, true);
     };
-  }, [showDrop]);
+  }, [showDrop, map]);
 
   if (!handle) return null;
   function finishDrag() {
@@ -252,7 +306,7 @@ export function TimelinePanelResizeHandle({ handle, map = false }) {
     <div
       {...events}
       ref={separator}
-      className={`timeline-panel-resize${map ? " map-panel-resize" : ""}`}
+      className={`timeline-panel-resize${map ? " map-panel-resize" : " day-panel-resize"}`}
       role="separator"
       aria-label={label}
       aria-orientation="vertical"
@@ -260,7 +314,7 @@ export function TimelinePanelResizeHandle({ handle, map = false }) {
       aria-valuemax={max}
       aria-valuenow={width}
       aria-valuetext={panelHidden ? "已收合，按 Enter 展開" : `${width} px`}
-      aria-keyshortcuts={showDrop ? "Enter" : undefined}
+      aria-keyshortcuts={map ? "Enter" : undefined}
       tabIndex={0}
       data-dragging={isDragging || undefined}
       data-mute-hover={muteHover || undefined}
@@ -291,7 +345,7 @@ export function TimelinePanelResizeHandle({ handle, map = false }) {
       {(collapsePending || !isDragging) && (
         <span className="timeline-panel-resize-tooltip" aria-hidden="true">
           {panelHidden ? "點擊或向右拖曳以展開" : collapsePending ? "放開收合"
-            : showDrop ? "點擊收合，拖曳調整寬度" : "拖曳調整寬度"}
+            : map ? "點擊收合，拖曳調整寬度" : "拖曳調整寬度"}
         </span>
       )}
     </div>

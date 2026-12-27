@@ -44,14 +44,14 @@ test("demo add itinerary opens the map before showing the new visit form", async
   await expect(cancel).toBeHidden();
 });
 
-test("desktop timeline remembers one width across map and multi-day modes", async ({ page }) => {
+test("desktop multi-day columns keep individual widths when selection or mode changes", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto("/demo/timeline");
 
   const panel = page.locator(".itinerary-panel");
   const columns = panel.locator(":scope > :is(.timeline-day-column,.timeline-day-preview)");
   const mapHandle = page.getByRole("separator", { name: "調整地圖旁行程欄寬" });
-  const dayHandle = page.locator(".timeline-workbench > .map-panel-resize");
+  const dayHandle = panel.locator(".timeline-day-column.active > .day-panel-resize");
 
   async function dragWidth(handle, delta, fromBottom = false) {
     await expect(handle).toBeVisible();
@@ -69,7 +69,8 @@ test("desktop timeline remembers one width across map and multi-day modes", asyn
   }
 
   const panelWidth = () => panel.evaluate(element => element.getBoundingClientRect().width);
-  const columnWidths = () => columns.evaluateAll(elements => elements.map(element => element.getBoundingClientRect().width));
+  const columnWidths = () => columns.evaluateAll(elements => elements.sort((a, b) => Number(a.dataset.dayIndex) - Number(b.dataset.dayIndex))
+    .map(element => element.getBoundingClientRect().width));
   await expect.poll(panelWidth).toBe(400);
   const mapBounds = await panel.boundingBox();
   const handleBounds = await mapHandle.boundingBox();
@@ -86,26 +87,23 @@ test("desktop timeline remembers one width across map and multi-day modes", asyn
   await expect(mapHandle.locator(".timeline-panel-resize-tooltip")).toBeVisible();
   await dragWidth(mapHandle, 40);
   await expect.poll(panelWidth).toBe(440);
-  const firstCard = panel.locator(".timeline-day-column.active .timeline-item").first();
-  const mapCardBounds = await firstCard.boundingBox();
   await page.getByRole("button", { name: "隱藏地圖", exact: true }).click();
-  await expect.poll(columnWidths).toEqual(Array(6).fill(440));
-  const dayCardBounds = await firstCard.boundingBox();
-  for (const key of ["x", "y", "width", "height"]) {
-    expect(dayCardBounds[key]).toBeCloseTo(mapCardBounds[key]);
-  }
+  await expect.poll(columnWidths).toEqual([360, 360, 360, 360, 360, 360]);
+  await expect(page.locator(".timeline-panel-resize")).toHaveCount(1);
+  await expect(panel.locator(".timeline-day-preview .item-actions")).toHaveCount(0);
+  const active = panel.locator(".timeline-day-column.active");
+  const selected = await active.boundingBox();
   const dayBounds = await dayHandle.boundingBox();
-  expect(dayBounds.x).toBeCloseTo(mapBounds.x + 440);
-  expect(dayBounds.y).toBeCloseTo(mapBounds.y);
-  expect(dayBounds.y + dayBounds.height).toBeCloseTo(mapBounds.y + mapBounds.height);
-
-  await dragWidth(dayHandle, -80, true);
-  await expect.poll(columnWidths).toEqual(Array(6).fill(360));
+  expect(Math.abs(dayBounds.x - selected.x - selected.width)).toBeLessThanOrEqual(1);
+  await dragWidth(dayHandle, -40);
+  await expect.poll(columnWidths).toEqual([320, 360, 360, 360, 360, 360]);
   await page.getByRole("button", { name: /DAY 3/ }).click();
-  await expect.poll(columnWidths).toEqual(Array(6).fill(360));
+  await expect(active).toHaveAttribute("data-day-index", "2");
+  await expect(active.locator(".day-panel-resize")).toHaveCount(1);
+  await expect.poll(columnWidths).toEqual([320, 360, 360, 360, 360, 360]);
 
   await page.getByRole("button", { name: "顯示地圖", exact: true }).click();
-  await expect.poll(panelWidth).toBe(360);
+  await expect.poll(panelWidth).toBe(440);
   await mapHandle.press("End");
   await expect.poll(panelWidth).toBe(440);
   await page.setViewportSize({ width: 1150, height: 900 });
@@ -118,9 +116,12 @@ test("desktop timeline remembers one width across map and multi-day modes", asyn
   await dragWidth(mapHandle, -40);
   await expect.poll(panelWidth).toBe(400);
   await page.getByRole("button", { name: "隱藏地圖", exact: true }).click();
-  await expect.poll(columnWidths).toEqual(Array(6).fill(400));
+  await expect.poll(columnWidths).toEqual([320, 360, 360, 360, 360, 360]);
+  await page.getByRole("button", { name: /DAY 3/ }).click();
   await dayHandle.press("ArrowRight");
-  await expect.poll(columnWidths).toEqual(Array(6).fill(410));
+  await expect.poll(columnWidths).toEqual([320, 360, 370, 360, 360, 360]);
+  await page.getByRole("button", { name: /DAY 1/ }).click();
+  await expect.poll(columnWidths).toEqual([320, 360, 370, 360, 360, 360]);
 });
 
 test("map grip responds to proximity without taking over nearby pointer targets", async ({ page }) => {
@@ -150,7 +151,10 @@ test("map grip responds to proximity without taking over nearby pointer targets"
   await page.emulateMedia({ reducedMotion: "reduce" });
   expect(await grip.evaluate(el => getComputedStyle(el, "::before").transitionDuration)).toBe("0s");
   await page.getByRole("button", { name: "隱藏地圖", exact: true }).click();
-  await expect.poll(shape).toBe("none");
+  await expect(grip).toHaveCount(0);
+  const dayGrip = page.locator(".day-panel-resize");
+  await expect(dayGrip).toHaveCSS("cursor", "col-resize");
+  expect(await dayGrip.evaluate(el => getComputedStyle(el, "::before").clipPath)).toBe(resting);
 });
 
 test("the map grip collapses on release past minimum and restores or drags open", async ({ page }) => {

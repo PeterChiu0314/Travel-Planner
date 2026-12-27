@@ -2,9 +2,17 @@
 
 Updated 2026-12-27. This handoff tracks current work, protected behavior, rollout evidence and the next step. See docs/archive/ for completed checkpoint logs.
 
+## 2026-12-27 — Multi-day Day Board
+
+The desktop multi-day board uses a white canvas and a lightly outlined selected day. Day headers stay pinned when scrolling, and the selected surface ends below its last card. Column gaps are 12 px. Resizing from the selected day's outlined handle saves that day's width independently of the map width.
+
+Both desktop modes share visit and transport components, existing visit and alternative editors, and the page turn. Multi-day visit cards retain category colors during the animation. Preview days show the shared card summaries, and the selected day exposes editing actions. See the [desktop design](DESIGN.md#7-行程路線桌面工作區) and [card specification](docs/timeline-card-ui-spec.md).
+
+Use the [local multi-day Demo](http://127.0.0.1:5174/demo/timeline?dayBoardPreview=1). The build and 16 focused Chromium tests passed. Hosted Preview acceptance is pending.
+
 ## 2026-12-27 — Day Board visit editor and alternative page turn
 
-The user accepted this revision on `codex/day-board-redesign` in the [local Timeline Demo](http://127.0.0.1:5174/demo/timeline). The editor and page turn in `ef4b689` apply to existing visits in the desktop layout with the map open. See [desktop design](DESIGN.md#7-行程路線桌面工作區), [card specification](docs/timeline-card-ui-spec.md) and [Timeline UX rules](docs/UX_RULES.md#timeline-ux-rules).
+The user accepted this revision on `codex/day-board-redesign` in the [local Timeline Demo](http://127.0.0.1:5174/demo/timeline). The editor and page turn in `ef4b689` were first accepted with the map open. See [desktop design](DESIGN.md#7-行程路線桌面工作區), [card specification](docs/timeline-card-ui-spec.md) and [Timeline UX rules](docs/UX_RULES.md#timeline-ux-rules).
 
 - The inline editor keeps the card number and category icon aligned. Destination text is 14 px and notes are 13 px. Time fields share the available width, with duration on a second row in narrow panels. Alternative editing shows the original destination and uses the same field styles.
 - More Settings keeps 42 px rows with lighter labels. Both editors share equal-width map actions and a pale URL field. Footer actions are 36 px high, including Add Stay, Return to Main and Delete Alternative.

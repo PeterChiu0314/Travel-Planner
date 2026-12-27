@@ -1047,7 +1047,6 @@ test("transport editor uses compact floating fields and preserves exact minute i
 
   const existingTransport = page.locator(".timeline-day-column.active .transport-card").first();
   await existingTransport.click();
-  await existingTransport.click();
   const expandedNote = existingTransport.locator(".transport-card-details .transport-note-detail");
   const transportBudgetList = existingTransport.locator(".transport-card-details .linked-budget-list");
   const transportBudgetHeading = transportBudgetList.locator(".item-expanded-budget-heading");

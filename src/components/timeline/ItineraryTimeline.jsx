@@ -16,13 +16,11 @@ import { defaultAnimateLayoutChanges, SortableContext, useSortable, verticalList
 import { CSS as DndCSS } from "@dnd-kit/utilities";
 import {
   Bed,
-  CircleAlert,
   ExternalLink,
   Files,
   Lock,
   LockOpen,
   MapPinPlus,
-  MessageCircleWarning,
   Navigation,
   Pencil,
   Plus,
@@ -35,9 +33,8 @@ import { buildGoogleMapsDirectionsUrl } from "../../lib/googleMapsNavigation.js"
 import { isTransportationCard, transportPairKey } from "../../lib/timelineTransportationRoles.js";
 import { buildTransportPairState, transportPairNeedsReview } from "../../lib/timelineTransportPairs.js";
 import { timelineTypeKey, timelineTypeLabels as typeLabels } from "../../lib/timelineTypeStyles.js";
-import { transportCardParts } from "../../lib/timelineTransportCategories.js";
-import TransportCategoryIcon from "./TransportCategoryIcon.jsx";
-import TimelineVisitIcon from "./TimelineVisitIcon.jsx";
+import TransportCardHeader from "./TransportCardHeader.jsx";
+import VisitCardSummary from "./VisitCardSummary.jsx";
 import AlternativePageCorner from "./AlternativePageCorner.jsx";
 import { TimelinePanelResizeHandle } from "./TimelinePanelResize.jsx";
 import { isTimedVisit } from "../../lib/timelineUntimedOrdering.js";
@@ -87,18 +84,18 @@ function SortableTimelineEntry({ children, disabled = false, hasFlowAttachments 
   );
 }
 
-function TimelineDragHandle({ children }) {
+function SortableVisitSummary(props) {
   const dragHandle = useContext(TimelineDragHandleContext);
   return (
-    <div
-      className="timeline-card-leading"
-      ref={dragHandle?.setActivatorNodeRef}
-      data-drag-handle={dragHandle ? "true" : undefined}
-      {...(dragHandle?.attributes || {})}
-      {...(dragHandle?.listeners || {})}
-    >
-      {children}
-    </div>
+    <VisitCardSummary
+      {...props}
+      leadingProps={{
+        ref: dragHandle?.setActivatorNodeRef,
+        "data-drag-handle": dragHandle ? "true" : undefined,
+        ...dragHandle?.attributes,
+        ...dragHandle?.listeners,
+      }}
+    />
   );
 }
 
@@ -205,9 +202,10 @@ export function ItineraryTimeline({
   onSaveItem,
   onToggleItemFixed,
   resizeHandle,
+  dayWidth,
   restoreDrafts = true,
   useEditLocks = true,
-  useDesktopMapLayout = false,
+  useDesktopCardLayout = false,
 }) {
 
   const [expandedId, setExpandedId] = useState(null);
@@ -585,7 +583,6 @@ export function ItineraryTimeline({
     const isInvalidWarning = warningType === "invalid";
     const isGeneralWarning = warningType === "general";
     const hasWarning = Boolean(warningType);
-    const showWarningInIcon = hasWarning && useDesktopMapLayout;
     const warningClass = isInvalidWarning ? "invalid" : isGeneralWarning ? "general" : warningType;
     const expanded = expandedId === item.id;
     const warningConfirmation = expanded && isGeneralWarning ? (
@@ -603,7 +600,6 @@ export function ItineraryTimeline({
     ) : null;
     const budgets = budgetsByItem[item.id] || [];
     const category = item.transport_category || defaultTransportCategory;
-    const { name, duration } = transportCardParts(item);
     const note = item.transport_note || item.transportation_note || item.description || item.note;
     const { fromItem, toItem } = transportEndpointItems(item);
     const navigationUrl = buildGoogleMapsDirectionsUrl({ fromItem, toItem, transportCategory: category });
@@ -632,33 +628,7 @@ export function ItineraryTimeline({
           focusOrToggleTimelineCard(item);
         }}
       >
-        <span className="transport-card-icon" aria-hidden={!showWarningInIcon || undefined}>
-          {showWarningInIcon ? (
-            <span className="transport-warning-badge" role="img" aria-label="交通資訊需確認">
-              <CircleAlert aria-hidden="true" />
-            </span>
-          ) : (
-            <span className="transport-icon">
-              <TransportCategoryIcon category={category} />
-            </span>
-          )}
-        </span>
-        <div className="transport-card-main">
-          <strong>
-            <span className="transport-label" title={name}>{name}</span>
-            {duration && (
-              <>
-                <span className="transport-leader">・</span>
-                <span className="transport-duration">{duration}</span>
-              </>
-            )}
-          </strong>
-          {hasWarning && !showWarningInIcon ? (
-            <span className="transport-warning-badge" aria-label="交通資訊需確認">
-              <MessageCircleWarning aria-hidden="true" />
-            </span>
-          ) : null}
-        </div>
+        <TransportCardHeader item={item} warning={hasWarning} useIconWarning={useDesktopCardLayout} />
         <div className="transport-card-nav">
           {renderTransportNavigationControl(navigationUrl)}
         </div>
@@ -672,7 +642,7 @@ export function ItineraryTimeline({
             {isGeneralWarning ? (
               <div className="transport-warning-detail">
                 {`${transportPairLabel(item)} 的行程時間或目的地已變更，請確認交通資訊。`}
-                {useDesktopMapLayout && warningConfirmation}
+                {useDesktopCardLayout && warningConfirmation}
               </div>
             ) : null}
             <div className="transport-card-details">
@@ -680,7 +650,7 @@ export function ItineraryTimeline({
               <ExpandedBudgetRow budgets={budgets} emptyLabel="尚未連結預算" />
             </div>
             <div className="transport-card-actions">
-              {!useDesktopMapLayout && warningConfirmation}
+              {!useDesktopCardLayout && warningConfirmation}
               {renderTransportNavigationControl(navigationUrl)}
               <button
                 className="mini-button"
@@ -750,7 +720,7 @@ export function ItineraryTimeline({
       ? typeLabels[item.type] || typeLabels.attraction
       : typeLabels[alternative?.type] || typeLabels.attraction;
     const relatedDestination = isAlternativeFace ? visitDestination(item) : alternativeDestination(alternative);
-    const alternativeFlipButton = isEffectiveFixedVisit(item) ? null : useDesktopMapLayout ? (
+    const alternativeFlipButton = isEffectiveFixedVisit(item) ? null : useDesktopCardLayout ? (
       <AlternativePageCorner
         available={Boolean(alternative)}
         disabled={!alternative || !canMutateThisDay}
@@ -911,7 +881,7 @@ export function ItineraryTimeline({
       }}
       sensors={dndSensors}
     >
-    <div className="timeline-day-column active" data-day-index={activeDay} ref={activeDayColumnRef} style={{ order: activeDay }}>
+    <div className="timeline-day-column active" data-day-index={activeDay} ref={activeDayColumnRef} style={{ order: activeDay, "--timeline-multi-day-width": dayWidth === undefined ? undefined : `${dayWidth}px` }}>
       <TimelinePanelResizeHandle handle={resizeHandle} />
       <div className="panel-heading timeline-column-header">
         <div className="timeline-column-title">
@@ -1000,23 +970,6 @@ export function ItineraryTimeline({
                 : item;
             const destination = visitDestination(displayItem);
             const visitNote = displayItem.description || displayItem.note || "";
-            const linkedBudgetTotal = (budgetsByItem[item.id] || []).reduce(
-              (sum, budget) => sum + Number(budget.twd_amount ?? budget.amount ?? 0),
-              0,
-            );
-            const displayCost = (budgetsByItem[item.id] || []).length ? linkedBudgetTotal : Number(displayItem.cost || 0);
-            const showNoteAndMeta = useDesktopMapLayout && Boolean(visitNote)
-              && Boolean(displayCost > 0 || alternative || stay);
-            const itemMeta = (
-              <div className="item-meta">
-                <span className="pill visit-category-label" style={{ background: `${typeColors[displayItem.type]}22`, color: typeColors[displayItem.type] }}>
-                  {typeLabels[displayItem.type]}
-                </span>
-                {displayCost > 0 && <span className="pill visit-meta-cost">{formatMoney(displayCost)}</span>}
-                {alternative && <span className="pill visit-meta-alternative"><Files size={13} aria-hidden="true" />備案</span>}
-                {stay && <StayReferenceTag stay={stay} onView={onViewStay} summary />}
-              </div>
-            );
             const nextItem = visitItems[index + 1];
             const isTimedPair = isTimedVisit(item) && isTimedVisit(nextItem);
             const pairKey = isTimedPair ? transportPairKey(item.id, nextItem.id) : "";
@@ -1052,7 +1005,7 @@ export function ItineraryTimeline({
               <div className="timeline-remote-insertion-line" aria-hidden="true" style={foreignDragStyle} />
             ) : null}
             {isEditingVisitHere ? (
-              renderVisitEditorForm(useDesktopMapLayout ? index + 1 : null)
+              renderVisitEditorForm(useDesktopCardLayout ? index + 1 : null)
             ) : (
             <article
               className={`timeline-item${focusedItemId === item.id ? " focused" : ""}${isExpanded ? " expanded" : ""}${
@@ -1080,38 +1033,22 @@ export function ItineraryTimeline({
                 focusOrToggleTimelineCard(item);
               }}
             >
-              <TimelineDragHandle>
-                <span className="destination-sequence-badge">
-                  <span className="destination-sequence-desktop">{String(index + 1).padStart(2, "0")}</span>
-                  <span className="destination-sequence-mobile">{index + 1}</span>
-                </span>
-                <TimelineVisitIcon type={displayItem.type} />
-              </TimelineDragHandle>
-              <div className="time-block">
-                <span>{isTimedVisit(item) ? formatTimeDisplay(item.start_time) : "--:--"}</span>
-                <span className="time-connector" aria-hidden="true" />
-                <span>{isTimedVisit(item) ? formatTimeDisplay(item.end_time) : ""}</span>
-              </div>
-              <div className={showNoteAndMeta ? "item-main item-main-with-note-and-meta" : "item-main"}>
-                <div className="item-summary-group">
-                  <h4>{stay ? <button type="button" className="timeline-linked-title" aria-expanded={isExpanded}
+              <SortableVisitSummary
+                item={displayItem}
+                sequence={index + 1}
+                desktop={useDesktopCardLayout}
+                budgets={budgetsByItem[item.id]}
+                hasAlternative={Boolean(alternative)}
+                stayTag={stay && <StayReferenceTag stay={stay} onView={onViewStay} summary />}
+                title={stay ? <button type="button" className="timeline-linked-title" aria-expanded={isExpanded}
                     onClick={event => {
                       event.stopPropagation();
                       if (isPickingMapPoint) return;
                       setExpandedId(isExpanded ? null : item.id);
                       onFocusItem(item.id);
                       onPublishCardSelection?.(item);
-                    }}>{destination}</button> : destination}</h4>
-                  {visitNote ? (
-                    <p className="item-summary">{visitNote}</p>
-                  ) : (
-                    <p className="item-summary item-summary-placeholder" aria-hidden="true">
-                      &nbsp;
-                    </p>
-                  )}
-                </div>
-                {(!stay || useDesktopMapLayout) && itemMeta}
-              </div>
+                    }}>{destination}</button> : destination}
+              />
               <div className="item-actions">
                 {isTimedVisit(item) && (!isAlternativeFace || isItemFixed) ? (
                   <button
@@ -1174,7 +1111,6 @@ export function ItineraryTimeline({
                   </button>
                 ) : null}
               </div>
-              {stay && !useDesktopMapLayout && itemMeta}
               {isExpanded ? (
                 <div className="item-expanded-content">
                   <div className="item-details">

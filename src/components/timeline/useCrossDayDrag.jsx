@@ -4,23 +4,32 @@ import { canMoveBetweenDays, planCrossDayMove } from "../../lib/timelineCrossDay
 import { notify } from "../../lib/notifications.js";
 import { dayBoardAt, visitInsertionAt } from "./dayBoardDrop.js";
 import { TimelineDropGap, TimelineMoveConfirmation, timelineDragSize } from "./TimelineDragPreview.jsx";
-import TimelineVisitIcon from "./TimelineVisitIcon.jsx";
+import VisitCardSummary from "./VisitCardSummary.jsx";
 import { timelineTypeKey } from "../../lib/timelineTypeStyles.js";
+
 
 export const PreviewDragContext = createContext(null);
 
-export function PreviewVisit({item, time, children, onClick}) {
+export function PreviewVisit({ item, desktop, onClick, ...summary }) {
   const { canDrag } = useContext(PreviewDragContext) || {};
   const disabled = !canDrag?.(item);
   const {setNodeRef, setActivatorNodeRef, listeners, isDragging} = useDraggable({
     id:item.id, disabled, data:{visit:item},
   });
-  return <button type="button" className={`timeline-preview-card${isDragging ? " timeline-drag-placeholder" : ""}`} ref={setNodeRef}
+  const cardClass = desktop ? "timeline-item" : "timeline-preview-card";
+  return <button type="button" className={`${cardClass}${isDragging ? " timeline-drag-placeholder" : ""}`} ref={setNodeRef}
     data-preview-visit-id={item.id} data-visit-category={timelineTypeKey(item.type)} data-dragging={isDragging || undefined} onClick={onClick}>
-    <span className="timeline-preview-leading" ref={setActivatorNodeRef} data-drag-handle={disabled ? undefined : "true"}
-      onPointerDown={listeners?.onPointerDown}><TimelineVisitIcon type={item.type} /></span>
-    <span className="time-block">{time}</span>
-    {children}
+    <VisitCardSummary
+      {...summary}
+      preview
+      item={item}
+      desktop={desktop}
+      leadingProps={{
+        ref: setActivatorNodeRef,
+        "data-drag-handle": disabled ? undefined : "true",
+        onPointerDown: listeners?.onPointerDown,
+      }}
+    />
   </button>;
 }
 

@@ -58,7 +58,9 @@ function PaperCurl({ lift, travel, growth = 1, available }) {
 
 // Keep the outgoing face visible while the real card updates underneath.
 function captureFace(card) {
+  const backgroundColor = window.getComputedStyle(card).backgroundColor;
   const copy = card.cloneNode(true);
+  copy.style.backgroundColor = backgroundColor;
   copy.querySelector(".visit-page-corner").remove();
   copy.removeAttribute("data-timeline-item-id");
   copy.querySelectorAll("[id]").forEach(node => node.removeAttribute("id"));

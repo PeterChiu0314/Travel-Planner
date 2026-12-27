@@ -99,7 +99,7 @@ Do:
 - Keep transportation cards visually attached to their semantic visit pair during drag preview, but do not make transportation cards themselves draggable.
 - For collaborative drag presence, keep the remote signal quiet: show who is dragging, show a muted insertion line when available, and disable same-day destination drag handles only while the foreign drag is active.
 - Treat collaborative drag presence as a soft coordination hint, not as official order state.
-- In the desktop map pane, edit existing visits in place. Keep the number and icon aligned with the reading view. Put time first, then destination and type, then the note. Give duration its own row when space is tight. New visits and other layouts keep type and destination first.
+- In both desktop layouts, edit existing visits in place. Keep the number and icon aligned with the reading view. Put time first, then destination and type, then the note. Give duration its own row when space is tight. New visits and other layouts keep type and destination first.
 - Keep visit time input on a 24-hour, five-minute system. Hours and minutes must be independently focusable and adjustable by typing, arrow keys, and wheel; provide a custom scrollable menu with multiple visible time options rather than relying on browser-native `datalist` UI, and do not add plus/minus controls.
 - Use the [Timeline card specification](timeline-card-ui-spec.md#6-visit-addedit-interface) for field heights, responsive thresholds and footer actions. Preserve auto-growing notes.
 - Preserve the existing start/end/duration linkage and overlap validation when changing the editor UI.
@@ -136,9 +136,9 @@ Do:
 - Use real transparency masks for overflowing Day Tabs; do not simulate fading by painting over tabs with guessed background colors.
 - Hide an edge hint when its corresponding scroll direction is no longer available.
 - Keep selected Day Boards slightly inset after automatic horizontal positioning so edge controls do not cover card content.
-- Keep the thin selected outline when switching between the desktop map and multi-day layouts. Scope the inline editor, curled corner and transport capsule to the map pane.
+- Keep the thin selected outline when switching between the desktop map and multi-day layouts. Share the desktop visit and transport styles in both layouts. Use the same inline editor and curled corner for the selected day in both layouts.
 - Let expanded visit details use the card width below the divider without changing the compact information layout above it.
-- Keep the Wallet heading and content-width expense or budget tags together when space permits. Omit the amount divider in the map pane. Keep the Files heading, divider and read-only alternative summary clear of the lower-right page corner.
+- Keep the Wallet heading and content-width expense or budget tags together when space permits. Omit the amount divider on desktop. Keep the Files heading, divider and read-only alternative summary clear of the lower-right page corner.
 - Use familiar Lucide icons for lock, edit, delete, add, map, route, and directional actions, with accessible labels or tooltips.
 - Keep the alternative and main visit in one draft until Save. The folded corner switches an existing alternative only. Hover and focus are visual cues. Turn the page only on successful activation, then restore the small fold even under a stationary pointer. Preserve reduced motion, keyboard operation and fixed-visit restrictions.
 - Use Timeline-specific selectors for layout overrides instead of changing global `.panel` or `.content-grid` behavior.
@@ -186,12 +186,12 @@ Transportation cards complete the travel flow between visit cards.
 
 Do:
 
-- Keep transportation cards compact. One click expands the card. In the map pane keep the dashed connector and icon centered and stationary while expanding or collapsing.
+- Keep transportation cards compact. One click expands the card. On desktop keep the dashed connector and icon centered and stationary while expanding or collapsing.
 - Render valid transportation cards only between their adjacent `from_item_id` / `to_item_id` visit pair.
 - Treat only true transportation cards as transportation cards. A visit/destination whose category or type is transportation is still a destination, not the small connector card between visits.
 - Keep invalid transportation cards visible in the Day warning area below the date header and above the first normal visit card.
 - Use one shared lightweight warning pattern for transportation warnings.
-- With the map open, replace the transport icon with CircleAlert and tint its ring and the capsule muted red. Keep the underlying transport category intact.
+- On desktop, replace the transport icon with CircleAlert and tint its ring and the capsule muted red. Keep the underlying transport category intact.
 - In expanded state, show the warning reason and available actions.
 - For general warnings allow confirm, edit and delete. Keep the card expanded after confirmation.
 - For invalid pair warnings, allow expand/edit/delete, but do not show confirm because confirming cannot repair placement.
