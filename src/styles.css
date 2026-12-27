@@ -105,7 +105,8 @@ code {
 
 .app-shell {
   display: grid;
-  grid-template-columns: 260px minmax(0, 1fr);
+  --sidebar-width: 260px;
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
   min-height: 100vh;
 }
 
@@ -116,7 +117,7 @@ code {
 }
 
 .app-shell.sidebar-collapsed {
-  grid-template-columns: 66px minmax(0, 1fr);
+  --sidebar-width: 66px;
 }
 
 .login-view {
@@ -614,7 +615,17 @@ code {
   margin-top: 0;
 }
 
-.sidebar.collapsed .sidebar-trip-menu-divider {
+.sidebar-trip-shortcut {
+  display: grid;
+  justify-items: center;
+  gap: 20px;
+}
+
+.sidebar:not(.collapsed) .sidebar-trip-shortcut {
+  display: none;
+}
+
+.sidebar-trip-menu-divider {
   width: 42px;
   height: 1px;
   background: rgba(214, 219, 213, 0.92);
@@ -7939,6 +7950,88 @@ textarea {
   overflow-wrap: anywhere;
   font-size: 13px;
   color: var(--muted);
+}
+
+/* The grid animates the opening while each sidebar row keeps its final width. */
+@media (min-width: 1101px) {
+  .app-shell-workspace > .sidebar {
+    --sidebar-content-width: calc(var(--sidebar-width) - 21px); /* padding and border */
+    align-items: flex-start;
+    padding-top: 22px;
+  }
+
+  .app-shell-workspace > .sidebar > :is(.brand, .section-nav, .sidebar-trip-section, .user-box) {
+    width: var(--sidebar-content-width);
+  }
+
+  .app-shell-workspace > .sidebar:not(.collapsed) > .user-box {
+    width: calc(var(--sidebar-content-width) + 28px); /* negative inline margins */
+  }
+
+  .app-shell-workspace .sidebar .brand {
+    min-height: 44px;
+    margin-left: 0;
+  }
+
+  .app-shell-workspace .sidebar:not(.collapsed) .section-nav-button {
+    padding-left: 6.5px;
+  }
+}
+
+@media (min-width: 1101px) and (max-height: 820px) {
+  .app-shell-workspace > .sidebar {
+    padding-top: 14px;
+  }
+
+  .app-shell-workspace .sidebar .section-nav {
+    margin-top: 8px;
+  }
+
+  .app-shell-workspace .sidebar .section-nav-button {
+    min-height: 36px;
+  }
+
+  .app-shell-workspace .sidebar:not(.collapsed) .section-nav-button {
+    padding-left: 9.5px;
+  }
+}
+
+@media (min-width: 1101px) and (prefers-reduced-motion: no-preference) {
+  .app-shell-workspace {
+    transition: grid-template-columns 240ms cubic-bezier(.32, .08, .24, 1);
+  }
+
+  .sidebar-trip-section {
+    position: relative;
+  }
+
+  .sidebar-trip-shortcut {
+    transition: opacity 130ms ease-out 55ms;
+  }
+
+  /* Keep the shortcut at its collapsed position while the list takes its place. */
+  .sidebar:not(.collapsed) .sidebar-trip-shortcut {
+    display: grid;
+    position: absolute;
+    top: -14px;
+    left: 0;
+    width: 45px;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 80ms ease-in, visibility 0s 80ms;
+  }
+
+  @media (max-height: 820px) {
+    .sidebar:not(.collapsed) .sidebar-trip-shortcut {
+      top: 6px;
+    }
+  }
+
+  .sidebar:not(.collapsed) :is(.brand-copy, .sidebar-toggle, .section-nav .nav-label, .sidebar-trip-heading, .sidebar-trip-list-region, .user-account) {
+    transition: opacity 130ms ease-out 55ms;
+    @starting-style { opacity: 0; }
+  }
 }
 
 @media (min-width: 961px) {

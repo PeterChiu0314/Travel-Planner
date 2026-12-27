@@ -76,7 +76,7 @@
       visibility 240ms;
   }
 }
-@media (min-width: 960px) and (prefers-reduced-motion: no-preference) {
+@media (min-width: 960px) and (max-width: 1100px) and (prefers-reduced-motion: no-preference) {
   .app-shell-workspace:has(.timeline-top-row .saved-toggle) {
     transition: grid-template-columns 240ms cubic-bezier(.22,.68,0,1);
   }
