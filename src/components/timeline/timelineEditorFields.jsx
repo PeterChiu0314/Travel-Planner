@@ -1,3 +1,4 @@
+import TimelineHeightTransition from "./TimelineHeightTransition.jsx";
 import TimelineVisitIcon from "./TimelineVisitIcon.jsx";
 import ConflictNotice from "../ConflictNotice.jsx";
 import {
@@ -182,6 +183,7 @@ export function timelineEditorFields({
       requestAnimationFrame(() => section?.querySelector(focusTarget)?.focus({ preventScroll: true }));
     }
     return (
+      <TimelineHeightTransition state={isMapPointBodyVisible ? "expanded" : "collapsed"}>
       <div className={`visit-map-point-section${isMapPointBodyVisible ? " expanded" : ""}${isAlternativeEditor ? " always-expanded" : ""}`}>
         <div className="visit-map-point-header">
           {isAlternativeEditor ? (
@@ -277,6 +279,7 @@ export function timelineEditorFields({
           </div>
         ) : includeAlternative ? <input name="map_url" type="hidden" value={form.map_url} /> : null}
       </div>
+      </TimelineHeightTransition>
     );
   }
 

@@ -173,7 +173,7 @@ export default function AlternativePageCorner({ available, disabled, onFlip }) {
   }
 
   return (
-    <div className="visit-page-corner">
+    <div className="visit-page-corner" data-timeline-page-turning={pending || undefined}>
       <PaperCurl {...curl} available={available} />
       <button className="alternative-flip-button" type="button" aria-label={label} title={label}
         disabled={disabled} aria-disabled={pending || disabled} onClick={turn}

@@ -35,6 +35,7 @@ import { buildTransportPairState, transportPairNeedsReview } from "../../lib/tim
 import { timelineTypeKey, timelineTypeLabels as typeLabels } from "../../lib/timelineTypeStyles.js";
 import TransportCardHeader from "./TransportCardHeader.jsx";
 import VisitCardSummary from "./VisitCardSummary.jsx";
+import TimelineHeightTransition from "./TimelineHeightTransition.jsx";
 import AlternativePageCorner from "./AlternativePageCorner.jsx";
 import { TimelinePanelResizeHandle } from "./TimelinePanelResize.jsx";
 import { isTimedVisit } from "../../lib/timelineUntimedOrdering.js";
@@ -585,6 +586,9 @@ export function ItineraryTimeline({
     const hasWarning = Boolean(warningType);
     const warningClass = isInvalidWarning ? "invalid" : isGeneralWarning ? "general" : warningType;
     const expanded = expandedId === item.id;
+    if (isOpen && isTransportEditor && editingId === item.id) {
+      return <TimelineHeightTransition state="editing">{renderTransportEditorForm()}</TimelineHeightTransition>;
+    }
     const warningConfirmation = expanded && isGeneralWarning ? (
           <button
             className="mini-button transport-warning-confirm"
@@ -612,6 +616,7 @@ export function ItineraryTimeline({
         }
       : undefined;
     return (
+      <TimelineHeightTransition state={expanded ? "expanded" : "collapsed"}>
       <article
         className={`transport-card${focusedItemId === item.id ? " focused" : ""}${expanded ? " expanded" : ""}${
           hasWarning ? ` warning ${warningClass}-warning` : ""
@@ -680,6 +685,7 @@ export function ItineraryTimeline({
           </>
         ) : null}
       </article>
+      </TimelineHeightTransition>
     );
   }
 
@@ -925,9 +931,7 @@ export function ItineraryTimeline({
         <div className="transport-warning-stack" aria-label="需確認交通資訊">
           {invalidTransportItems.map((item) => (
             <div className="timeline-flow-entry" key={item.id}>
-              {isOpen && isTransportEditor && editingId === item.id
-                ? renderTransportEditorForm()
-                : renderTransportCard(item, useEditLocks && isLockedByAnotherUser(item, currentUserId), { warningType: "invalid" })}
+              {renderTransportCard(item, useEditLocks && isLockedByAnotherUser(item, currentUserId), { warningType: "invalid" })}
             </div>
           ))}
           <div className="transport-warning-divider" aria-hidden="true" />
@@ -1004,6 +1008,7 @@ export function ItineraryTimeline({
             {foreignDragOverItemId === item.id && foreignDragPlacement === "before" ? (
               <div className="timeline-remote-insertion-line" aria-hidden="true" style={foreignDragStyle} />
             ) : null}
+            <TimelineHeightTransition state={isEditingVisitHere ? "editing" : isExpanded ? "expanded" : "collapsed"}>
             {isEditingVisitHere ? (
               renderVisitEditorForm(useDesktopCardLayout ? index + 1 : null)
             ) : (
@@ -1131,12 +1136,11 @@ export function ItineraryTimeline({
               ) : null}
             </article>
             )}
+            </TimelineHeightTransition>
             {!isAddingTransportHere && isTimedPair && !transportItem ? renderTransportInsert(item, nextItem) : null}
             {!isAddingTransportHere && transportItem ? (
               <TimelineFlowAttachment>
-                {isOpen && isTransportEditor && editingId === transportItem.id
-                  ? renderTransportEditorForm()
-                  : renderTransportCard(transportItem, useEditLocks && isLockedByAnotherUser(transportItem, currentUserId), {
+                {renderTransportCard(transportItem, useEditLocks && isLockedByAnotherUser(transportItem, currentUserId), {
                       warningType: transportWarningType,
                     })}
               </TimelineFlowAttachment>
