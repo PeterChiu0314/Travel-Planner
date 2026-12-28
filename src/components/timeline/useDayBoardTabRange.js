@@ -1,9 +1,12 @@
 import { useLayoutEffect, useRef, useState } from "react";
 
-export function useDayBoardTabRange(boardRef, navRef, dayCount, onActiveDay) {
+export function useDayBoardTabRange(boardRef, navRef, days, onActiveDay) {
   const [range, setRange] = useState(null);
   const gesture = useRef(null);
   const suppressClick = useRef(false);
+  const dayCount = days.length;
+  const firstDayKey = days[0]?.getTime();
+  const lastDayKey = days.at(-1)?.getTime();
 
   useLayoutEffect(() => {
     const board = boardRef?.current;
@@ -20,7 +23,7 @@ export function useDayBoardTabRange(boardRef, navRef, dayCount, onActiveDay) {
 
     function update(followRange = false) {
       const overflow = board.scrollWidth - board.clientWidth;
-      if (overflow <= 1 || !firstTab || !lastTab) {
+      if (overflow <= 1 || board.clientWidth <= 0 || nav.clientWidth <= 0 || !firstTab || !lastTab) {
         setRange(null);
         return;
       }
@@ -28,6 +31,10 @@ export function useDayBoardTabRange(boardRef, navRef, dayCount, onActiveDay) {
       const last = lastTab.getBoundingClientRect();
       const left = first.left - nav.getBoundingClientRect().left + nav.scrollLeft;
       const width = last.right - first.left;
+      if (!Number.isFinite(width) || width <= 0) {
+        setRange(null);
+        return;
+      }
       const visibleRatio = board.clientWidth / board.scrollWidth;
       const progress = Math.max(0, Math.min(1, board.scrollLeft / overflow));
       if (followRange && nav.scrollWidth > nav.clientWidth) {
@@ -69,11 +76,15 @@ export function useDayBoardTabRange(boardRef, navRef, dayCount, onActiveDay) {
       gesture.current = null;
       suppressClick.current = false;
     };
-  }, [boardRef, navRef, dayCount]);
+  }, [boardRef, navRef, dayCount, firstDayKey, lastDayKey]);
 
   function pointerDown(event) {
     if (!event.isPrimary || event.button !== 0) return;
     suppressClick.current = false;
+    const board = boardRef?.current;
+    if (!board || !range || range.width <= 0) return;
+    const scrollScale = board.scrollWidth / range.width;
+    if (!Number.isFinite(scrollScale) || scrollScale <= 0) return;
     gesture.current = {
       id: event.pointerId,
       startX: event.clientX,
@@ -81,7 +92,7 @@ export function useDayBoardTabRange(boardRef, navRef, dayCount, onActiveDay) {
       tab: event.target.closest(".day-tab"),
       lastX: event.clientX,
       lastY: event.clientY,
-      scrollScale: boardRef.current.scrollWidth / range.width,
+      scrollScale,
       dragging: false,
       edgeFrame: null,
     };

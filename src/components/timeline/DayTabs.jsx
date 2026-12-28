@@ -15,7 +15,7 @@ export default function DayTabs({ activeDay, days, layoutMode = "expanded", onAc
   const navRef = useRef(null);
   const suppressClickRef = useRef(false);
   const [tabScrollState, setTabScrollState] = useState({ left: false, right: false });
-  const boardNavigation = useDayBoardTabRange(boardRef, navRef, days.length, onActiveDay);
+  const boardNavigation = useDayBoardTabRange(boardRef, navRef, days, onActiveDay);
   const range = boardRef ? boardNavigation.range : null;
 
   function updateTabScrollState() {

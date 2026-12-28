@@ -79,8 +79,11 @@
 }
 
 .timeline-top-row .day-tabs.has-board-range .day-tab:not(.active, :hover) {
-  border-color: transparent;
   background: transparent;
+}
+
+.timeline-top-row .day-tabs.has-board-range .day-tab:not(.active, :hover, .has-remote-presence) {
+  border-color: transparent;
 }
 
 .day-tabs.has-board-range .day-tab-index {

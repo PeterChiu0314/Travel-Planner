@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { boot } from "./helpers/expenseBackend.js";
 import { backend } from "./helpers/formalBudgetMock.js";
+import { collaboratorColors } from "../src/lib/collaboratorColors.js";
 
 test("demo add itinerary opens the map before showing the new visit form", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -516,4 +517,75 @@ test("the Formal map-side add button uses the shared solid-green style", async (
   const editor = page.locator(".timeline-add-editor-anchor .item-form");
   const mapSearch = page.getByRole("textbox", { name: "搜尋地點或貼上 Google Maps 連結" });
   await expect(editor.or(mapSearch.and(page.locator(":focus"))).first()).toBeVisible();
+});
+
+test("an unselected Formal day tab keeps its collaborator color in the multi-day board", async ({ page }) => {
+  const db = backend();
+  await boot(page, db, "A", { waitForBudget: false });
+  await page.getByRole("button", { name: "行程路線", exact: true }).click();
+  await page.getByRole("button", { name: "隱藏地圖", exact: true }).click();
+  await expect(page.getByRole("scrollbar", { name: "左右瀏覽多日行程" })).toBeVisible();
+  await page.mouse.move(100, 450);
+  await page.evaluate(tripId => window.budgetMock.syncTripPresence({
+    "peer-session": [{
+      sessionId: "peer-session", tripId, userId: "B", userName: "B",
+      pageKey: "timeline", dayIndex: 1, colorKey: "purple", updatedAt: new Date().toISOString(),
+    }],
+  }), db.trips[0].id);
+
+  const peerTab = page.locator('.day-tab[data-day-index="1"]');
+  const plainTab = page.locator('.day-tab[data-day-index="2"]');
+  await expect(peerTab).toHaveClass(/\bhas-remote-presence\b/);
+  await expect(peerTab).not.toHaveClass(/\bactive\b/);
+  const [red, green, blue] = collaboratorColors.purple.match(/[a-f\d]{2}/gi).map(hex => parseInt(hex, 16));
+  await expect(peerTab).toHaveCSS("border-top-color", `rgb(${red}, ${green}, ${blue})`);
+  await expect(plainTab).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
+});
+
+test("the Day Tab range remeasures and remains draggable after a same-length trip date shift", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/demo/timeline?dayBoardPreview=1");
+  const tabs = page.locator(".day-tab");
+  const track = page.locator(".day-tabs-board-track");
+  const scrollbar = page.getByRole("scrollbar", { name: "左右瀏覽多日行程" });
+  const board = page.locator("#demo-itinerary-board");
+  await expect(tabs).toHaveCount(6);
+  await expect(tabs.first().locator(".day-tab-date")).toHaveText("4/5");
+
+  await page.getByTitle("編輯旅程日期", { exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "編輯旅程日期", exact: true });
+  await dialog.getByRole("textbox", { name: "開始日期", exact: true }).fill("20270406");
+  const end = dialog.getByRole("textbox", { name: "結束日期", exact: true });
+  await end.fill("20270411");
+  await end.press("Tab");
+  await dialog.getByRole("button", { name: "儲存", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(tabs).toHaveCount(6);
+  await expect(tabs.first().locator(".day-tab-date")).toHaveText("4/6");
+  await expect(tabs.last().locator(".day-tab-date")).toHaveText("4/11");
+
+  await board.evaluate(element => element.scrollLeft = 260);
+  await expect.poll(async () => {
+    const first = await tabs.first().boundingBox();
+    const last = await tabs.last().boundingBox();
+    const rangeTrack = await track.boundingBox();
+    return rangeTrack && Math.abs(rangeTrack.x - first.x) < 1 &&
+      Math.abs(rangeTrack.width - (last.x + last.width - first.x)) < 1;
+  }).toBe(true);
+
+  const selected = board.locator(".timeline-day-column.active");
+  await expect(selected).toHaveAttribute("data-day-index", "0");
+  const tab = await tabs.nth(2).boundingBox();
+  const x = tab.x + tab.width / 2;
+  const y = tab.y + tab.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 180, y, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(() => board.evaluate(element => element.scrollLeft)).toBeGreaterThan(400);
+  await expect(selected).toHaveAttribute("data-day-index", "0");
+  await expect(scrollbar).toBeVisible();
+  await tabs.last().click();
+  await expect(selected).toHaveAttribute("data-day-index", "5");
 });
