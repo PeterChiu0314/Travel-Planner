@@ -141,31 +141,25 @@ export function useTimelineMapTransition(initiallyCollapsed = false) {
     const root = document.documentElement;
     const bounds = workbench.getBoundingClientRect();
     const lift = parseFloat(getComputedStyle(workbench).getPropertyValue("--timeline-map-lift"));
+    const header = workbench.closest(".workspace")?.querySelector(".trip-header");
+    const headerBottom = header?.getBoundingClientRect().bottom ?? 0;
     root.style.setProperty("--map-slide-left", bounds.left + "px");
-    root.style.setProperty("--map-slide-top", Math.max(0, bounds.top - lift) + "px");
+    root.style.setProperty("--map-slide-top", Math.ceil(Math.max(0, headerBottom, bounds.top - lift)) + "px");
     root.dataset.mapSlide = collapsed ? "out" : "in";
 
-    // The board and sidebar scroll independently. A view-transition snapshot
-    // loses the scroll container's clipping above the sticky date heading.
-    function measureLayout(clipProperty, withSidebar) {
-      const day = workbench.querySelector(".timeline-day-column.active");
-      const cards = day?.querySelector(".timeline-card-scroll > .timeline");
-      const header = day?.querySelector(".timeline-column-header");
-      const inset = cards && header ? header.getBoundingClientRect().bottom - cards.getBoundingClientRect().top : 0;
-      const sidebar = withSidebar && workbench.querySelector(".itinerary-panel");
-      const width = sidebar && sidebar.offsetWidth;
-      root.style.setProperty(clipProperty, Math.max(0, inset) + "px");
+    function measureSidebar() {
+      const width = workbench.querySelector(".itinerary-panel")?.offsetWidth;
       if (width) root.style.setProperty("--map-sidebar-offset", -(width + 20) + "px");
     }
 
-    measureLayout("--map-card-clip-from", collapsed);
+    if (collapsed) measureSidebar();
     const transition = document.startViewTransition(() => {
       if (transitionRef.current !== transition) return;
       flushSync(() => {
         setIsMapOpening(!collapsed);
         setIsRouteCollapsed(collapsed);
       });
-      measureLayout("--map-card-clip-to", !collapsed);
+      if (!collapsed) measureSidebar();
     });
     transitionRef.current = transition;
     function finish() {
@@ -175,8 +169,6 @@ export function useTimelineMapTransition(initiallyCollapsed = false) {
       root.style.removeProperty("--map-slide-left");
       root.style.removeProperty("--map-slide-top");
       root.style.removeProperty("--map-sidebar-offset");
-      root.style.removeProperty("--map-card-clip-from");
-      root.style.removeProperty("--map-card-clip-to");
       setIsMapOpening(false);
     }
     transition.finished.then(finish, finish);

@@ -2891,27 +2891,19 @@ textarea {
   }
 }
 
-/* Move the map and sidebar independently while the selected day keeps its cards. */
+/* Slide the two panels as units beneath the trip header. */
 :root[data-map-slide] {
   view-transition-name: none;
   --map-slide-duration: 380ms;
-  --map-card-ease: cubic-bezier(.32, .08, .24, 1);
+  --map-slide-ease: cubic-bezier(.52, .04, .7, .76);
 }
 
 :root[data-map-slide="in"] .timeline-workbench.route-collapsed {
   view-transition-name: day-board;
 }
 
-:root[data-map-slide="in"] .route-collapsed .timeline-day-column.active > .timeline-column-header {
-  view-transition-name: outgoing-day-heading;
-}
-
 :root[data-map-slide] .timeline-workbench:not(.route-collapsed) {
   view-transition-name: map-sidebar;
-}
-
-:root[data-map-slide] .timeline-day-column.active .timeline-card-scroll > .timeline {
-  view-transition-name: active-day-cards;
 }
 
 :root[data-map-slide] .timeline-workbench:not(.route-collapsed) .timeline-item {
@@ -2924,10 +2916,6 @@ textarea {
 
 :root[data-map-slide] .timeline-workbench > .side-panels {
   view-transition-name: route-map;
-}
-
-:root[data-map-slide] .side-panels .places-search-overlay {
-  view-transition-name: map-search;
 }
 
 :root[data-map-slide] .timeline-top-row {
@@ -2956,43 +2944,13 @@ textarea {
   clip-path: inset(var(--map-slide-top) 0 0 var(--map-slide-left));
 }
 
-/* Let the browser interpolate the same list between the board and the map. */
-:root[data-map-slide]::view-transition-group(active-day-cards) {
-  z-index: 3;
-  animation-name: revert;
-  animation-duration: var(--map-slide-duration);
-  animation-timing-function: var(--map-card-ease);
-}
-
-:root[data-map-slide]::view-transition-image-pair(active-day-cards) {
-  animation: route-card-clip var(--map-slide-duration) var(--map-card-ease) both;
-}
-
-@keyframes route-card-clip {
-  from { clip-path: inset(var(--map-card-clip-from) 0 0); }
-  to { clip-path: inset(var(--map-card-clip-to) 0 0); }
-}
-
-/* Keep transparent transport rows and card gaps opaque over the moving layers. */
-:root[data-map-slide]::view-transition-new(active-day-cards) {
-  height: 100%;
-  background: white;
-  border-radius: 12px;
-}
-
-/* Keep the source geometry for interpolation, but never paint a second list.
-   The old snapshot can extend below the destination when widths differ. */
-:root[data-map-slide]::view-transition-old(active-day-cards) {
-  display: none;
-}
-
 :root[data-map-slide]::view-transition-group(route-map) { z-index: 1; }
 :root[data-map-slide]::view-transition-group(map-sidebar) { z-index: 2; }
-:root[data-map-slide]::view-transition-group(map-search),
 :root[data-map-slide]::view-transition-group(day-toolbar) { z-index: 4; }
 :root[data-map-slide]::view-transition-group(map-toggle),
 :root[data-map-slide]::view-transition-group(saved-toggle) { z-index: 5; }
 
+:root[data-map-slide]::view-transition-old(day-toolbar),
 :root[data-map-slide]::view-transition-old(map-toggle),
 :root[data-map-slide]::view-transition-old(saved-toggle) {
   visibility: hidden;
@@ -3000,19 +2958,20 @@ textarea {
 
 :root[data-map-slide]::view-transition-old(route-map),
 :root[data-map-slide]::view-transition-new(route-map) {
-  animation: route-map-slide var(--map-slide-duration) cubic-bezier(.52, .04, .7, .76) both;
+  animation: route-map-slide var(--map-slide-duration) var(--map-slide-ease) both;
 }
 
 :root[data-map-slide]::view-transition-new(route-map) {
   animation-direction: reverse;
 }
 
-:root[data-map-slide]::view-transition-old(map-sidebar) {
-  animation: route-sidebar-slide 320ms cubic-bezier(.48, 0, .68, .45) both;
+:root[data-map-slide]::view-transition-old(map-sidebar),
+:root[data-map-slide]::view-transition-new(map-sidebar) {
+  animation: route-sidebar-slide var(--map-slide-duration) var(--map-slide-ease) both;
 }
 
 :root[data-map-slide]::view-transition-new(map-sidebar) {
-  animation: route-sidebar-slide 320ms cubic-bezier(.48, 0, .68, .45) 60ms reverse both;
+  animation-direction: reverse;
 }
 
 @keyframes route-sidebar-slide {
@@ -3020,35 +2979,9 @@ textarea {
   to { transform: translateX(var(--map-sidebar-offset)); }
 }
 
-:root[data-map-slide]::view-transition-old(outgoing-day-heading) {
-  animation: route-panel-fade 60ms ease-in reverse both;
-}
-
-:root[data-map-slide]::view-transition-old(map-search) {
-  animation: route-panel-fade 100ms ease-in reverse both;
-}
-
-:root[data-map-slide]::view-transition-new(map-search) {
-  animation: route-panel-fade 135ms ease-out 245ms both;
-}
-
-/* Stagger the two tab layouts so different dates don't overlap search or each other. */
-:root[data-map-slide]::view-transition-old(day-toolbar) {
-  animation: route-panel-fade 145ms ease-out reverse both;
-}
-
-:root[data-map-slide]::view-transition-new(day-toolbar) {
-  animation: route-panel-fade 145ms ease-out 100ms both;
-}
-
 @keyframes route-map-slide {
   from { transform: translateX(0); }
   to { transform: translateX(100%); }
-}
-
-@keyframes route-panel-fade {
-  from { opacity: 0; }
-  to { opacity: 1; }
 }
 
 .timeline-day-preview {

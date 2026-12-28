@@ -301,6 +301,21 @@
     padding-inline: 20px 10px;
   }
 
+  .demo-workspace .timeline-workbench:not(.route-collapsed) .timeline-column-header .timeline-add-button {
+    height: 34px;
+    min-height: 34px;
+    padding-inline: 12px;
+    border-color: #3f6d5e;
+    background: #3f6d5e;
+    color: #fff;
+    font-size: 13px;
+  }
+
+  .demo-workspace .timeline-workbench:not(.route-collapsed) .timeline-column-header .timeline-add-button:hover:not(:disabled) {
+    border-color: #345d50;
+    background: #345d50;
+  }
+
   .timeline-workbench.route-collapsed .timeline-column-header {
     position: sticky;
     top: 0;
@@ -755,7 +770,10 @@
     background: #edf4f0;
     color: #204f43;
   }
-  .timeline-workbench .timeline-item.fixed .lock-button {color:#93651a;background:#fff1d4}
+  .timeline-workbench .timeline-item.fixed .lock-button {
+    color: #49685d;
+    background: #e7efeb;
+  }
   .timeline-workbench .item-meta,.timeline-workbench .timeline-preview-meta {margin-top:6px;gap:5px 6px;align-items:center;flex-wrap:wrap}
   .timeline-workbench :is(.visit-meta-cost, .visit-meta-alternative, .timeline-stay-tag-summary, .timeline-budget-tag) {
     padding: 1px 8px;
