@@ -17,8 +17,6 @@ import { LuggagePanel } from "../components/luggage/LuggagePanel.jsx";
 import { createDemoLuggageItems, createDemoSharedLuggageItems } from "./luggageFixtures.js";
 import { budgetStage } from "../lib/budgetFinance.js";
 import {
-  ChevronLeft,
-  ChevronRight,
   LogIn,
   Map as MapIcon,
   PanelLeftClose,
@@ -515,6 +513,7 @@ export function DemoApp({ initialSection }) {
             <div className={`timeline-top-row${isRouteLayoutCollapsed ? " route-collapsed" : ""}`} style={panelResize.style} data-panel-hidden={panelResize.panelHidden || undefined}>
               <DayTabs
                 activeDay={activeDay}
+                boardRef={isRouteLayoutCollapsed ? dayBoardNavigation.boardRef : undefined}
                 dayPrefix="第"
                 daySuffix="天"
                 days={days}
@@ -541,20 +540,9 @@ export function DemoApp({ initialSection }) {
               DemoMap: KyotoMap,
             }}>
             <div className={`content-grid timeline-workbench${isRouteLayoutCollapsed ? " route-collapsed" : ""}`} style={panelResize.style}>
-              {isRouteLayoutCollapsed ? (
-                <button
-                  className="board-scroll-button left"
-                  disabled={!dayBoardNavigation.scrollState.left}
-                  type="button"
-                  aria-label="前一天"
-                  onClick={() => dayBoardNavigation.scrollByDirection(-1)}
-                >
-                  <ChevronLeft aria-hidden="true" />
-                </button>
-              ) : null}
               {!isRouteLayoutCollapsed && <TimelinePanelResizeHandle handle={panelResize.handle} map />}
 
-              <section className="panel itinerary-panel" ref={dayBoardNavigation.boardRef}>
+              <section id="demo-itinerary-board" className="panel itinerary-panel" ref={dayBoardNavigation.boardRef}>
                 <ItineraryTimeline
                   useDesktopCardLayout={Boolean(panelResize.style)}
                   resizeHandle={isRouteLayoutCollapsed ? panelResize.handle : null}
@@ -606,17 +594,6 @@ export function DemoApp({ initialSection }) {
               ) : null}
                 </ItineraryTimeline>
               </section>
-              {isRouteLayoutCollapsed ? (
-                <button
-                  className="board-scroll-button right"
-                  disabled={!dayBoardNavigation.scrollState.right}
-                  type="button"
-                  aria-label="後一天"
-                  onClick={() => dayBoardNavigation.scrollByDirection(1)}
-                >
-                  <ChevronRight aria-hidden="true" />
-                </button>
-              ) : null}
               {isRouteCollapsed ? null : (
                 <aside className="side-panels" ref={sidePanelsRef}>
                   <RoutePanel

@@ -340,3 +340,88 @@ test("focused itinerary card keeps the brand outline when switching to multi-day
   await page.getByRole("button", { name: "顯示地圖", exact: true }).click();
   await expect(mapMarker).toHaveClass(/\bfocused\b/);
 });
+
+test("demo date tabs distinguish board dragging from day selection", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/demo/timeline?dayBoardPreview=1");
+
+  const board = page.locator("#demo-itinerary-board");
+  const toolbar = page.locator(".timeline-top-row");
+  const scrollbar = toolbar.getByRole("scrollbar", { name: "左右瀏覽多日行程" });
+  const selectedDay = board.locator(".timeline-day-column.active");
+  await page.locator('.day-tab[data-day-index="2"]').click();
+  await expect(selectedDay).toHaveAttribute("data-day-index", "2");
+  await expect(page.locator(".board-scroll-button")).toHaveCount(0);
+  await expect(board.getByRole("scrollbar")).toHaveCount(0);
+
+  const tab = await toolbar.locator('.day-tab[data-day-index="3"]').boundingBox();
+  const x = tab.x + tab.width / 2;
+  const y = tab.y + tab.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 400, y, { steps: 10 });
+  await page.mouse.up();
+
+  await expect(scrollbar).toHaveAttribute("aria-valuenow", "100");
+  await expect(selectedDay).toHaveAttribute("data-day-index", "2");
+  await expect(page.locator(".day-tab.active")).toHaveAttribute("data-day-index", "2");
+
+  await scrollbar.press("Home");
+  await expect(scrollbar).toHaveAttribute("aria-valuenow", "0");
+  await expect.poll(() => board.evaluate(element => element.scrollLeft)).toBe(0);
+  await expect(selectedDay).toHaveAttribute("data-day-index", "2");
+
+  await page.locator('.day-tab[data-day-index="5"]').click();
+  await expect(selectedDay).toHaveAttribute("data-day-index", "5");
+  await expect(scrollbar).toHaveAttribute("aria-valuenow", "100");
+  await page.getByRole("button", { name: "顯示地圖", exact: true }).click();
+  await expect(scrollbar).toHaveCount(0);
+});
+
+test("the 30-day demo follows the board range and keeps scrolling at both date-strip edges", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/demo/timeline?dayBoardPreview=1");
+  await page.getByRole("button", { name: "系統測試專用", exact: true }).click();
+
+  const nav = page.getByRole("navigation", { name: "日期切換" });
+  const tabs = nav.locator(".day-tab");
+  const scrollbar = nav.getByRole("scrollbar", { name: "左右瀏覽多日行程" });
+  const board = page.locator("#demo-itinerary-board");
+  const boardLeft = () => board.evaluate(element => element.scrollLeft);
+  const selectedDay = board.locator(".timeline-day-column.active");
+  await expect(tabs).toHaveCount(30);
+  await tabs.first().click();
+  await expect(selectedDay).toHaveAttribute("data-day-index", "0");
+
+  const bounds = await nav.boundingBox();
+  const tab = await tabs.nth(1).boundingBox();
+  const y = tab.y + tab.height / 2;
+  await page.mouse.move(tab.x + tab.width / 2, y);
+  await page.mouse.down();
+  await page.mouse.move(bounds.x + bounds.width - 4, y, { steps: 8 });
+  const rightEdgeStart = await boardLeft();
+  await expect.poll(boardLeft).toBeGreaterThan(rightEdgeStart + 350);
+  await expect.poll(() => nav.evaluate(element => element.scrollLeft)).toBeGreaterThan(0);
+  await expect.poll(async () => {
+    const range = await scrollbar.boundingBox();
+    return range.x >= bounds.x - 1 && range.x + range.width <= bounds.x + bounds.width + 1;
+  }).toBe(true);
+  await page.mouse.up();
+
+  const rightEdgeStop = await boardLeft();
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  expect(await boardLeft()).toBe(rightEdgeStop);
+  await expect(selectedDay).toHaveAttribute("data-day-index", "0");
+
+  const range = await scrollbar.boundingBox();
+  await page.mouse.move(range.x + range.width / 2, range.y + range.height + 2);
+  await page.mouse.down();
+  await page.mouse.move(bounds.x + 4, range.y + range.height + 2, { steps: 8 });
+  const leftEdgeStart = await boardLeft();
+  await expect.poll(boardLeft).toBeLessThan(leftEdgeStart - 200);
+  await page.mouse.up();
+  await expect(selectedDay).toHaveAttribute("data-day-index", "0");
+  await expect(nav.locator(".day-tab.active")).toHaveAttribute("data-day-index", "0");
+});
