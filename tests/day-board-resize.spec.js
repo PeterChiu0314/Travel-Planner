@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import { boot } from "./helpers/expenseBackend.js";
+import { backend } from "./helpers/formalBudgetMock.js";
 
 test("demo add itinerary opens the map before showing the new visit form", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -424,4 +426,40 @@ test("the 30-day demo follows the board range and keeps scrolling at both date-s
   await page.mouse.up();
   await expect(selectedDay).toHaveAttribute("data-day-index", "0");
   await expect(nav.locator(".day-tab.active")).toHaveAttribute("data-day-index", "0");
+});
+
+test("the Formal timeline shares the compact date tabs and scrolls without changing the selected day", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const db = backend();
+  db.trips[0].end_date = "2090-05-04";
+  await boot(page, db, "A", { waitForBudget: false });
+  await page.getByRole("button", { name: "行程路線", exact: true }).click();
+  await page.getByRole("button", { name: "隱藏地圖", exact: true }).click();
+
+  const nav = page.getByRole("navigation", { name: "日期切換" });
+  const tabs = nav.locator(".day-tab");
+  const scrollbar = nav.getByRole("scrollbar", { name: "左右瀏覽多日行程" });
+  const board = page.locator("#formal-itinerary-board");
+  const selectedDay = board.locator(".timeline-day-column.active");
+  await expect(tabs).toHaveCount(30);
+  await expect(nav).toHaveAttribute("title", "點擊日期籤切換，左右拖曳瀏覽");
+  await expect(scrollbar).toHaveAttribute("aria-controls", "formal-itinerary-board");
+  await expect(tabs.first()).toHaveCSS("width", "94px");
+  await expect(tabs.first().locator(".day-tab-date")).toHaveCSS("font-size", "11px");
+  await expect(page.locator(".board-scroll-button")).toHaveCount(0);
+
+  await tabs.nth(1).click();
+  await expect(selectedDay).toHaveAttribute("data-day-index", "1");
+  const day = await tabs.nth(2).boundingBox();
+  const x = day.x + day.width / 2;
+  const y = day.y + day.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 300, y, { steps: 8 });
+  await page.mouse.up();
+
+  await expect.poll(() => board.evaluate(element => element.scrollLeft)).toBeGreaterThan(400);
+  await expect(selectedDay).toHaveAttribute("data-day-index", "1");
+  await expect(nav.locator(".day-tab.active")).toHaveAttribute("data-day-index", "1");
 });

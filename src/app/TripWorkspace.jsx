@@ -6,7 +6,7 @@ import { dateToInputValue, formatDate } from "../lib/displayFormat.js";
 import { getMapProviderConfig } from "../lib/mapProviderConfig.js";
 import { useMemo, useState } from "react";
 import { LuggagePanel } from "../components/luggage/LuggagePanel.jsx";
-import { ChevronLeft, ChevronRight, Map as MapIcon, PanelRightClose } from "lucide-react";
+import { Map as MapIcon, PanelRightClose } from "lucide-react";
 import RoutePanel from "../components/map/RoutePanel.jsx";
 import DayTabs from "../components/timeline/DayTabs.jsx";
 import useTimelineMapPointPicker from "../components/timeline/useTimelineMapPointPicker.js";
@@ -162,6 +162,7 @@ export function TripWorkspace(props) {
         <div className={`timeline-top-row${isRouteLayoutCollapsed ? " route-collapsed" : ""}`} style={panelResize.style} data-panel-hidden={panelResize.panelHidden || undefined}>
           <DayTabs
             activeDay={activeDay}
+            boardRef={isRouteLayoutCollapsed ? dayBoardNavigation.boardRef : undefined}
             days={days}
             layoutMode={isRouteLayoutCollapsed ? "collapsed" : "expanded"}
             onActiveDay={selectTimelineDay}
@@ -277,20 +278,9 @@ export function TripWorkspace(props) {
             : ""
         }`} style={panelResize.style}
       >
-        {isRouteLayoutCollapsed ? (
-          <button
-            className="board-scroll-button left"
-            disabled={!dayBoardNavigation.scrollState.left}
-            type="button"
-            aria-label="前一天"
-            onClick={() => dayBoardNavigation.scrollByDirection(-1)}
-          >
-            <ChevronLeft aria-hidden="true" />
-          </button>
-        ) : null}
         {!isRouteLayoutCollapsed && <TimelinePanelResizeHandle handle={panelResize.handle} map />}
 
-        <section className="panel itinerary-panel" ref={dayBoardNavigation.boardRef}>
+        <section id="formal-itinerary-board" className="panel itinerary-panel" ref={dayBoardNavigation.boardRef}>
           <ItineraryTimeline
                   useDesktopCardLayout={Boolean(panelResize.style)}
                   resizeHandle={isRouteLayoutCollapsed ? panelResize.handle : null}
@@ -348,17 +338,6 @@ export function TripWorkspace(props) {
           </ItineraryTimeline>
             </section>
 
-            {isRouteLayoutCollapsed ? (
-              <button
-                className="board-scroll-button right"
-                disabled={!dayBoardNavigation.scrollState.right}
-                type="button"
-                aria-label="後一天"
-                onClick={() => dayBoardNavigation.scrollByDirection(1)}
-              >
-                <ChevronRight aria-hidden="true" />
-              </button>
-            ) : null}
             {isRouteCollapsed ? null : (
               <aside className="side-panels" ref={sidePanelsRef}>
                 <RoutePanel key={saved.scope}

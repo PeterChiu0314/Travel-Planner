@@ -2745,52 +2745,6 @@ textarea {
   position: relative;
 }
 
-.board-scroll-button {
-  position: absolute;
-  top: 46%;
-  z-index: 5;
-  display: grid;
-  width: 28px;
-  height: 50px;
-  place-items: center;
-  border: 1px solid var(--line);
-  background: var(--paper);
-  box-shadow: var(--shadow);
-  color: var(--ink);
-  transform: translateY(-50%);
-}
-
-.board-scroll-button.left {
-  left: 0;
-  border-left: 0;
-  border-radius: 0 24px 24px 0;
-}
-
-.board-scroll-button.right {
-  right: var(--board-scrollbar-width);
-  border-right: 0;
-  border-radius: 24px 0 0 24px;
-}
-
-.board-scroll-button svg {
-  width: 18px;
-  height: 18px;
-  stroke-width: 2.5;
-}
-
-.board-scroll-button.left svg {
-  transform: translateX(-4px);
-}
-
-.board-scroll-button.right svg {
-  transform: translateX(4px);
-}
-
-.board-scroll-button:disabled {
-  opacity: 0;
-  pointer-events: none;
-}
-
 .panel {
   border: 1px solid var(--line);
   border-radius: 8px;
