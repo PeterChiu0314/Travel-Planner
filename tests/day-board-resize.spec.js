@@ -463,3 +463,22 @@ test("the Formal timeline shares the compact date tabs and scrolls without chang
   await expect(selectedDay).toHaveAttribute("data-day-index", "1");
   await expect(nav.locator(".day-tab.active")).toHaveAttribute("data-day-index", "1");
 });
+
+test("the Formal map-side add button uses the shared solid-green style", async ({ page }) => {
+  await boot(page, backend(), "A", { waitForBudget: false });
+  await page.getByRole("button", { name: "行程路線", exact: true }).click();
+  const add = page.locator(".timeline-column-header").getByRole("button", { name: "新增行程", exact: true });
+
+  await expect(add).toBeEnabled();
+  await expect(add).toHaveCSS("height", "34px");
+  await expect(add).toHaveCSS("background-color", "rgb(63, 109, 94)");
+  await expect(add).toHaveCSS("color", "rgb(255, 255, 255)");
+  await add.hover();
+  await expect(add).toHaveCSS("background-color", "rgb(52, 93, 80)");
+  await expect(add).toHaveCSS("color", "rgb(255, 255, 255)");
+
+  await add.click();
+  const editor = page.locator(".timeline-add-editor-anchor .item-form");
+  const mapSearch = page.getByRole("textbox", { name: "搜尋地點或貼上 Google Maps 連結" });
+  await expect(editor.or(mapSearch.and(page.locator(":focus"))).first()).toBeVisible();
+});

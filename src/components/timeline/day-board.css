@@ -409,7 +409,7 @@
     padding-inline: 20px 10px;
   }
 
-  .demo-workspace .timeline-workbench:not(.route-collapsed) .timeline-column-header .timeline-add-button {
+  .timeline-workbench:not(.route-collapsed) .timeline-column-header .timeline-add-button {
     height: 34px;
     min-height: 34px;
     padding-inline: 12px;
@@ -419,9 +419,10 @@
     font-size: 13px;
   }
 
-  .demo-workspace .timeline-workbench:not(.route-collapsed) .timeline-column-header .timeline-add-button:hover:not(:disabled) {
+  .timeline-workbench:not(.route-collapsed) .timeline-column-header .timeline-add-button:hover:not(:disabled) {
     border-color: #345d50;
     background: #345d50;
+    color: #fff;
   }
 
   .timeline-workbench.route-collapsed .timeline-column-header {
