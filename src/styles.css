@@ -2850,6 +2850,7 @@ textarea {
   view-transition-name: none;
   --map-slide-duration: 380ms;
   --map-slide-ease: cubic-bezier(.52, .04, .7, .76);
+  --map-slide-sidebar-background: #f8faf9;
 }
 
 :root[data-map-slide="in"] .timeline-workbench.route-collapsed {
@@ -2865,15 +2866,20 @@ textarea {
 }
 
 :root[data-map-slide] .timeline-workbench:not(.route-collapsed)::before {
-  background: #f8faf9;
+  background: var(--map-slide-sidebar-background);
 }
 
 :root[data-map-slide] .timeline-workbench > .side-panels {
   view-transition-name: route-map;
 }
 
-:root[data-map-slide] .timeline-top-row {
-  view-transition-name: day-toolbar;
+:root[data-map-slide="in"] .timeline-top-row.route-collapsed > .day-tabs-shell {
+  view-transition-name: board-tabs;
+}
+
+:root[data-map-slide] .timeline-top-row:not(.route-collapsed) > .day-tabs-shell {
+  view-transition-name: map-sidebar-tabs;
+  background: var(--map-slide-sidebar-background);
 }
 
 :root[data-map-slide] .timeline-map-toggle {
@@ -2900,11 +2906,10 @@ textarea {
 
 :root[data-map-slide]::view-transition-group(route-map) { z-index: 1; }
 :root[data-map-slide]::view-transition-group(map-sidebar) { z-index: 2; }
-:root[data-map-slide]::view-transition-group(day-toolbar) { z-index: 4; }
+:root[data-map-slide]::view-transition-group(map-sidebar-tabs) { z-index: 3; }
 :root[data-map-slide]::view-transition-group(map-toggle),
 :root[data-map-slide]::view-transition-group(saved-toggle) { z-index: 5; }
 
-:root[data-map-slide]::view-transition-old(day-toolbar),
 :root[data-map-slide]::view-transition-old(map-toggle),
 :root[data-map-slide]::view-transition-old(saved-toggle) {
   visibility: hidden;
@@ -2920,11 +2925,14 @@ textarea {
 }
 
 :root[data-map-slide]::view-transition-old(map-sidebar),
-:root[data-map-slide]::view-transition-new(map-sidebar) {
+:root[data-map-slide]::view-transition-new(map-sidebar),
+:root[data-map-slide]::view-transition-old(map-sidebar-tabs),
+:root[data-map-slide]::view-transition-new(map-sidebar-tabs) {
   animation: route-sidebar-slide var(--map-slide-duration) var(--map-slide-ease) both;
 }
 
-:root[data-map-slide]::view-transition-new(map-sidebar) {
+:root[data-map-slide]::view-transition-new(map-sidebar),
+:root[data-map-slide]::view-transition-new(map-sidebar-tabs) {
   animation-direction: reverse;
 }
 

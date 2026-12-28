@@ -343,6 +343,41 @@ test("focused itinerary card keeps the brand outline when switching to multi-day
   await expect(mapMarker).toHaveClass(/\bfocused\b/);
 });
 
+test("the map-side date tabs travel with the itinerary sidebar in both directions", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.addInitScript(() => {
+    const startTransition = document.startViewTransition.bind(document);
+    document.startViewTransition = callback => {
+      window.testMapTransition = startTransition(callback);
+      return window.testMapTransition;
+    };
+  });
+  await page.goto("/demo/timeline?dayBoardPreview=1");
+
+  for (const [label, snapshot] of [["顯示地圖", "new"], ["隱藏地圖", "old"]]) {
+    await page.getByRole("button", { name: label, exact: true }).click();
+    const offsets = await page.evaluate(async snapshot => {
+      await window.testMapTransition.ready;
+      const animations = document.getAnimations().filter(animation => animation.animationName === "route-sidebar-slide");
+      for (const animation of animations) {
+        animation.pause();
+        animation.currentTime = 190;
+      }
+      const offsets = ["map-sidebar", "map-sidebar-tabs"].map(layer => {
+        const style = getComputedStyle(document.documentElement, `::view-transition-${snapshot}(${layer})`);
+        return new DOMMatrix(style.transform).m41;
+      });
+      for (const animation of animations) animation.play();
+      return offsets;
+    }, snapshot);
+
+    expect(offsets[0]).toBeLessThan(0);
+    expect(offsets[1]).toBeCloseTo(offsets[0]);
+    await page.evaluate(() => window.testMapTransition.finished);
+  }
+});
+
 test("demo date tabs distinguish board dragging from day selection", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: "reduce" });
