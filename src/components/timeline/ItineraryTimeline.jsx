@@ -33,7 +33,7 @@ import { buildGoogleMapsDirectionsUrl } from "../../lib/googleMapsNavigation.js"
 import { isTransportationCard, transportPairKey } from "../../lib/timelineTransportationRoles.js";
 import { buildTransportPairState, transportPairNeedsReview } from "../../lib/timelineTransportPairs.js";
 import { timelineTypeKey, timelineTypeLabels as typeLabels } from "../../lib/timelineTypeStyles.js";
-import TransportCardHeader from "./TransportCardHeader.jsx";
+import TransportCardHeader, { TransportCardMarker } from "./TransportCardHeader.jsx";
 import VisitCardSummary from "./VisitCardSummary.jsx";
 import TimelineHeightTransition from "./TimelineHeightTransition.jsx";
 import AlternativePageCorner from "./AlternativePageCorner.jsx";
@@ -109,6 +109,21 @@ function TimelineFlowAttachment({ children }) {
     >
       {children}
     </div>
+  );
+}
+
+function TimelineTransportFlow({ category, children, paired = true, state, warning }) {
+  return (
+    <TimelineFlowAttachment>
+      <div className="timeline-transport-flow" data-unpaired={!paired || undefined}>
+        <TransportCardMarker category={category} warning={warning} />
+        <TimelineHeightTransition state={state} allowEmptyHeight observeContentResize={state !== "insert"}>
+          <div className="timeline-transport-content" data-insert={state === "insert" || undefined}>
+            {children}
+          </div>
+        </TimelineHeightTransition>
+      </div>
+    </TimelineFlowAttachment>
   );
 }
 
@@ -590,15 +605,44 @@ export function ItineraryTimeline({
     );
   }
 
-  function renderTransportCard(item, lockedByOther, options = {}) {
+  function isEditingTransport(item) {
+    return isOpen && isTransportEditor && editingId === item.id;
+  }
+
+  function transportCardState(item) {
+    if (isEditingTransport(item)) return "editing";
+    return expandedId === item.id ? "expanded" : "collapsed";
+  }
+
+  function renderTransportCard(item, lockedByOther, options) {
+    if (useDesktopCardLayout) return renderDesktopTransportFlow(item, lockedByOther, options, false);
+    return <TimelineHeightTransition state={transportCardState(item)}>
+      {renderTransportCardContent(item, lockedByOther, options)}
+    </TimelineHeightTransition>;
+  }
+
+  function renderDesktopTransportFlow(item, lockedByOther, options, paired = true) {
+    const state = transportCardState(item);
+    return (
+      <TimelineTransportFlow
+        category={state === "editing" ? form.transport_category : item.transport_category}
+        state={state} paired={paired}
+        warning={state !== "editing" && Boolean(options?.warningType)}
+      >
+        {renderTransportCardContent(item, lockedByOther, options)}
+      </TimelineTransportFlow>
+    );
+  }
+
+  function renderTransportCardContent(item, lockedByOther, options = {}) {
     const { warningType = "" } = options;
     const isInvalidWarning = warningType === "invalid";
     const isGeneralWarning = warningType === "general";
     const hasWarning = Boolean(warningType);
     const warningClass = isInvalidWarning ? "invalid" : isGeneralWarning ? "general" : warningType;
     const expanded = expandedId === item.id;
-    if (isOpen && isTransportEditor && editingId === item.id) {
-      return <TimelineHeightTransition state="editing">{renderTransportEditorForm()}</TimelineHeightTransition>;
+    if (isEditingTransport(item)) {
+      return renderTransportEditorForm(useDesktopCardLayout);
     }
     const warningConfirmation = expanded && isGeneralWarning ? (
           <button
@@ -627,7 +671,6 @@ export function ItineraryTimeline({
         }
       : undefined;
     return (
-      <TimelineHeightTransition state={expanded ? "expanded" : "collapsed"}>
       <article
         className={`transport-card${focusedItemId === item.id ? " focused" : ""}${expanded ? " expanded" : ""}${
           hasWarning ? ` warning ${warningClass}-warning` : ""
@@ -644,7 +687,7 @@ export function ItineraryTimeline({
           focusOrToggleTimelineCard(item);
         }}
       >
-        <TransportCardHeader item={item} warning={hasWarning} useIconWarning={useDesktopCardLayout} />
+        <TransportCardHeader item={item} warning={hasWarning} useIconWarning={useDesktopCardLayout} showMarker={!useDesktopCardLayout} />
         <div className="transport-card-nav">
           {renderTransportNavigationControl(navigationUrl)}
         </div>
@@ -696,7 +739,6 @@ export function ItineraryTimeline({
           </>
         ) : null}
       </article>
-      </TimelineHeightTransition>
     );
   }
 
@@ -949,7 +991,13 @@ export function ItineraryTimeline({
         </div>
       ) : null}
 
-      {isOpen && isTransportEditor && !editingId && !insertionPair ? renderTransportEditorForm() : null}
+      {isOpen && isTransportEditor && !editingId && !insertionPair ? (
+        useDesktopCardLayout ? (
+          <TimelineTransportFlow category={form.transport_category} state="editing" paired={false}>
+            {renderTransportEditorForm(true)}
+          </TimelineTransportFlow>
+        ) : renderTransportEditorForm()
+      ) : null}
 
       <SortableContext items={visitItemIds} strategy={verticalListSortingStrategy}>
       <div
@@ -1011,7 +1059,9 @@ export function ItineraryTimeline({
                 }
               : undefined;
             const hasAttachedTransportFlow =
-              !isAddingTransportHere && Boolean(transportItem);
+              Boolean(transportItem) || (useDesktopCardLayout && isAddingTransportHere);
+            const transportLockedByOther = transportItem && useEditLocks && isLockedByAnotherUser(transportItem, currentUserId);
+            const transportInsert = isTimedPair && !transportItem && !isAddingTransportHere ? renderTransportInsert(item, nextItem) : null;
             return (
             <Fragment key={item.id}>
             {cross.renderGap(activeDay, item.id)}
@@ -1148,10 +1198,18 @@ export function ItineraryTimeline({
             </article>
             )}
             </TimelineHeightTransition>
-            {!isAddingTransportHere && isTimedPair && !transportItem ? renderTransportInsert(item, nextItem) : null}
-            {!isAddingTransportHere && transportItem ? (
+            {useDesktopCardLayout ? (
+              transportItem && !isAddingTransportHere
+                ? renderDesktopTransportFlow(transportItem, transportLockedByOther, { warningType: transportWarningType })
+                : (isAddingTransportHere || transportInsert) && (
+                  <TimelineTransportFlow category={form.transport_category} state={isAddingTransportHere ? "editing" : "insert"}>
+                    {isAddingTransportHere ? renderTransportEditorForm(true) : transportInsert}
+                  </TimelineTransportFlow>
+                )
+            ) : transportInsert}
+            {!useDesktopCardLayout && !isAddingTransportHere && transportItem ? (
               <TimelineFlowAttachment>
-                {renderTransportCard(transportItem, useEditLocks && isLockedByAnotherUser(transportItem, currentUserId), {
+                {renderTransportCard(transportItem, transportLockedByOther, {
                       warningType: transportWarningType,
                     })}
               </TimelineFlowAttachment>
@@ -1160,7 +1218,7 @@ export function ItineraryTimeline({
               <div className="timeline-remote-insertion-line" aria-hidden="true" style={foreignDragStyle} />
             ) : null}
             </SortableTimelineEntry>
-            {isAddingTransportHere ? renderTransportEditorForm() : null}
+            {!useDesktopCardLayout && isAddingTransportHere ? renderTransportEditorForm() : null}
             </Fragment>
             );
           })

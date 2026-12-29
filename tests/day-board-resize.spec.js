@@ -3,6 +3,47 @@ import { boot } from "./helpers/expenseBackend.js";
 import { backend } from "./helpers/formalBudgetMock.js";
 import { collaboratorColors } from "../src/lib/collaboratorColors.js";
 
+test("cancelling transport creation returns the gap in one continuous motion", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/demo/timeline");
+
+  const insert = page.getByRole("button", { name: "新增交通資訊", exact: true }).first();
+  const following = page.getByRole("heading", { name: "桃園機場", exact: true });
+  const restingTop = (await following.boundingBox()).y;
+  await insert.hover();
+  await expect.poll(async () => (await following.boundingBox()).y).toBeGreaterThan(restingTop + 12);
+  await insert.click();
+
+  const cancel = page.locator(".transport-editor-inline").getByRole("button", { name: "取消", exact: true });
+  await cancel.evaluate(button => {
+    button.addEventListener("click", () => {
+      const entry = button.closest(".timeline-sortable-entry");
+      const nextCard = entry.nextElementSibling;
+      const flow = entry.querySelector(".timeline-transport-flow");
+      const heights = [];
+      const alreadyRunning = new Set(flow.getAnimations({ subtree: true }));
+      const animations = new Set();
+      window.transportCancelMotion = new Promise(resolve => {
+        const start = performance.now();
+        function sample() {
+          heights.push(nextCard.getBoundingClientRect().top);
+          flow.getAnimations({ subtree: true }).filter(animation => animation.id === "timeline-height-transition" && !alreadyRunning.has(animation))
+            .forEach(animation => animations.add(animation));
+          if (performance.now() - start < 380) requestAnimationFrame(sample);
+          else resolve({ heights, animations: animations.size });
+        }
+        sample();
+      });
+    }, { once: true });
+  });
+  await cancel.click();
+
+  const motion = await page.evaluate(() => window.transportCancelMotion);
+  expect(motion.animations).toBe(1);
+  expect(motion.heights.every((height, index, heights) => index === 0 || height <= heights[index - 1] + 1)).toBe(true);
+  expect((await following.boundingBox()).y).toBeCloseTo(restingTop, 0);
+});
+
 test("demo add itinerary opens the map before showing the new visit form", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/demo/timeline?dayBoardPreview=1");

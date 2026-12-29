@@ -1,6 +1,12 @@
 # CURRENT_TASK.md
 
-Updated 2026-12-28. This handoff tracks current work, protected behavior, rollout evidence and the next step. See docs/archive/ for completed checkpoint logs.
+Updated 2026-12-29. This handoff tracks current work, protected behavior, rollout evidence and the next step. See docs/archive/ for completed checkpoint logs.
+
+## 2026-12-29 — Day Board transport editor acceptance
+
+- Demo and Formal share the desktop inline transport editor in map and multi-day layouts. The transparent form uses a 1 px outline, 36 px category, duration and name controls, and a two-line note field with internal scrolling. Category and a positive whole-minute duration are required. Name and note are optional. The option row starts closed on create and opens on edit when either value is present.
+- The existing transport marker stays mounted while the right side switches between summary and editor. The slightly darker dashed connector follows the available height between adjacent visits. The shared height transition handles create, edit and cancel. Hovering the add button keeps its CSS transition, including after cancelling. Reduced-motion users skip the form transition.
+- Verified the scoped Chromium regressions and production build. The isolated Formal SQL test creates an unnamed transport, edits its duration, name and two-line note, reads back both endpoints and values, and shows the change after reload. Demo also saves unnamed transports and keeps the category as the display fallback. The production build retains its existing chunk-size advisory. This change contains no migration.
 
 ## 2026-12-28 — Day Board pre-merge acceptance
 

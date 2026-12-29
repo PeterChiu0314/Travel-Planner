@@ -1043,7 +1043,7 @@ test("alternative switch preserves slot order, time, transports, and Fixed prote
   expect(failures).toEqual([]);
 });
 
-test("transport editor uses compact floating fields and preserves exact minute input", async ({ page }) => {
+test("desktop transport editor uses outline fields and preserves exact minute input", async ({ page }) => {
   const failures = collectConsoleFailures(page);
   const supabaseRequests = collectSupabaseRequests(page);
 
@@ -1123,7 +1123,15 @@ test("transport editor uses compact floating fields and preserves exact minute i
   await expect(form).toHaveCSS("min-height", "0px");
   await expect(form.locator(".transport-editor-edit-mode")).toHaveCSS("min-height", "0px");
   expect((await form.boundingBox()).height).toBeLessThan(380);
-  await expect(form.locator(".transport-editor-note-field")).toHaveCSS("height", "62px");
+  const detailsToggle = form.getByRole("button", { name: "名稱與備註", exact: true });
+  await expect(detailsToggle).toHaveAttribute("aria-expanded", "false");
+  await expect(name).toBeHidden();
+  await expect(form).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(form.locator(".transport-editor-heading > strong")).toHaveCount(0);
+  await expect(categoryField).toHaveCSS("height", "36px");
+  await expect(form.locator(".transport-duration-field")).toHaveCSS("height", "36px");
+  await detailsToggle.click();
+  await expect(form.locator(".transport-editor-note-field")).toHaveCSS("height", "56px");
   expect((await note.boundingBox()).height).toBeLessThanOrEqual(60);
   const noteScrollbar = await note.evaluate((textarea) => ({
     buttonDisplay: getComputedStyle(textarea, "::-webkit-scrollbar-button").display,
@@ -1133,49 +1141,33 @@ test("transport editor uses compact floating fields and preserves exact minute i
   expect(noteScrollbar.width).toBe("4px");
   expect(noteScrollbar.buttonDisplay).toBe("none");
   expect(noteScrollbar.thumbBackground).not.toBe("rgba(0, 0, 0, 0)");
-  await expect(note).toHaveCSS("padding", "8px 8px 8px 12px");
+  await expect(note).toHaveCSS("padding", "8px");
   await note.fill("第一行\n第二行\n第三行");
   const threeLineTransportNote = await note.evaluate((textarea) => ({
     height: textarea.getBoundingClientRect().height,
     overflowY: getComputedStyle(textarea).overflowY,
   }));
-  expect(threeLineTransportNote.height).toBeGreaterThan(60);
-  expect(threeLineTransportNote.height).toBeLessThan(118);
-  expect(threeLineTransportNote.overflowY).toBe("hidden");
+  expect(threeLineTransportNote.height).toBe(54);
+  expect(threeLineTransportNote.overflowY).toBe("auto");
   await note.fill("第一行\n第二行\n第三行\n第四行\n第五行\n第六行");
   const overflowingTransportNote = await note.evaluate((textarea) => ({
     height: textarea.getBoundingClientRect().height,
     hasOverflow: textarea.scrollHeight > textarea.clientHeight,
     overflowY: getComputedStyle(textarea).overflowY,
   }));
-  expect(overflowingTransportNote.height).toBe(118);
+  expect(overflowingTransportNote.height).toBe(54);
   expect(overflowingTransportNote.hasOverflow).toBe(true);
   expect(overflowingTransportNote.overflowY).toBe("auto");
   await note.fill("");
 
-  const nameFloatingLabel = form.locator(".transport-editor-name-field .floating-outlined-label");
   await expect(form.locator(".transport-editor-name-field")).toHaveCSS("height", "36px");
-  await expect(name).toHaveCSS("padding-left", "12px");
-  await expect(nameFloatingLabel).toHaveCSS("font-size", "14px");
-  await name.focus();
-  await expect(nameFloatingLabel).toHaveCSS("font-size", "11px");
-  await note.focus();
-  await expect(form.locator(".transport-editor-note-field .floating-outlined-label")).toHaveCSS("font-size", "11px");
+  await expect(name).toHaveCSS("padding-left", "8px");
   await expect(form.locator(".transport-duration-field .timeline-time-menu-toggle")).toHaveCount(0);
-  expect(await form.locator(".transport-editor-route-row").evaluate((row) =>
-    Array.from(row.children).map((child) => child.classList.contains("transport-editor-navigation-button") ? "navigation" : child.tagName),
-  )).toEqual(["FIELDSET", "FIELDSET", "navigation"]);
-  const navigationButton = form.locator(".transport-editor-navigation-button");
-  await expect(navigationButton).toHaveCSS("width", "36px");
-  await expect(navigationButton).toHaveCSS("height", "36px");
-  const routeAlignment = await form.locator(".transport-editor-route-row").evaluate((row) => {
-    const durationField = row.querySelector(".transport-duration-field").getBoundingClientRect();
-    const navigation = row.querySelector(".transport-editor-navigation-button").getBoundingClientRect();
-    return { bottomDelta: Math.abs(durationField.bottom - navigation.bottom) };
-  });
-  expect(routeAlignment.bottomDelta).toBeLessThanOrEqual(1);
+  const navigationButton = form.locator(".transport-editor-footer-actions .transport-editor-navigation-button");
+  await expect(navigationButton).toHaveCSS("width", "28px");
+  await expect(navigationButton).toHaveCSS("height", "28px");
 
-  await form.getByRole("button", { name: "保存" }).click();
+  await form.getByRole("button", { name: "儲存" }).click();
   await expect(form).toBeVisible();
   expect(await duration.evaluate((input) => input.validity.valueMissing)).toBe(true);
 
@@ -1202,7 +1194,7 @@ test("transport editor uses compact floating fields and preserves exact minute i
   await expect(duration).toHaveValue("1 小時 12 分鐘");
   await duration.fill("12");
   await name.click();
-  await form.getByRole("button", { name: "保存" }).click();
+  await form.getByRole("button", { name: "儲存" }).click();
 
   const fallbackTitle = page.getByText("電車・12 分鐘", { exact: true });
   await expect(fallbackTitle).toBeVisible();

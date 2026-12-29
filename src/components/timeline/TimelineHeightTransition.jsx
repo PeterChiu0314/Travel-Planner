@@ -25,6 +25,7 @@ export default class TimelineHeightTransition extends Component {
   componentDidUpdate(previousProps, previousState, previousHeight) {
     const cardChanged = this.observedCard !== this.card.current;
     this.observeCard();
+    if (!cardChanged && this.props.observeContentResize === false && previousProps.state === this.props.state) return;
     const effect = this.expansion?.effect;
     if (effect) effect.target = null;
     const bounds = this.card.current.getBoundingClientRect();
@@ -50,6 +51,11 @@ export default class TimelineHeightTransition extends Component {
   observeHeight = () => {
     const bounds = this.card.current.getBoundingClientRect();
     if (this.expansion && Math.abs(bounds.width - this.settledWidth) < 1) return;
+    if (this.props.observeContentResize === false) {
+      this.settledHeight = bounds.height;
+      this.settledWidth = bounds.width;
+      return;
+    }
     this.animateHeight(this.settledHeight, bounds);
   };
 
@@ -65,7 +71,8 @@ export default class TimelineHeightTransition extends Component {
     const widthChanged = Math.abs(width - this.settledWidth) >= 1;
     this.settledWidth = width;
     this.settledHeight = nextHeight;
-    if (previousHeight < 1 || nextHeight < 1 || (!enteringEditor && Math.abs(previousHeight - nextHeight) < 1)) return;
+    if (!this.props.allowEmptyHeight && (previousHeight < 1 || nextHeight < 1)) return;
+    if (!enteringEditor && Math.abs(previousHeight - nextHeight) < 1) return;
     const card = this.card.current;
     if ((widthChanged && !enteringEditor) || card.closest('[data-dnd-preview="active"]') ||
         window.matchMedia("(prefers-reduced-motion: reduce)").matches ||

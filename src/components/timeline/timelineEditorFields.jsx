@@ -1,3 +1,4 @@
+import { useState } from "react";
 import TimelineHeightTransition from "./TimelineHeightTransition.jsx";
 import TimelineVisitIcon from "./TimelineVisitIcon.jsx";
 import ConflictNotice from "../ConflictNotice.jsx";
@@ -28,6 +29,19 @@ import {
 } from "./TimelineFormFields.jsx";
 import { defaultTransportCategory, getDurationMinutes } from "./timelineItemRules.js";
 import { FloatingOutlinedField, AutoGrowingTextarea } from "../FormControls.jsx";
+
+function TransportEditorDetails({ initiallyExpanded, children }) {
+  const [expanded, setExpanded] = useState(initiallyExpanded);
+  return (
+    <>
+      <button className="transport-editor-details-toggle" type="button" aria-expanded={expanded}
+        onClick={() => setExpanded(!expanded)}>
+        <ChevronRight size={14} aria-hidden="true" />名稱與備註
+      </button>
+      <div className="transport-editor-optional-fields" hidden={!expanded}>{children}</div>
+    </>
+  );
+}
 
 export function timelineEditorFields({
   linkedStayName,
@@ -78,7 +92,7 @@ export function timelineEditorFields({
   returnToMainEditor,
   stageAlternativeDeletion,
 }) {
-  function renderTransportEditorForm() {
+  function renderTransportEditorForm(desktop = false) {
     const category = form.transport_category || defaultTransportCategory;
     const editorRouteItem = { ...form, id: editingId || "transport-editor" };
     const { fromItem, toItem } = transportEndpointItems(editorRouteItem);
@@ -88,9 +102,41 @@ export function timelineEditorFields({
       transportCategory: category,
     });
     const editorHeadingTitle = transportCardTitle(form) || "新增交通資訊";
+    const navigation = renderTransportNavigationControl(editorNavigationUrl, "mini-button transport-navigation-button transport-editor-navigation-button");
+    const NoteField = desktop ? "textarea" : AutoGrowingTextarea;
+    const optionalFields = (
+      <>
+        <FloatingOutlinedField className="transport-editor-name-field" label="交通名稱">
+          <input aria-label="交通名稱" autoComplete="off" name="transport_name" placeholder="交通名稱"
+            value={form.transport_name}
+            onChange={(event) => setForm({ ...form, transport_name: event.target.value, title: event.target.value })} />
+        </FloatingOutlinedField>
+        <FloatingOutlinedField className="transport-editor-note-field" label="備註">
+          <NoteField aria-label="備註" autoComplete="off" name="transport_note" placeholder="備註" rows="2"
+            value={form.transport_note}
+            onChange={(event) => setForm({
+              ...form,
+              transport_note: event.target.value,
+              transportation_note: event.target.value,
+              note: event.target.value,
+              description: event.target.value,
+            })} />
+        </FloatingOutlinedField>
+      </>
+    );
+    const save = (
+      <button className="primary-button compact transport-editor-action-button" disabled={!canMutateThisDay} type="submit">
+        {desktop ? "儲存" : "保存"}
+      </button>
+    );
+    const cancel = (
+      <button className="ghost-button compact transport-editor-action-button item-form-cancel-button" type="button" onClick={() => closeEditor()}>
+        取消
+      </button>
+    );
 
     return (
-      <form autoComplete="off" className="item-form transport-editor-form" onSubmit={submit}>
+      <form autoComplete="off" className={`item-form transport-editor-form${desktop ? " transport-editor-inline" : ""}`} onSubmit={submit}>
         <input name="item_type" type="hidden" value="transport" />
         <input name="type" type="hidden" value="transport" />
         <input name="start_time" type="hidden" value={form.start_time || ""} />
@@ -108,12 +154,12 @@ export function timelineEditorFields({
             <span>{foreignDragSaveBlockedMessage}</span>
           </div>
         ) : null}
-        <div className="transport-editor-heading">
-          <span className="transport-icon" aria-hidden="true">
-            <TransportCategoryIcon category={category} />
-          </span>
-          <strong>{editorHeadingTitle}</strong>
-        </div>
+        {desktop ? null : (
+          <div className="transport-editor-heading">
+            <span className="transport-icon" aria-hidden="true"><TransportCategoryIcon category={category} /></span>
+            <strong>{editorHeadingTitle}</strong>
+          </div>
+        )}
         <div className="transport-editor-edit-mode">
           <div className="form-grid wide transport-editor-route-row">
             <TransportCategoryField
@@ -126,45 +172,19 @@ export function timelineEditorFields({
                 setForm({ ...form, transport_duration_minutes: transportDurationMinutes })
               }
             />
-            {renderTransportNavigationControl(editorNavigationUrl, "mini-button transport-navigation-button transport-editor-navigation-button")}
+            {desktop ? null : navigation}
           </div>
-          <FloatingOutlinedField className="transport-editor-name-field" label="交通名稱">
-            <input
-              aria-label="交通名稱"
-              autoComplete="off"
-              name="transport_name"
-              placeholder="交通名稱"
-              value={form.transport_name}
-              onChange={(event) => setForm({ ...form, transport_name: event.target.value, title: event.target.value })}
-            />
-          </FloatingOutlinedField>
-          <FloatingOutlinedField className="transport-editor-note-field" label="備註">
-            <AutoGrowingTextarea
-              aria-label="備註"
-              autoComplete="off"
-              name="transport_note"
-              placeholder="備註"
-              rows="2"
-              value={form.transport_note}
-              onChange={(event) =>
-                setForm({
-                  ...form,
-                  transport_note: event.target.value,
-                  transportation_note: event.target.value,
-                  note: event.target.value,
-                  description: event.target.value,
-                })
-              }
-            />
-          </FloatingOutlinedField>
+          {desktop ? (
+            <TransportEditorDetails key={editingId || "new"}
+              initiallyExpanded={Boolean(editingId && (form.transport_name?.trim() || form.transport_note?.trim()))}>
+              {optionalFields}
+            </TransportEditorDetails>
+          ) : optionalFields}
+          {timeError ? <p className="form-error" role="alert">{timeError}</p> : null}
           <div className="transport-editor-footer-actions navigation-only">
+            {desktop ? navigation : null}
             <div className="transport-editor-save-actions">
-              <button className="primary-button compact transport-editor-action-button" disabled={!canMutateThisDay} type="submit">
-                保存
-              </button>
-              <button className="ghost-button compact transport-editor-action-button item-form-cancel-button" type="button" onClick={() => closeEditor()}>
-                取消
-              </button>
+              {desktop ? <>{cancel}{save}</> : <>{save}{cancel}</>}
             </div>
           </div>
         </div>

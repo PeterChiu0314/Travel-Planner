@@ -34,7 +34,7 @@ export function createDemoTimelineCommands({
 }) {
   function saveTimelineItem(payload, editingId, meta = {}) {
     const nextPayload = normalizeTimelineItemPayload(payload, defaultTransportCategory);
-    if (!nextPayload.title.trim()) return { ok: false };
+    if (!isTransportationCard(nextPayload) && !nextPayload.title.trim()) return { ok: false };
     if (nextPayload.item_type !== "transport" && Boolean(nextPayload.start_time) !== Boolean(nextPayload.end_time)) {
       return { ok: false, errorMessage: "開始與結束時間必須同時設定，或同時清除。" };
     }
