@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { luggageState, reassignmentDialog } from "./helpers/luggageDrag.js";
+import { newMobileWorkspaceContext } from "./helpers/mobileWorkspaceContext.js";
 const fixture = "/tests/harness/luggage.html";
 const row = (page, column, id) => page.locator(`#lb-${column} article[data-item-id="${id}"]`);
 const ids = (page, column, group) => page.locator(`#lb-${column} ${group} article[data-item-id]`).evaluateAll(rows => rows.map(element => element.dataset.itemId));
@@ -109,8 +110,8 @@ test("remote edits during a drag reject the stale list without overwriting conte
   await remote.close();
 });
 
-test("touch sorting remains on the personal tab and inserts at the indicated position", async ({ browser }) => {
-  const context=await browser.newContext({viewport:{width:390,height:900},hasTouch:true,isMobile:true});
+test("touch sorting remains on the personal tab and inserts at the indicated position", async ({ browser, baseURL }) => {
+  const context = await newMobileWorkspaceContext(browser, { baseURL, viewport: { width: 390, height: 900 } });
   const page=await context.newPage(); await page.goto(fixture);
   for (const title of ['觸控 A','觸控 B']) { const input=page.getByLabel('個人行李名稱',{exact:true}); await input.fill(title); await input.press('Enter'); }
   const items=(await luggageState(page)).luggageItems, a=items.find(item=>item.title==='觸控 A'),b=items.find(item=>item.title==='觸控 B');

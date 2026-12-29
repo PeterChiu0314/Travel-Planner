@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { dragLuggage, returnLuggage, luggageState as state } from "./helpers/luggageDrag.js";
+import { newMobileWorkspaceContext } from "./helpers/mobileWorkspaceContext.js";
 const fixture = "/tests/harness/luggage.html";
 
 test("private sharing waits for the site dialog; cancellation keeps the private item unchanged", async ({ page }) => {
@@ -85,8 +86,8 @@ test("conversion removes former-assignee projection and the new private item sta
   await expect(remote.getByRole("button", { name: "編輯：團隊文件", exact: true })).toHaveCount(0);
 });
 
-test("phone touch can hover the personal tab and confirm returning public gear", async ({ browser }) => {
-  const context = await browser.newContext({ viewport: { width: 390, height: 900 }, hasTouch: true, isMobile: true });
+test("phone touch can hover the personal tab and confirm returning public gear", async ({ browser, baseURL }) => {
+  const context = await newMobileWorkspaceContext(browser, { baseURL, viewport: { width: 390, height: 900 } });
   const page = await context.newPage(); await page.goto(fixture);
   await page.getByRole("tab", { name: "共用物品", exact: true }).tap();
   const cdp = await context.newCDPSession(page);

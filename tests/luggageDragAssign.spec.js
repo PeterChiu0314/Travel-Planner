@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { dragLuggage, keyboardAssign, luggageState as state } from "./helpers/luggageDrag.js";
+import { newMobileWorkspaceContext } from "./helpers/mobileWorkspaceContext.js";
 const fixture = "/tests/harness/luggage.html";
 
 test("single private entry, no team creation or assignment selectors, every member is an empty receiving slot", async ({ page }) => {
@@ -71,8 +72,8 @@ test("viewer can drag to assign but cannot pack someone else's gear", async ({ p
   await expect(page.getByRole("checkbox", { name: "成員已備妥：團隊相機", exact: true })).toBeDisabled();
 });
 
-test("phone touch drag stays for ordering, hovers team tab to convert and cancels without writes", async ({ browser }) => {
-  const context = await browser.newContext({ viewport: { width: 390, height: 900 }, hasTouch: true, isMobile: true });
+test("phone touch drag stays for ordering, hovers team tab to convert and cancels without writes", async ({ browser, baseURL }) => {
+  const context = await newMobileWorkspaceContext(browser, { baseURL, viewport: { width: 390, height: 900 } });
   const page = await context.newPage(); await page.goto(fixture);
   const cdp = await context.newCDPSession(page);
   const touch = (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" || type === "touchCancel" ? [] : [{ x, y, id: 1 }] });
