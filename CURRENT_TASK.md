@@ -1,6 +1,51 @@
 # CURRENT_TASK.md
 
-Updated 2026-12-22. This handoff tracks current work, protected behavior, rollout evidence and the next step. See docs/archive/ for completed checkpoint logs.
+Updated 2026-12-29. This handoff tracks current work, protected behavior, rollout evidence and the next step. See docs/archive/ for completed checkpoint logs.
+
+## 2026-12-29 — Day Board transport editor acceptance
+
+- Demo and Formal share the desktop inline transport editor in map and multi-day layouts. The transparent form uses a 1 px outline, 36 px category, duration and name controls, and a two-line note field with internal scrolling. Category and a positive whole-minute duration are required. Name and note are optional. The option row starts closed on create and opens on edit when either value is present.
+- The existing transport marker stays mounted while the right side switches between summary and editor. The slightly darker dashed connector follows the available height between adjacent visits. The shared height transition handles create, edit and cancel. Hovering the add button keeps its CSS transition, including after cancelling. Reduced-motion users skip the form transition.
+- Verified the scoped Chromium regressions and production build. The isolated Formal SQL test creates an unnamed transport, edits its duration, name and two-line note, reads back both endpoints and values, and shows the change after reload. Demo also saves unnamed transports and keeps the category as the display fallback. The production build retains its existing chunk-size advisory. This change contains no migration.
+
+## 2026-12-28 — Day Board pre-merge acceptance
+
+- Reviewed `codex/day-board-redesign` at `e9ad62d` against `origin/main` at `206b0b3`. The [branch Preview](https://travel-planner-git-codex-day-board-f173b6-peter-chiu-s-projects.vercel.app/) was Ready at the reviewed commit. The #77 Production rollout below is synced from main.
+- Desktop checks passed for map transitions, date tab range and edge scrolling, independent resizers, cross-day moves, saved places, Fixed protection and alternative switching. The #81 and #82 regressions passed.
+- In the Staging Preview, two signed-in accounts on the same QA trip verified day-tab presence color, edit lock and release, same-day and cross-day drag convergence without reload, and map toggling while the other account was editing. Formal creation saved an existing stay link, which followed the visit after the drag operations. Staging readback confirmed the link and the destination date. Both temporary visits were removed, with zero test links remaining.
+- The local [#83](https://github.com/PeterChiu0314/Travel-Planner/issues/83) candidate adds a phone entry notice for Formal and Demo, with a browser preference to remember Continue. Public read-only share opens directly. The full mobile workspace redesign remains outside this acceptance.
+- Updated the alternative editor test to check the accepted desktop layout, and the Formal stay picker test to measure the footer after its height transition settles. Local SQL fixture setup normalizes Windows line endings. The #83 follow-up leaves the accepted desktop UI in place.
+- Final local verification passed 34/34 targeted Chromium tests and the production build. One two-worker run picked up an adjacent saved place in the cross-day drop test. Five isolated reruns and the full single-worker run passed. The existing build chunk-size advisory remains. The candidate is ready for merge review. The Staging evidence above applies to `e9ad62d`, and the #83 follow-up was verified locally.
+
+## 2026-12-27 — Multi-day Day Board
+
+The desktop multi-day board uses a white canvas and a lightly outlined selected day. Day headers stay pinned when scrolling, and the selected surface ends below its last card. Column gaps are 12 px. Resizing from the selected day's outlined handle saves that day's width independently of the map width.
+
+Both desktop modes share visit and transport components, existing visit and alternative editors, and the page turn. Multi-day visit cards retain category colors during the animation. Preview days show the shared card summaries, and the selected day exposes editing actions. See the [desktop design](DESIGN.md#7-行程路線桌面工作區) and [card specification](docs/timeline-card-ui-spec.md).
+
+Use the [local multi-day Demo](http://127.0.0.1:5174/demo/timeline?dayBoardPreview=1). The build and 16 focused Chromium tests passed. Hosted Preview acceptance is pending.
+
+## 2026-12-27 — Day Board visit editor and alternative page turn
+
+The user accepted this revision on `codex/day-board-redesign` in the [local Timeline Demo](http://127.0.0.1:5174/demo/timeline). The editor and page turn in `ef4b689` were first accepted with the map open. See [desktop design](DESIGN.md#7-行程路線桌面工作區), [card specification](docs/timeline-card-ui-spec.md) and [Timeline UX rules](docs/UX_RULES.md#timeline-ux-rules).
+
+- The inline editor keeps the card number and category icon aligned. Destination text is 14 px and notes are 13 px. Time fields share the available width, with duration on a second row in narrow panels. Alternative editing shows the original destination and uses the same field styles.
+- More Settings keeps 42 px rows with lighter labels. Both editors share equal-width map actions and a pale URL field. Footer actions are 36 px high, including Add Stay, Return to Main and Delete Alternative.
+- Keep the rounded corner at 31 × 31 px at rest and 57 × 50 px on hover. The light gray paper reveals a subtle switch icon. Hover lifts the corner in 330 ms and leaving lowers it in 270 ms. Only a successful swap turns the page (540 ms). The incoming page starts flat and curls back to the small corner over 520 ms, even if the pointer stays in place. Preserve keyboard access, reduced motion and fixed-visit protection.
+
+Local build and five targeted Playwright checks passed. Additional Demo checks covered 320–440 px panels, draft retention, map and stay controls, hover, keyboard switching and the return animation. Hosted Preview acceptance is pending. No database migration or Production release is included.
+
+## 2026-12-26 — Day Board redesign and Issue #81
+
+Branch `codex/day-board-redesign` builds on `c588490`. The user accepted the desktop Timeline layout in the [local preview](http://127.0.0.1:5174/demo/timeline).
+
+- With the map open, the transport header and left icon ring are both 28 px high. The collapsed outline sits 6 px from each adjacent visit. Expansion holds the icon and upper connector in place and extends the dashed lower connector to the next visit. The expanded budget row ends 8 px before the next card.
+- Transport cards expand on the first click and collapse on the next. Their borders keep the resting color after selection. Hover and keyboard focus have separate cues. Navigation sits inside the header without an individual border. Expanded navigation, edit and delete share the visit action size, spacing and borderless style.
+- An outdated transport pair uses a muted red header and icon ring. A circle alert replaces the category icon. The confirmation action sits below the message, with both set to weight 400. Confirming clears the warning and keeps the card expanded.
+- Visit cards retain the brand-green selection outline. With the map open, the icon centers on the title and note, or on the title and tags if the note is empty. The single-line note summary stays in place when the card expands. The details repeat the full note with its original line breaks below the divider and use equal 16 px inline padding. Visit details omit legacy address and transport note text. Kyoto Demo legacy visit transport notes were cleared. Formal data and standalone transport notes were preserved.
+- [Issue #81](https://github.com/PeterChiu0314/Travel-Planner/issues/81) keeps the itinerary panel collapsed while starting a map-only search or previewing a place. Confirming the place opens the panel and scrolls to the add form. The regression test covers cancellation and saving. Collecting a place leaves the panel collapsed.
+
+Local build and 15 targeted Chromium tests passed. Additional browser checks measured note truncation and line breaks, icon alignment, fixed header positions during expansion, equal detail padding and warning confirmation. Hosted Preview acceptance for this revision remains pending. This change contains no database migration.
 
 ## 2026-12-22 — Issue #77 released to Production
 

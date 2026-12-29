@@ -49,7 +49,7 @@ export const demoTrips = [
     title: "系統測試專用",
     destination: "日本・京都",
     start_date: "2026-07-08",
-    end_date: "2026-07-12",
+    end_date: "2026-08-06",
     updated_at: "2026-06-14T10:00:00.000Z",
   },
   {

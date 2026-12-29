@@ -1,14 +1,10 @@
 # Timeline Card UI Specification
 
-Status: Accepted baseline
+Desktop baseline updated 2026-12-27. The [Day Board design](../DESIGN.md#7-行程路線桌面工作區) covers the locally accepted redesign on `codex/day-board-redesign`. Both desktop modes use the same card components, inline editor and page turn. Both desktop modes use the same form design for new and existing visits. New visits show 「新增行程」 above the time row at the top left and receive a sequence number after saving and ordering. Mobile keeps its existing controls.
 
-Accepted: 2026-07-23
+Primary implementation in [Timeline](../src/components/timeline/): `ItineraryTimeline.jsx`, `timelineEditorFields.jsx`, `AlternativePageCorner.jsx` and `day-board.css` over [base styles](../src/styles.css).
 
-Applies to: visit cards, transportation cards, their editors, expanded details, and itinerary alternatives
-
-Primary implementation: `src/App.jsx`, `src/styles.css`
-
-Primary regression coverage: `tests/phase-1-7f-smoke.spec.js`, `tests/mapProviderPrep.spec.js`
+Regression coverage includes `tests/phase-1-7f-smoke.spec.js`, `tests/mapProviderPrep.spec.js` and `tests/itineraryAlternativeAtomicApply.spec.js`. Check layout scope when reading older geometry assertions.
 
 ## 1. Purpose and authority
 
@@ -51,7 +47,7 @@ It does not authorize:
 - automatic transportation creation;
 - new transfer-segment data structures;
 - changes to itinerary ordering, overlap, fixed-item, edit-lock, Realtime, or permission rules;
-- a new animation system for card flipping.
+- changing the atomic swap or triggering a write from a hover animation.
 
 ## 3. Shared design language
 
@@ -85,14 +81,14 @@ Do not globally convert one label behavior into the other. Field-specific behavi
 
 ### 3.3 Form surfaces
 
-- Timeline editor inputs, selects, textareas, secondary buttons, point-adjustment controls, and navigation controls remain transparent.
+- Base controls use transparent surfaces. For the desktop inline editor, apply the light fields and action treatments in sections 6 and 9.
 - Save buttons keep the existing primary deep-green treatment.
 - Standard compact editor fields use a 36 px visual height unless this specification gives another value.
 - Editor input text uses 14 px typography.
 
 ### 3.4 Shared note field
 
-Visit and transportation editors share the same note-field behavior:
+Base note fields use the following settings. The inline editor overrides the label, padding and minimum field height in section 6.1.
 
 - label text: `備註`;
 - floating outlined label;
@@ -115,8 +111,8 @@ The note implementation may be shared, but card-specific surrounding layout may 
 ### 4.1 Collapsed, focused, and expanded
 
 - A card starts collapsed.
-- The first card click focuses it.
-- A second click on the focused card expands it.
+- Click a visit to focus it, then click again to expand. Selected desktop visits use a thin brand-green outline in both layouts.
+- Transportation cards expand on the first click. In the desktop layout, keep the neutral outline on selection.
 - Focusing another card removes the previous card's focused and expanded state as currently implemented.
 - Changing Day clears focused and expanded state.
 - Edit, delete, lock, navigation, drag, and Map-marker behavior must keep their existing event boundaries.
@@ -132,17 +128,18 @@ The note implementation may be shared, but card-specific surrounding layout may 
 
 ### 5.1 Collapsed summary
 
-- Preserve the existing sequence number, time range, destination, note preview, type tag, lock/edit/delete controls, and focus/drag behavior.
-- The collapsed summary is not redesigned by expanded-content changes.
+- Desktop visits use a 50 px leading column for the number and category icon. Drag from this column. Keep time and action buttons outside the handle.
+- On desktop, center the 34 px icon on the title and the next visible block (note first, otherwise tags). With only a title, center on the title. Ignore a third block.
+- Keep the note preview on one line with ellipsis, even when expanded. Preserve summary geometry across expansion.
 
 ### 5.2 Expanded details
 
-The expanded region uses `.item-expanded-content` with the existing 30 px horizontal inset.
+On desktop, keep the divider and 16 px padding on both sides inside `.item-expanded-content`. The base stylesheet uses 30 px horizontal padding.
 
 Content order:
 
-1. complete note and existing detail lines;
-2. responsive budget row;
+1. complete visit note with original line breaks, excluding legacy transportation notes and addresses;
+2. responsive budget or expense row and any linked stay;
 3. alternative summary when an alternative exists;
 4. compact Google Map link at the lower left when a Map URL exists;
 5. alternative flip control in its reserved lower-right area.
@@ -158,12 +155,12 @@ Visit-note presentation:
 
 Visit and transportation cards share `ExpandedBudgetRow` and the `.linked-budget-list` design.
 
-- label: `預算`;
+- label: `支出` for expense links, otherwise `預算`;
 - icon: existing Lucide `Wallet`, 16 px, stroke width 1.8;
 - heading: 14 px / 400;
-- thin vertical divider between heading and budget content;
+- omit the vertical divider for desktop budget and expense rows. Keep the alternative summary divider;
 - budget tags: content-width pale-green pills, 12 px / 500;
-- top margin: 8 px;
+- use the surrounding details layout for spacing in desktop visits;
 - layout: `display: flex` with `flex-wrap: wrap`;
 - heading and divider/tag group remain side by side while space permits;
 - the divider and tag group wrap together below only when constrained;
@@ -193,7 +190,10 @@ Unlinked visit text remains `尚未連動預算`.
 
 ### 5.6 Alternative flip control
 
-- Keep the control fixed in the lower-right corner and preserve its reserved space for a future flip animation.
+- In the desktop layout, reserve the lower-right 54 × 54 px hit area. Keep the pale gray paper curl at 31 × 31 px at rest. Show a subtle Repeat2 icon underneath when an alternative exists.
+- Pointer entry or keyboard focus lifts the curl to 57 × 50 px over 330 ms. Leaving lowers it over 270 ms. Neither gesture writes data.
+- Activate once to request the existing swap. Guard against repeated activation. On success, turn the outgoing sheet over 540 ms, then rebuild the small curl from a flat corner over 520 ms. A stationary pointer leaves the new sheet at rest. Respect reduced motion and skip the turn on failure.
+- Fixed visits omit the button. Keep it disabled without editing permission.
 - Existing alternatives remain switchable through this control.
 - Without an alternative, the control is disabled and must not create one.
 - Do not restore the former flip-to-create hint.
@@ -202,13 +202,14 @@ Unlinked visit text remains `尚未連動預算`.
 
 ### 6.1 Main field layout
 
-- Type and destination share the compact first row.
-- Start, end, and duration share the linked time row.
-- Compact controls use the accepted 36 px height.
-- Type uses the shared custom menu and chevron treatment.
-- Start and end remain segmented 24-hour inputs with separate hour/minute editing.
-- Duration keeps the existing manual, wheel, menu, and linked-time behavior.
-- The note uses the shared floating note field.
+For new and existing visits in both desktop modes:
+
+- Align the category icon and any existing sequence number with the reading view. Start and end share the top row with duration. The 32 px fields stretch with the panel. New visits use the full time row without a number slot. Duration moves below start and end when editor content width falls below 255 px for new visits or 291 px for existing visits. Test panel widths from 320 through 440 px.
+- Use 14 px / 600 time segments and 12 px / 500 duration and type values. Place destination (14 px / 500) and type together on the second row, 36 px high. Use 7 px corners and `#f5f7f6` fields.
+- Keep the note label on the left. Use a 70 px minimum field, 13 px / 400 text, 10 px vertical and 8 px horizontal textarea padding. Preserve growth, the 118 px textarea cap and internal scroll.
+- Footer buttons use 36 px height, 7 px corners, 13 px / 500 text and 8 px gaps. Right-align plain Cancel and deep-green Save with a check. Add Stay uses a pale-green plus button on the left in the stay panel.
+
+Mobile layouts keep type and destination first, linked time controls second, then the floating note. Preserve segmented 24-hour entry, linked duration, menus and keyboard behavior in both layouts.
 
 ### 6.2 Time controls
 
@@ -219,17 +220,9 @@ Unlinked visit text remains `尚未連動預算`.
 
 ### 6.3 More settings and Map controls
 
-The main editor's expanded settings present:
+Keep `更多設定` on the left and the compact Google Map link on the right. The settings list has 42 px rows for map location, linked stay when available, and alternative. In the desktop editor use weight 500 for the heading and 400 for row labels. Keep footer placement stable when switching panels.
 
-- `更多設定` on the left;
-- the compact `Google Map` external link on the right;
-- `地圖點位` heading with the existing icon;
-- `調整點位` using `MapPinPen`;
-- `搜尋替換` using the existing Search icon;
-- `Google Maps URL` input;
-- divider;
-- `備案` heading using `Files`;
-- an alternative create or summary control.
+The map panel shares its controls with the alternative editor. In the desktop layout, use equal-width 36 px `調整點位` and `搜尋替換` buttons, then a 36 px light-gray URL field. Keep the accessible label and validation feedback.
 
 Preserve existing point adjustment, Places replacement, URL parsing, preview, and draft-only behavior. Save remains the only itinerary write.
 
@@ -237,7 +230,8 @@ Preserve existing point adjustment, Places replacement, URL parsing, preview, an
 
 ### 7.1 Collapsed summary
 
-- Title is `交通名稱・自然格式時間` when a name exists.
+- On desktop, separate the name and duration within a 28 px capsule. Place the frameless navigation action in the selected day’s capsule. Match the left ring to that height. Center dashed connectors above and below it, with 6 px visible clearance to adjacent cards.
+- For warnings use a muted red ring and capsule, CircleAlert in place of the category icon, and regular-weight text. Show `確認` only when allowed. Preserve expansion after confirmation.
 - When transportation name is blank, display the selected transportation-category label as the title fallback.
 - Never write the category label into the transportation-name field or persisted compatibility title.
 - Keep the navigation action in its existing summary position.
@@ -245,7 +239,9 @@ Preserve existing point adjustment, Places replacement, URL parsing, preview, an
 
 ### 7.2 Expanded details
 
-`.transport-card-details` is transportation-specific and uses:
+On desktop, keep the icon and connector axis stationary. The capsule wraps only the header. Use 24 px frameless actions, no visible divider, zero inline margin and 3 px / 2 px block padding in the detail area. Allow 8 px from the expense row to the next visit.
+
+Base `.transport-card-details` outside this override:
 
 ```css
 display: grid;
@@ -335,23 +331,14 @@ Category, duration, and navigation share the first editor row. Name and note fol
 
 ### 9.1 Main-editor alternative entry
 
-No alternative:
-
-- render one full-width 28 px summary control containing `＋ 建立備案`;
-- use the same border, radius, text size, padding, hover, and right-chevron treatment as an existing summary.
-
-Existing or staged alternative:
-
-- render `類型 ・ 目的地名稱` with a right chevron;
-- the entire 28 px summary is clickable;
-- do not render a delete button beside it.
+Use the entire 42 px `備案` settings row with Files and a right chevron. Show `建立備案` or the staged type and destination. Keep deletion inside the alternative editor.
 
 ### 9.2 Alternative editor header
 
 - New state: `新增備案`.
 - Existing state: `編輯備案`.
 - Right-side context: `原行程：{主行程目的地}`.
-- Origin text uses the existing 11 px / 400 secondary-label treatment and truncates safely.
+- In desktop editing, retain the sequence, show the origin at 12 px / 400 and truncate safely. Use the same destination, type and note treatments as section 6.1.
 
 ### 9.3 Alternative editor fields
 
@@ -377,10 +364,8 @@ Do not render start, end, or duration fields.
 ### 9.5 Bottom actions
 
 - `返回主行程` is always present at the lower right.
-- It uses a compact secondary ghost style with ChevronLeft, approximately matching `調整點位` and `搜尋替換`.
-- It has a transparent background, reduced horizontal padding, and weight 500.
-- `刪除備案` appears at the lower left only when editing an existing alternative.
-- Delete uses the existing icon, confirmation flow, and secondary-danger text/border treatment with a transparent background.
+- In desktop editing, use a pale-green return button with ChevronLeft. Match the 36 px footer geometry from section 6.1.
+- Show `刪除備案` at lower left only for an existing alternative. Use unframed red text, Trash2 and a pale-red hover in desktop editing. Keep the deletion confirmation.
 - Do not provide an independent Save Alternative action.
 
 ### 9.6 Draft and save behavior
@@ -432,7 +417,7 @@ Keep these scoped because their geometry differs:
 - `.transport-editor-navigation-button` 36 px geometry;
 - `.transport-editor-name-field` 36 px height;
 - transportation-name-specific 12 px input padding;
-- expanded visit-card 30 px content inset and flip-button reserve;
+- expanded visit insets by layout and the flip-button reserve;
 - alternative-editor always-expanded Map section and split bottom actions.
 
 ### 11.3 Selector safety
@@ -506,7 +491,8 @@ Alternative editor:
 - existing-only delete action and confirmation;
 - combined main/alternative save;
 - failure preserves both drafts;
-- disabled empty flip control.
+- disabled empty flip control;
+- hover and return sizes, successful turn in both directions, fixed visits, reduced motion and keyboard activation.
 
 Publishing checks:
 
@@ -527,4 +513,6 @@ The following interfaces were user-accepted on 2026-07-23:
 - alternative creation/editing interface;
 - final transportation-name floating-label alignment.
 
-The accepted baseline ends at commit `bc76e81 Align transport name input`, plus the documentation-only updates that introduce this specification.
+The July baseline ends at commit `bc76e81 Align transport name input`, plus the documentation-only updates that introduce this specification.
+
+The December desktop updates were accepted locally at `ff3ee20` (cards and map behavior) and `ef4b689` (editors and page turn). See [CURRENT_TASK](../CURRENT_TASK.md) for verification scope.

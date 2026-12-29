@@ -7,7 +7,7 @@ export async function installTimelineFixture(sql,trip,actor,members,{legacyBudge
  const dir=new URL('../../supabase/migrations/',import.meta.url);
  for(const name of (await fs.readdir(dir)).filter(name=>name.endsWith('.sql')).sort()){
   if (legacyBudget && name.includes('issue23_retire_legacy_budget')) break;
-  let body=(await fs.readFile(new URL(name,dir),'utf8')).replace(/create extension if not exists pgcrypto;/ig,'');
+  let body=(await fs.readFile(new URL(name,dir),'utf8')).replaceAll('\r\n','\n').replace(/create extension if not exists pgcrypto;/ig,'');
   // Hosted inventory and historical import do not apply to an empty fixture.
   if(name.includes('issue18_single_expense'))body=body.replace(/-- preflight\.sql[\s\S]*?(?=-- isolated-schema\.sql)/,'').replace(/-- import-actual\.sql[\s\S]*?(?=-- retire-old-writes\.sql)/,'');
   await sql.exec(body);

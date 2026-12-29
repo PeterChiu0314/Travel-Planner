@@ -6,6 +6,7 @@ import { clearDraft, loadLatestDraftForEntity, useDraftAutosave } from "../../li
 import { acquireEditLock, isLockedByAnotherUser, releaseEditLock } from "../../lib/editLocks.js";
 import { resolveGoogleMapsShortUrl } from "../../lib/googleMapsShortLinkResolver.js";
 import { googleMapsPointUrl, hasValidMapPoint, resolveDestinationMapUrlPoint } from "../../lib/mapPoint.js";
+import { notify } from "../../lib/notifications.js";
 import { supabase } from "../../lib/supabase.js";
 import { attachTimelineScheduleSortOrders, planTimelineSchedule, planVisitInsertion, timelineScheduleOperationTypes } from "../../lib/timelineSchedulePlanner.js";
 import { buildTransportPairSnapshot } from "../../lib/timelineTransportPairs.js";
@@ -37,6 +38,8 @@ import {
 
 export function useTimelineEditor({
   renderStayControl,
+  onSetStay,
+  getDraftStay,
   getLinkedStay,
   onStartMapSearchReplace,
   alternativeErrorByItem,
@@ -123,6 +126,7 @@ export function useTimelineEditor({
   const newVisitEditorRef = useRef(null);
   const visitDurationRef = useRef(null);
   const mapUrlApplyRef = useRef(false);
+  const saveInFlight = useRef(false);
   const lastAppliedMapPointPickRef = useRef(null);
 
   useEffect(() => {
@@ -332,6 +336,19 @@ export function useTimelineEditor({
   }
 
   async function saveCurrentEditor(formData = new FormData(), options = {}) {
+    if (saveInFlight.current || isSavingStayLink) return false;
+    saveInFlight.current = true;
+    const savingDraftStay = !editingId && Boolean(form.pending_stay_id);
+    if (savingDraftStay) setIsSavingStayLink(true);
+    try {
+      return await persistCurrentEditor(formData, options);
+    } finally {
+      saveInFlight.current = false;
+      if (savingDraftStay) setIsSavingStayLink(false);
+    }
+  }
+
+  async function persistCurrentEditor(formData, options) {
     const itemType = String(formData.get("item_type") ?? form.item_type ?? "visit");
     const editingItem = editingId ? dayItems.find((item) => item.id === editingId) : null;
     if (foreignSameDayDragActive) {
@@ -611,6 +628,7 @@ export function useTimelineEditor({
     setTimeError("");
     resetAlternativeError(editingId || "new");
     const {
+      pending_stay_id: pendingStayId,
       alternative_deleted: pendingAlternativeDeleted,
       alternative_draft: ignoredAlternativeDraft,
       alternative_id: pendingAlternativeId,
@@ -681,6 +699,15 @@ export function useTimelineEditor({
         [editingId || "new"]: alternativeResult.error?.message || "備案儲存失敗，請稍後再試。",
       }));
       return false;
+    }
+    if (!editingId && pendingStayId && onSetStay && itemSubmittedForm.item_type === "visit") {
+      const message = "行程已儲存，但住宿關聯未完成。請開啟這張行程卡重新選擇住宿。";
+      try {
+        const stayResult = savedItemId && await onSetStay(result.data, null, pendingStayId, null);
+        if (!stayResult?.ok) notify.warning(message);
+      } catch {
+        notify.warning(message);
+      }
     }
     if (!disableDraftAutosave) clearDraft(draftKey);
     resetDraft(emptyItemForm);
@@ -986,7 +1013,7 @@ export function useTimelineEditor({
   }
 
   const { renderTransportEditorForm, renderVisitEditorForm } = timelineEditorFields({
-    linkedStayName: getLinkedStay(editingId)?.name,
+    linkedStayName: (editingId ? getLinkedStay(editingId) : getDraftStay(form.pending_stay_id))?.name,
     isSavingStayLink,
     setStaySettingsFooter,
     activeVisitSetting,
@@ -996,6 +1023,7 @@ export function useTimelineEditor({
       footer: staySettingsFooter,
       saving: isSavingStayLink,
       setSaving: setIsSavingStayLink,
+      selectDraftStay: stayId => setForm({ ...form, pending_stay_id: stayId }),
       version: baseUpdatedAt,
     }),
     onCancelMapPointPick,
@@ -1038,6 +1066,7 @@ export function useTimelineEditor({
     editorMapsUrl,
     openAlternativeEditor,
     returnToMainEditor,
+    stageAlternativeDeletion,
   });
 
   return {

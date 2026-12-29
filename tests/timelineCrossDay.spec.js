@@ -7,12 +7,15 @@ function boards(page) {
   const day = n => page.locator(`.itinerary-panel [data-day-index="${n}"]`);
   const rows = n => day(n).locator("[data-preview-visit-id],[data-sortable-visit-id]");
   async function drag(from,index,to,before,whileDragging) {
+    // Drag coordinates must come from the settled board, after the cards arrive.
+    await expect(page.locator("html")).not.toHaveAttribute("data-map-slide", /in|out/);
     const sourceRow = rows(from).nth(index);
     const sourceBox = await sourceRow.boundingBox();
     const a = await sourceRow.locator("[data-drag-handle]").first().boundingBox();
     const b = await (before == null ? day(to).locator(".timeline-empty") : rows(to).nth(before)).boundingBox();
     await page.mouse.move(a.x+a.width/2,a.y+a.height/2);
     await page.mouse.down();
+    await page.mouse.move(a.x+a.width/2,b.y+14,{steps:8});
     await page.mouse.move(b.x+70,b.y+14,{steps:18});
     const gap = day(to).locator(".timeline-cross-insertion");
     await expect(gap).toBeVisible();
@@ -75,8 +78,12 @@ test("collapsed boards allow preview sources, preserve active day and combine bo
   await expect(rows(0)).toHaveCount(6);
   await expect(rows(2)).toHaveCount(7);
   await drag(1,0,2,1);
-  await expect(rows(2).nth(1)).toContainText("11:00伏見稻荷大社");
-  await expect(rows(1).first()).toContainText("07:00伏見十石舟");
+  const moved = rows(2).nth(1);
+  await expect(moved.locator(".destination-sequence-badge")).toHaveText("02");
+  await expect(moved.locator(".time-block span")).toHaveText(["11:00", "", "13:00"]);
+  await expect(moved).toContainText("伏見稻荷大社");
+  await expect(rows(1).first().locator(".time-block span")).toHaveText(["07:00", "", "09:00"]);
+  await expect(rows(1).first()).toContainText("伏見十石舟");
   await expect(day(0)).toHaveClass(/active/);
   await drag(1,0,0,1);
   await expect(rows(0).nth(1)).toContainText("伏見十石舟");

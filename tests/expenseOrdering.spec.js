@@ -1,6 +1,7 @@
 import {test,expect} from '@playwright/test';
 import {boot} from './helpers/expenseBackend.js';
 import {departureFixture} from './helpers/expenseDepartureFixture.js';
+import {newMobileWorkspaceContext} from './helpers/mobileWorkspaceContext.js';
 
 const itemHandle=(page,name)=>page.getByRole('button',{name:`拖曳項目「${name}」`,exact:true});
 const groupHandle=(page,name)=>page.getByRole('button',{name:`拖曳分類「${name}」`,exact:true});
@@ -138,8 +139,8 @@ test('Demo sorts items and categories and accepts an empty, collapsed category',
  expect(errors).toEqual([]);
 });
 
-test('mobile touch starts on the handle and moves the row without selecting it',async({browser})=>{
- const context=await browser.newContext({viewport:{width:430,height:850},hasTouch:true,isMobile:true});
+test('mobile touch starts on the handle and moves the row without selecting it',async({browser,baseURL})=>{
+ const context=await newMobileWorkspaceContext(browser,{baseURL,viewport:{width:430,height:850}});
  try{
   const page=await context.newPage();
   await page.goto('/demo/budget');

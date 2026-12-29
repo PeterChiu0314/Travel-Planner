@@ -64,7 +64,14 @@ test("two Formal users see a Timeline stay created and unlinked through committe
     const form = page.locator(".item-form");
     await form.getByRole("button", { name: "更多設定", exact: true }).click();
     const save = form.getByRole("button", { name: "儲存", exact: true });
-    const footerOffset = () => save.evaluate(button => button.getBoundingClientRect().top - button.form.getBoundingClientRect().top);
+    const footerOffset = () => save.evaluate(async button => {
+      // ResizeObserver can start the height animation after the editor panel renders.
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      await Promise.allSettled(button.form.getAnimations({ subtree: true })
+        .filter(animation => animation.id === "timeline-height-transition")
+        .map(animation => animation.finished));
+      return button.getBoundingClientRect().top - button.form.getBoundingClientRect().top;
+    });
     const settingsOffset = await footerOffset();
     await form.getByRole("button", { name: /^關聯住宿/ }).click();
     const choices = form.getByRole("group", { name: "選擇住宿" });
@@ -76,15 +83,18 @@ test("two Formal users see a Timeline stay created and unlinked through committe
     await lastChoice.click();
     await expect(lastChoice).toHaveAttribute("aria-pressed", "true");
     expect(await choices.evaluate(list => list.scrollTop)).toBeGreaterThan(0);
-    expect(await footerOffset()).toBeCloseTo(settingsOffset, 0);
+    await expect.poll(footerOffset).toBeCloseTo(settingsOffset, 0);
     await form.locator(".form-actions").getByRole("button", {name:"新增住宿", exact:true}).click();
     await page.getByRole("dialog").getByRole("button", {name:"儲存並關聯"}).click();
-    const createdStay = partner.getByRole("article", { name: "Hotel QA", exact: true });
-    await createdStay.getByRole("button", { name: /^Hotel QA/ }).click();
-    const reference = createdStay.locator(".stay-references").getByRole("button", {name:/Hotel QA/});
-    await expect(reference).toBeVisible();
     const createdChoice = choices.getByRole("button", { name: /Hotel QA/ });
     await expect(createdChoice).toHaveAttribute("aria-pressed", "true");
+    const createdStay = partner.getByRole("article", { name: "Hotel QA", exact: true });
+    const stayDisclosure = createdStay.getByRole("button", { name: /^Hotel QA/ });
+    await expect(stayDisclosure).toBeVisible();
+    if (await stayDisclosure.getAttribute("aria-expanded") === "false") await stayDisclosure.click();
+    await expect(stayDisclosure).toHaveAttribute("aria-expanded", "true");
+    const reference = createdStay.locator(".stay-references").getByRole("button", {name:/Hotel QA/});
+    await expect(reference).toBeVisible();
     await createdChoice.click();
     await expect(createdChoice).toHaveAttribute("aria-pressed", "false");
     await expect(reference).toHaveCount(0);
@@ -237,6 +247,61 @@ for (const { title, order } of [
     }
   });
 }
+
+test("Formal transport creates without optional fields and saves edits on the same pair", async ({ page }) => {
+  const fixture = await expenseBackend({ timeline: true });
+  try {
+    const from = randomUUID(), to = randomUUID();
+    await fixture.sql.query(`insert into public.itinerary_items(id,trip_id,day_index,sort_order,type,title,start_time,end_time)
+      values($1,$3,0,10,'attraction','Station QA','09:00','09:30'),
+      ($2,$3,0,20,'attraction','Museum QA','10:00','11:00')`, [from, to, fixture.trip]);
+    await fixture.syncItinerary();
+    await boot(page, fixture.db, fixture.A, { waitForBudget: false });
+    await navigation(page, "行程路線").click();
+
+    const form = page.locator(".transport-editor-inline");
+    const details = form.getByRole("button", { name: "名稱與備註", exact: true });
+    const duration = form.getByRole("textbox", { name: "交通時間", exact: true });
+    const save = form.getByRole("button", { name: "儲存", exact: true });
+    const transportRows = async () => (await fixture.sql.query(`select id,from_item_id,to_item_id,transport_category,
+      transport_duration_minutes,transport_name,transport_note from public.itinerary_items
+      where trip_id=$1 and item_type='transport'`, [fixture.trip])).rows;
+
+    await page.getByRole("button", { name: "新增交通資訊", exact: true }).first().click();
+    await expect(details).toHaveAttribute("aria-expanded", "false");
+    await save.click();
+    await expect(form).toBeVisible();
+    expect(await transportRows()).toEqual([]);
+    await duration.fill("12");
+    await save.click();
+    await expect(form).toBeHidden();
+    const [created] = await transportRows();
+    expect(created).toMatchObject({ from_item_id: from, to_item_id: to, transport_duration_minutes: 12 });
+    expect(created.transport_name || "").toBe("");
+    expect(created.transport_note || "").toBe("");
+
+    const card = page.locator(".timeline .transport-card");
+    await card.click();
+    await card.getByTitle("編輯").click();
+    await details.click();
+    await form.getByRole("textbox", { name: "交通名稱", exact: true }).fill("Local express");
+    await form.getByRole("textbox", { name: "備註", exact: true }).fill("First line\nSecond line");
+    await duration.fill("17");
+    await details.click();
+    await save.click();
+    await expect(form).toBeHidden();
+    expect(await transportRows()).toEqual([{
+      ...created, transport_duration_minutes: 17, transport_name: "Local express", transport_note: "First line\nSecond line",
+    }]);
+    await page.reload();
+    await navigation(page, "行程路線").click();
+    await expect(card).toContainText("Local express");
+    expect(page.qaErrors).toEqual([]);
+  } finally {
+    await page.close();
+    await fixture.close();
+  }
+});
 
 test("timed swap persists and the native expense follows its original destination", async ({ page }) => {
   const fixture = await expenseBackend({ timeline: true });

@@ -20,8 +20,7 @@ import {
   Files,
   Lock,
   LockOpen,
-  MapPin,
-  MessageCircleWarning,
+  MapPinPlus,
   Navigation,
   Pencil,
   Plus,
@@ -33,9 +32,12 @@ import { isLockedByAnotherUser } from "../../lib/editLocks.js";
 import { buildGoogleMapsDirectionsUrl } from "../../lib/googleMapsNavigation.js";
 import { isTransportationCard, transportPairKey } from "../../lib/timelineTransportationRoles.js";
 import { buildTransportPairState, transportPairNeedsReview } from "../../lib/timelineTransportPairs.js";
-import { timelineTypeLabels as typeLabels } from "../../lib/timelineTypeStyles.js";
-import { transportCardTitle } from "../../lib/timelineTransportCategories.js";
-import TransportCategoryIcon from "./TransportCategoryIcon.jsx";
+import { timelineTypeKey, timelineTypeLabels as typeLabels } from "../../lib/timelineTypeStyles.js";
+import TransportCardHeader, { TransportCardMarker } from "./TransportCardHeader.jsx";
+import VisitCardSummary from "./VisitCardSummary.jsx";
+import TimelineHeightTransition from "./TimelineHeightTransition.jsx";
+import AlternativePageCorner from "./AlternativePageCorner.jsx";
+import { TimelinePanelResizeHandle } from "./TimelinePanelResize.jsx";
 import { isTimedVisit } from "../../lib/timelineUntimedOrdering.js";
 import { BodyPortal } from "../FormControls.jsx";
 import { timelineCollaboratorColorKey } from "./timelinePresence.js";
@@ -55,6 +57,7 @@ function SortableTimelineEntry({ children, disabled = false, hasFlowAttachments 
     isDragging,
     listeners,
     setNodeRef,
+    setActivatorNodeRef,
     transform,
     transition,
   } = useSortable({
@@ -75,24 +78,25 @@ function SortableTimelineEntry({ children, disabled = false, hasFlowAttachments 
       ref={setNodeRef}
       style={style}
     >
-      <TimelineDragHandleContext.Provider value={disabled ? null : { attributes, listeners }}>
+      <TimelineDragHandleContext.Provider value={disabled ? null : { attributes, listeners, setActivatorNodeRef }}>
         {children}
       </TimelineDragHandleContext.Provider>
     </div>
   );
 }
 
-function TimelineDragHandle({ children, className = "" }) {
+function SortableVisitSummary(props) {
   const dragHandle = useContext(TimelineDragHandleContext);
   return (
-    <div
-      className={className}
-      data-drag-handle={dragHandle ? "true" : undefined}
-      {...(dragHandle?.attributes || {})}
-      {...(dragHandle?.listeners || {})}
-    >
-      {children}
-    </div>
+    <VisitCardSummary
+      {...props}
+      leadingProps={{
+        ref: dragHandle?.setActivatorNodeRef,
+        "data-drag-handle": dragHandle ? "true" : undefined,
+        ...dragHandle?.attributes,
+        ...dragHandle?.listeners,
+      }}
+    />
   );
 }
 
@@ -105,6 +109,21 @@ function TimelineFlowAttachment({ children }) {
     >
       {children}
     </div>
+  );
+}
+
+function TimelineTransportFlow({ category, children, paired = true, state, warning }) {
+  return (
+    <TimelineFlowAttachment>
+      <div className="timeline-transport-flow" data-unpaired={!paired || undefined}>
+        <TransportCardMarker category={category} warning={warning} />
+        <TimelineHeightTransition state={state} allowEmptyHeight observeContentResize={state !== "insert"}>
+          <div className="timeline-transport-content" data-insert={state === "insert" || undefined}>
+            {children}
+          </div>
+        </TimelineHeightTransition>
+      </div>
+    </TimelineFlowAttachment>
   );
 }
 
@@ -129,7 +148,7 @@ function ExpandedBudgetRow({ budgets = [], emptyLabel = "尚未連動預算" }) 
   return (
     <ExpandedReferenceRow icon={Wallet} label={budgets.some(budget => budget.expenseScope) ? "支出" : "預算"}>
       {budgets.length ? budgets.map(budget => (
-        <span className="pill" key={budget.id}>
+        <span className="pill timeline-budget-tag" key={budget.id}>
           {budget.title} · {formatMoney(budget.twd_amount ?? budget.amount)}
         </span>
       )) : <span className="pill muted-text">{emptyLabel}</span>}
@@ -148,7 +167,7 @@ function StayReferenceTag({ stay, onView, summary = false }) {
   );
 }
 
-import StayLinkControl from "./StayLinkControl.jsx";
+import StayLinkControl, { InlineStayPicker } from "./StayLinkControl.jsx";
 import { isScheduledStay, linkedStay } from "../../features/stays/stayReferences.js";
 
 export function ItineraryTimeline({
@@ -198,8 +217,10 @@ export function ItineraryTimeline({
   onSaveAlternative,
   onSaveItem,
   onToggleItemFixed,
+  resizeHandle,
   restoreDrafts = true,
   useEditLocks = true,
+  useDesktopCardLayout = false,
 }) {
 
   const [expandedId, setExpandedId] = useState(null);
@@ -250,9 +271,19 @@ export function ItineraryTimeline({
   }
 
   const scheduledStays = accommodations.filter(isScheduledStay);
+  const getDraftStay = id => scheduledStays.find(stay => stay.id === id);
   function renderStayControl(itemId, draft, editor) {
+    if (!onSetStay) return null;
+    if (!itemId) {
+      return <InlineStayPicker item={draft} stay={getDraftStay(draft.pending_stay_id)}
+        stays={scheduledStays} date={stayDate} disabled={!canMutateThisDay || editor.saving}
+        onSave={(_item, _previousStay, stayId) => {
+          editor.selectDraftStay(stayId);
+          return { ok: true };
+        }} />;
+    }
     const item = dayItems.find(row => row.id === itemId);
-    if (!item || !onSetStay) return null;
+    if (!item) return null;
     const stay = linkedStay(accommodations, itemId);
     async function saveLink(...args) {
       editor.setSaving(true);
@@ -298,6 +329,8 @@ export function ItineraryTimeline({
     renderVisitEditorForm,
   } = useTimelineEditor({
     renderStayControl,
+    onSetStay,
+    getDraftStay,
     getLinkedStay: id => linkedStay(scheduledStays, id),
     onStartMapSearchReplace,
     alternativeErrorByItem,
@@ -434,6 +467,7 @@ export function ItineraryTimeline({
       return;
     }
     setAlternativeFaceByItem((current) => ({ ...current, [item.id]: false }));
+    return true;
   }
 
   async function deleteAlternative(itemId, alternativeId) {
@@ -571,13 +605,58 @@ export function ItineraryTimeline({
     );
   }
 
-  function renderTransportCard(item, lockedByOther, options = {}) {
+  function isEditingTransport(item) {
+    return isOpen && isTransportEditor && editingId === item.id;
+  }
+
+  function transportCardState(item) {
+    if (isEditingTransport(item)) return "editing";
+    return expandedId === item.id ? "expanded" : "collapsed";
+  }
+
+  function renderTransportCard(item, lockedByOther, options) {
+    if (useDesktopCardLayout) return renderDesktopTransportFlow(item, lockedByOther, options, false);
+    return <TimelineHeightTransition state={transportCardState(item)}>
+      {renderTransportCardContent(item, lockedByOther, options)}
+    </TimelineHeightTransition>;
+  }
+
+  function renderDesktopTransportFlow(item, lockedByOther, options, paired = true) {
+    const state = transportCardState(item);
+    return (
+      <TimelineTransportFlow
+        category={state === "editing" ? form.transport_category : item.transport_category}
+        state={state} paired={paired}
+        warning={state !== "editing" && Boolean(options?.warningType)}
+      >
+        {renderTransportCardContent(item, lockedByOther, options)}
+      </TimelineTransportFlow>
+    );
+  }
+
+  function renderTransportCardContent(item, lockedByOther, options = {}) {
     const { warningType = "" } = options;
     const isInvalidWarning = warningType === "invalid";
     const isGeneralWarning = warningType === "general";
     const hasWarning = Boolean(warningType);
     const warningClass = isInvalidWarning ? "invalid" : isGeneralWarning ? "general" : warningType;
     const expanded = expandedId === item.id;
+    if (isEditingTransport(item)) {
+      return renderTransportEditorForm(useDesktopCardLayout);
+    }
+    const warningConfirmation = expanded && isGeneralWarning ? (
+          <button
+            className="mini-button transport-warning-confirm"
+            disabled={!canMutateThisDay || lockedByOther}
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              onConfirmTransportWarning?.(item.id);
+            }}
+          >
+            確認
+          </button>
+    ) : null;
     const budgets = budgetsByItem[item.id] || [];
     const category = item.transport_category || defaultTransportCategory;
     const note = item.transport_note || item.transportation_note || item.description || item.note;
@@ -597,24 +676,18 @@ export function ItineraryTimeline({
           hasWarning ? ` warning ${warningClass}-warning` : ""
         }${remoteSelection ? " timeline-item-remote-selected" : ""}`}
         data-remote-selection-label={remoteSelection?.userName || undefined}
+        tabIndex={0}
+        onKeyDown={(event) => {
+          if (event.target !== event.currentTarget || !["Enter", " "].includes(event.key)) return;
+          event.preventDefault();
+          focusOrToggleTimelineCard(item);
+        }}
         style={remoteSelectionStyle}
         onClick={() => {
           focusOrToggleTimelineCard(item);
         }}
       >
-        <span className="transport-card-icon" aria-hidden="true">
-          <span className="transport-icon" aria-hidden="true">
-            <TransportCategoryIcon category={category} />
-          </span>
-        </span>
-        <div className="transport-card-main">
-          <strong>{transportCardTitle(item)}</strong>
-          {hasWarning ? (
-            <span className="transport-warning-badge" aria-label="交通資訊需確認">
-              <MessageCircleWarning aria-hidden="true" />
-            </span>
-          ) : null}
-        </div>
+        <TransportCardHeader item={item} warning={hasWarning} useIconWarning={useDesktopCardLayout} showMarker={!useDesktopCardLayout} />
         <div className="transport-card-nav">
           {renderTransportNavigationControl(navigationUrl)}
         </div>
@@ -626,28 +699,17 @@ export function ItineraryTimeline({
               </p>
             ) : null}
             {isGeneralWarning ? (
-              <p className="transport-warning-detail">
+              <div className="transport-warning-detail">
                 {`${transportPairLabel(item)} 的行程時間或目的地已變更，請確認交通資訊。`}
-              </p>
+                {useDesktopCardLayout && warningConfirmation}
+              </div>
             ) : null}
             <div className="transport-card-details">
               <p className="transport-note-detail">{note || "尚未填寫"}</p>
               <ExpandedBudgetRow budgets={budgets} emptyLabel="尚未連結預算" />
             </div>
             <div className="transport-card-actions">
-              {isGeneralWarning ? (
-                <button
-                  className="mini-button"
-                  disabled={!canMutateThisDay || lockedByOther}
-                  type="button"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    onConfirmTransportWarning?.(item.id);
-                  }}
-                >
-                  確認
-                </button>
-              ) : null}
+              {!useDesktopCardLayout && warningConfirmation}
               {renderTransportNavigationControl(navigationUrl)}
               <button
                 className="mini-button"
@@ -681,9 +743,11 @@ export function ItineraryTimeline({
   }
 
   function focusOrToggleTimelineCard(item) {
-    setExpandedId((current) =>
-      focusedItemId === item.id ? (current === item.id ? null : item.id) : null,
-    );
+    if (isTransportationCard(item) || focusedItemId === item.id) {
+      setExpandedId((current) => (current === item.id ? null : item.id));
+    } else {
+      setExpandedId(null);
+    }
     onFocusItem(item.id);
     if (typeof onPublishCardSelection === "function") onPublishCardSelection(item);
   }
@@ -715,7 +779,13 @@ export function ItineraryTimeline({
       ? typeLabels[item.type] || typeLabels.attraction
       : typeLabels[alternative?.type] || typeLabels.attraction;
     const relatedDestination = isAlternativeFace ? visitDestination(item) : alternativeDestination(alternative);
-    const alternativeFlipButton = !isEffectiveFixedVisit(item) ? (
+    const alternativeFlipButton = isEffectiveFixedVisit(item) ? null : useDesktopCardLayout ? (
+      <AlternativePageCorner
+        available={Boolean(alternative)}
+        disabled={!alternative || !canMutateThisDay}
+        onFlip={() => flipAlternativeFace(item, alternative)}
+      />
+    ) : (
       <button
         className="alternative-flip-button"
         disabled={!alternative || !canMutateThisDay}
@@ -729,7 +799,7 @@ export function ItineraryTimeline({
       >
         <Repeat2 aria-hidden="true" />
       </button>
-    ) : null;
+    );
     return (
       <>
         {alternativeError ? (
@@ -871,6 +941,7 @@ export function ItineraryTimeline({
       sensors={dndSensors}
     >
     <div className="timeline-day-column active" data-day-index={activeDay} ref={activeDayColumnRef} style={{ order: activeDay }}>
+      <TimelinePanelResizeHandle handle={resizeHandle} />
       <div className="panel-heading timeline-column-header">
         <div className="timeline-column-title">
           <p className="eyebrow">{dayTitle || headingEyebrow}</p>
@@ -880,15 +951,14 @@ export function ItineraryTimeline({
           className="icon-button timeline-add-button"
           disabled={!canMutateThisDay}
           type="button"
-          title="新增行程"
-          aria-label="新增行程"
           onClick={onStartMapAddLocation || (() => void openNewItem())}
         >
-          <Plus aria-hidden="true" />
-          <MapPin aria-hidden="true" />
+          <MapPinPlus aria-hidden="true" />
+          <span>新增行程</span>
         </button>
       </div>
 
+      <div className="timeline-card-scroll">
       {fixedNotice ? (
         <div className="notice inline-error" role="alert">
           <span>{fixedNotice}</span>
@@ -914,16 +984,20 @@ export function ItineraryTimeline({
         <div className="transport-warning-stack" aria-label="需確認交通資訊">
           {invalidTransportItems.map((item) => (
             <div className="timeline-flow-entry" key={item.id}>
-              {isOpen && isTransportEditor && editingId === item.id
-                ? renderTransportEditorForm()
-                : renderTransportCard(item, useEditLocks && isLockedByAnotherUser(item, currentUserId), { warningType: "invalid" })}
+              {renderTransportCard(item, useEditLocks && isLockedByAnotherUser(item, currentUserId), { warningType: "invalid" })}
             </div>
           ))}
           <div className="transport-warning-divider" aria-hidden="true" />
         </div>
       ) : null}
 
-      {isOpen && isTransportEditor && !editingId && !insertionPair ? renderTransportEditorForm() : null}
+      {isOpen && isTransportEditor && !editingId && !insertionPair ? (
+        useDesktopCardLayout ? (
+          <TimelineTransportFlow category={form.transport_category} state="editing" paired={false}>
+            {renderTransportEditorForm(true)}
+          </TimelineTransportFlow>
+        ) : renderTransportEditorForm()
+      ) : null}
 
       <SortableContext items={visitItemIds} strategy={verticalListSortingStrategy}>
       <div
@@ -955,26 +1029,10 @@ export function ItineraryTimeline({
                     location: alternative.location_name || "",
                     note: alternative.description || "",
                     description: alternative.description || "",
-                    transportation_note: alternative.transportation_note || "",
                 }
                 : item;
             const destination = visitDestination(displayItem);
-            const secondaryText = displayItem.note || displayItem.description || displayItem.transportation_note;
-            const linkedBudgetTotal = (budgetsByItem[item.id] || []).reduce(
-              (sum, budget) => sum + Number(budget.twd_amount ?? budget.amount ?? 0),
-              0,
-            );
-            const displayCost = (budgetsByItem[item.id] || []).length ? linkedBudgetTotal : Number(displayItem.cost || 0);
-            const itemMeta = (
-              <div className="item-meta">
-                <span className="pill" style={{ background: `${typeColors[displayItem.type]}22`, color: typeColors[displayItem.type] }}>
-                  {typeLabels[displayItem.type]}
-                </span>
-                {displayCost > 0 && <span className="pill">{formatMoney(displayCost)}</span>}
-                {alternative && <span className="pill">備案</span>}
-                {stay && <StayReferenceTag stay={stay} onView={onViewStay} summary />}
-              </div>
-            );
+            const visitNote = displayItem.description || displayItem.note || "";
             const nextItem = visitItems[index + 1];
             const isTimedPair = isTimedVisit(item) && isTimedVisit(nextItem);
             const pairKey = isTimedPair ? transportPairKey(item.id, nextItem.id) : "";
@@ -1001,7 +1059,9 @@ export function ItineraryTimeline({
                 }
               : undefined;
             const hasAttachedTransportFlow =
-              !isAddingTransportHere && Boolean(transportItem);
+              Boolean(transportItem) || (useDesktopCardLayout && isAddingTransportHere);
+            const transportLockedByOther = transportItem && useEditLocks && isLockedByAnotherUser(transportItem, currentUserId);
+            const transportInsert = isTimedPair && !transportItem && !isAddingTransportHere ? renderTransportInsert(item, nextItem) : null;
             return (
             <Fragment key={item.id}>
             {cross.renderGap(activeDay, item.id)}
@@ -1009,8 +1069,9 @@ export function ItineraryTimeline({
             {foreignDragOverItemId === item.id && foreignDragPlacement === "before" ? (
               <div className="timeline-remote-insertion-line" aria-hidden="true" style={foreignDragStyle} />
             ) : null}
+            <TimelineHeightTransition state={isEditingVisitHere ? "editing" : isExpanded ? "expanded" : "collapsed"}>
             {isEditingVisitHere ? (
-              renderVisitEditorForm()
+              renderVisitEditorForm({ desktop: useDesktopCardLayout, sequence: index + 1 })
             ) : (
             <article
               className={`timeline-item${focusedItemId === item.id ? " focused" : ""}${isExpanded ? " expanded" : ""}${
@@ -1024,38 +1085,37 @@ export function ItineraryTimeline({
               data-remote-selection-label={remoteSelection?.userName || undefined}
               data-timeline-item-id={item.id}
               data-timing={isTimedVisit(item) ? "timed" : "untimed"}
+              data-visit-category={timelineTypeKey(displayItem.type)}
               style={isForeignDragSource ? foreignDragStyle : remoteSelectionStyle}
               title={hasBlockingTimelineEditor ? "請先儲存或放棄目前編輯，再重排行程" : undefined}
+              tabIndex={0}
+              onKeyDown={(event) => {
+                if (event.target !== event.currentTarget || !["Enter", " "].includes(event.key)) return;
+                event.preventDefault();
+                event.currentTarget.click();
+              }}
               onClick={() => {
                 if (isPickingMapPoint) return;
                 focusOrToggleTimelineCard(item);
               }}
             >
-              <span className="destination-sequence-badge">{index + 1}</span>
-              <TimelineDragHandle className="time-block">
-                <span>{isTimedVisit(item) ? formatTimeDisplay(item.start_time) : "--:--"}</span>
-                <span className="time-connector" aria-hidden="true" />
-                <span>{isTimedVisit(item) ? formatTimeDisplay(item.end_time) : ""}</span>
-              </TimelineDragHandle>
-              <div className="item-main">
-                <h4>{stay ? <button type="button" className="timeline-linked-title" aria-expanded={isExpanded}
-                  onClick={event => {
-                    event.stopPropagation();
-                    if (isPickingMapPoint) return;
-                    setExpandedId(isExpanded ? null : item.id);
-                    onFocusItem(item.id);
-                    onPublishCardSelection?.(item);
-                  }}>{destination}</button> : destination}</h4>
-                {secondaryText ? (
-                  <p className="item-summary">{secondaryText}</p>
-                ) : (
-                  <p className="item-summary item-summary-placeholder" aria-hidden="true">
-                    &nbsp;
-                  </p>
-                )}
-                {!stay && itemMeta}
-              </div>
-              {(!stay || isExpanded) && <div className="item-actions">
+              <SortableVisitSummary
+                item={displayItem}
+                sequence={index + 1}
+                desktop={useDesktopCardLayout}
+                budgets={budgetsByItem[item.id]}
+                hasAlternative={Boolean(alternative)}
+                stayTag={stay && <StayReferenceTag stay={stay} onView={onViewStay} summary />}
+                title={stay ? <button type="button" className="timeline-linked-title" aria-expanded={isExpanded}
+                    onClick={event => {
+                      event.stopPropagation();
+                      if (isPickingMapPoint) return;
+                      setExpandedId(isExpanded ? null : item.id);
+                      onFocusItem(item.id);
+                      onPublishCardSelection?.(item);
+                    }}>{destination}</button> : destination}
+              />
+              <div className="item-actions">
                 {isTimedVisit(item) && (!isAlternativeFace || isItemFixed) ? (
                   <button
                     className="mini-button lock-button"
@@ -1116,16 +1176,11 @@ export function ItineraryTimeline({
                     <Trash2 aria-hidden="true" />
                   </button>
                 ) : null}
-              </div>}
-              {stay && itemMeta}
+              </div>
               {isExpanded ? (
                 <div className="item-expanded-content">
                   <div className="item-details">
-                    {displayItem.description || displayItem.note ? (
-                      <p className="item-detail-note">{displayItem.description || displayItem.note}</p>
-                    ) : null}
-                    {displayItem.address ? <p>地址：{displayItem.address}</p> : null}
-                    {displayItem.transportation_note ? <p>交通：{displayItem.transportation_note}</p> : null}
+                    {visitNote ? <p className="item-detail-note">{visitNote}</p> : null}
                     <ExpandedBudgetRow budgets={budgetsByItem[item.id] || []} />
                     {stay && <ExpandedReferenceRow icon={Bed} label="住宿">
                       <StayReferenceTag stay={stay} onView={onViewStay} />
@@ -1142,12 +1197,19 @@ export function ItineraryTimeline({
               ) : null}
             </article>
             )}
-            {!isAddingTransportHere && isTimedPair && !transportItem ? renderTransportInsert(item, nextItem) : null}
-            {!isAddingTransportHere && transportItem ? (
+            </TimelineHeightTransition>
+            {useDesktopCardLayout ? (
+              transportItem && !isAddingTransportHere
+                ? renderDesktopTransportFlow(transportItem, transportLockedByOther, { warningType: transportWarningType })
+                : (isAddingTransportHere || transportInsert) && (
+                  <TimelineTransportFlow category={form.transport_category} state={isAddingTransportHere ? "editing" : "insert"}>
+                    {isAddingTransportHere ? renderTransportEditorForm(true) : transportInsert}
+                  </TimelineTransportFlow>
+                )
+            ) : transportInsert}
+            {!useDesktopCardLayout && !isAddingTransportHere && transportItem ? (
               <TimelineFlowAttachment>
-                {isOpen && isTransportEditor && editingId === transportItem.id
-                  ? renderTransportEditorForm()
-                  : renderTransportCard(transportItem, useEditLocks && isLockedByAnotherUser(transportItem, currentUserId), {
+                {renderTransportCard(transportItem, transportLockedByOther, {
                       warningType: transportWarningType,
                     })}
               </TimelineFlowAttachment>
@@ -1156,7 +1218,7 @@ export function ItineraryTimeline({
               <div className="timeline-remote-insertion-line" aria-hidden="true" style={foreignDragStyle} />
             ) : null}
             </SortableTimelineEntry>
-            {isAddingTransportHere ? renderTransportEditorForm() : null}
+            {!useDesktopCardLayout && isAddingTransportHere ? renderTransportEditorForm() : null}
             </Fragment>
             );
           })
@@ -1188,9 +1250,9 @@ export function ItineraryTimeline({
             </div>
             <div className="item-main">
               <h4>{visitDestination(activeDragItem)}</h4>
-              {activeDragItem.note || activeDragItem.description || activeDragItem.transportation_note ? (
+              {activeDragItem.description || activeDragItem.note ? (
                 <p className="item-summary">
-                  {activeDragItem.note || activeDragItem.description || activeDragItem.transportation_note}
+                  {activeDragItem.description || activeDragItem.note}
                 </p>
               ) : (
                 <p className="item-summary item-summary-placeholder" aria-hidden="true">
@@ -1211,9 +1273,12 @@ export function ItineraryTimeline({
       </DragOverlay></OverlayHost>
       {isOpen && !isTransportEditor && !editingId ? (
         <div className="timeline-add-editor-anchor" data-timeline-add-editor="true" ref={newVisitEditorRef}>
-          {renderVisitEditorForm()}
+          <TimelineHeightTransition state="editing">
+            {renderVisitEditorForm({ desktop: useDesktopCardLayout })}
+          </TimelineHeightTransition>
         </div>
       ) : null}
+      </div>
     </div>
     <PreviewDragContext.Provider value={{ canDrag: cross.canDrag, renderGap: cross.renderGap }}>
       {children}

@@ -17,8 +17,6 @@ import { LuggagePanel } from "../components/luggage/LuggagePanel.jsx";
 import { createDemoLuggageItems, createDemoSharedLuggageItems } from "./luggageFixtures.js";
 import { budgetStage } from "../lib/budgetFinance.js";
 import {
-  ChevronLeft,
-  ChevronRight,
   LogIn,
   Map as MapIcon,
   PanelLeftClose,
@@ -31,6 +29,7 @@ import MembersInviteDialog from "../components/members/MembersInviteDialog.jsx";
 import SidebarTripSection from "../components/sidebar/SidebarTripSection.jsx";
 import DayTabs from "../components/timeline/DayTabs.jsx";
 import MultiDayTimelineColumns from "../components/timeline/MultiDayTimelineColumns.jsx";
+import useTimelineMapPointPicker from "../components/timeline/useTimelineMapPointPicker.js";
 import { SavedContext, useSavedPlaces } from "../features/savedPlaces/useSavedPlaces.js";
 import { SavedBoard, SavedToggle } from "../features/savedPlaces/SavedBoard.jsx";
 import KyotoMap from "./KyotoMap.jsx";
@@ -38,6 +37,7 @@ import { nextUntimedAppendOrder, sortScheduleItems } from "../lib/timelineUntime
 import { desktopNavItems, desktopNavIcons } from "../app/navigation.js";
 import { tripTodayIndex } from "../components/trip/tripDetails.js";
 import { useDayBoardNavigation, useTimelineMapTransition } from "../components/timeline/timelineNavigation.js";
+import { TimelinePanelResizeHandle, useTimelinePanelResize } from "../components/timeline/TimelinePanelResize.jsx";
 import { buildTripDateChangePreview, syncTimelineItemDatesForTripStart, timelineItemIdsRemovedByShortening } from "../components/trip/tripDateChange.js";
 import {
   demoId,
@@ -54,6 +54,7 @@ import { createDemoTimelineCommands } from "./timelineCommands.js";
 import { useDemoLuggage } from "./useDemoLuggage.js";
 
 export function DemoApp({ initialSection }) {
+  const [showDayBoardExamples] = useState(() => new URLSearchParams(window.location.search).has("dayBoardPreview"));
   const { ask: askDemo, dialog: demoDialog } = useSiteDialog();
   const [activeSection, setActiveSection] = useState(initialSection || "timeline");
   const [activeDay, setActiveDay] = useState(0);
@@ -64,7 +65,14 @@ export function DemoApp({ initialSection }) {
   const isDemoSidebarCollapsed = sidebarCollapsed || Boolean(closeLibrary);
   const [isDemoSidebarTripMenuOpen, setIsDemoSidebarTripMenuOpen] = useState(false);
   const [timelineItems, setTimelineItems] = useState(() => createDemoTimelineItems());
-  const [timelineAlternatives, setTimelineAlternatives] = useState([]);
+  const [timelineAlternatives, setTimelineAlternatives] = useState(() => showDayBoardExamples ? [{
+    id: "demo-yasaka-alternative",
+    itinerary_item_id: "b8a9924a-1337-4b3f-8089-1d9b035f363f",
+    title: "祇園花見小路",
+    location_name: "祇園花見小路",
+    description: "沿花見小路散步，晚餐在祇園附近。",
+    type: "attraction",
+  }] : []);
   const demoExpenseItems = useRef(timelineItems); demoExpenseItems.current = timelineItems;
   const demoStayRecords = useRef({});
   const hasStayLink = (tripId, expenseId) => demoStayRecords.current[tripId]?.accommodations.some(stay =>
@@ -174,18 +182,22 @@ export function DemoApp({ initialSection }) {
     }
   }
   const [focusedItemId, setFocusedItemId] = useState(null);
-  const { isMapClosing, isRouteCollapsed, isRouteLayoutCollapsed, toggleRouteMap } = useTimelineMapTransition();
-  const [demoPoint, setDemoPoint] = useState(null);
-  useEffect(() => setDemoPoint(null), [activeDay, demoActiveTrip.id, activeSection]);
-  const demoMapPointPicker = {
-    canPickMapPoint: false,
-    isPickingMapPoint: false,
-    mapPointPickFeedback: "",
-    pickedMapPoint: demoPoint,
-    onCancelMapPointPick: null,
-    onPickMapPoint: null,
-    onStartMapPointPick: null,
-  };
+  const { sidePanelsRef, isMapOpening, isRouteCollapsed, isRouteLayoutCollapsed, openRouteMap, toggleRouteMap } = useTimelineMapTransition(showDayBoardExamples);
+  const panelResize = useTimelinePanelResize(isRouteLayoutCollapsed, demoActiveTrip.id);
+  const { mapPointPicker, toggleRouteMapWithAddLocationCleanup } = useTimelineMapPointPicker({
+    activeDay,
+    activeTripId: demoActiveTrip.id,
+    activeSection,
+    canEdit: true,
+    canAddLocationOnMap: true,
+    isMapOpening,
+    isRouteCollapsed,
+    isRouteLayoutCollapsed,
+    openRouteMap,
+    revealMapPanel: panelResize.revealMapPanel,
+    sidePanelsRef,
+    toggleRouteMap,
+  });
   const days = useMemo(() => tripDays(demoActiveTrip), [demoActiveTrip]);
   useEffect(() => {
     setIsDemoSidebarTripMenuOpen(false);
@@ -498,9 +510,10 @@ export function DemoApp({ initialSection }) {
         </div> : null}
         {activeSection === "timeline" ? (
           <>
-            <div className={`timeline-top-row${isRouteLayoutCollapsed ? " route-collapsed" : ""}`}>
+            <div className={`timeline-top-row${isRouteLayoutCollapsed ? " route-collapsed" : ""}`} style={panelResize.style} data-panel-hidden={panelResize.panelHidden || undefined}>
               <DayTabs
                 activeDay={activeDay}
+                boardRef={isRouteLayoutCollapsed ? dayBoardNavigation.boardRef : undefined}
                 dayPrefix="第"
                 daySuffix="天"
                 days={days}
@@ -513,7 +526,7 @@ export function DemoApp({ initialSection }) {
                 type="button"
                 title={isRouteCollapsed ? "顯示地圖" : "隱藏地圖"}
                 aria-label={isRouteCollapsed ? "顯示地圖" : "隱藏地圖"}
-                onClick={toggleRouteMap}
+                onClick={toggleRouteMapWithAddLocationCleanup}
               >
                 {isRouteCollapsed ? (
                   <MapIcon size={18} strokeWidth={2.2} aria-hidden="true" />
@@ -525,24 +538,14 @@ export function DemoApp({ initialSection }) {
             <SavedContext.Provider value={{
               ...saved,
               DemoMap: KyotoMap,
-              addCandidate: point => setDemoPoint({
-                ...point, googleMapsUri: point.mapUrl, pickedAt: Date.now(), source: "places-details",
-              }),
             }}>
-            <div className={`content-grid timeline-workbench${isRouteLayoutCollapsed ? " route-collapsed" : ""}`}>
-              {isRouteLayoutCollapsed ? (
-                <button
-                  className="board-scroll-button left"
-                  disabled={!dayBoardNavigation.scrollState.left}
-                  type="button"
-                  aria-label="前一天"
-                  onClick={() => dayBoardNavigation.scrollByDirection(-1)}
-                >
-                  <ChevronLeft aria-hidden="true" />
-                </button>
-              ) : null}
-              <section className="panel itinerary-panel" ref={dayBoardNavigation.boardRef}>
+            <div className={`content-grid timeline-workbench${isRouteLayoutCollapsed ? " route-collapsed" : ""}`} style={panelResize.style}>
+              {!isRouteLayoutCollapsed && <TimelinePanelResizeHandle handle={panelResize.handle} map />}
+
+              <section id="demo-itinerary-board" className="panel itinerary-panel" ref={dayBoardNavigation.boardRef}>
                 <ItineraryTimeline
+                  useDesktopCardLayout={Boolean(panelResize.style)}
+                  resizeHandle={isRouteLayoutCollapsed ? panelResize.handle : null}
                   accommodations={accommodations} onViewStay={viewStay} onSetStay={setDemoStayLink}
                   stayDate={days[activeDay] && dateToInputValue(days[activeDay])} jumpToCard={jumpToCard}
                   activeDay={activeDay}
@@ -559,7 +562,8 @@ export function DemoApp({ initialSection }) {
                   dayTitle={`DAY ${activeDay + 1}`}
                   disableDraftAutosave
                   focusedItemId={focusedItemId}
-                  {...demoMapPointPicker}
+                  {...mapPointPicker}
+                  canPickMapPoint={false}
                   headingEyebrow="行程"
                   members={demoMembers}
                   onApplyAlternative={applyTimelineAlternative}
@@ -577,6 +581,8 @@ export function DemoApp({ initialSection }) {
                 >
                 {isRouteLayoutCollapsed ? (
                   <MultiDayTimelineColumns
+                    desktop={Boolean(panelResize.style)}
+                    accommodations={accommodations}
                     activeDay={activeDay}
                     alternativesByItem={alternativesByItem}
                     budgetsByItem={budgetsByItem}
@@ -588,23 +594,13 @@ export function DemoApp({ initialSection }) {
               ) : null}
                 </ItineraryTimeline>
               </section>
-              {isRouteLayoutCollapsed ? (
-                <button
-                  className="board-scroll-button right"
-                  disabled={!dayBoardNavigation.scrollState.right}
-                  type="button"
-                  aria-label="後一天"
-                  onClick={() => dayBoardNavigation.scrollByDirection(1)}
-                >
-                  <ChevronRight aria-hidden="true" />
-                </button>
-              ) : null}
-              {isRouteLayoutCollapsed ? null : (
-                <aside className={`side-panels${isMapClosing ? " is-closing" : ""}`}>
+              {isRouteCollapsed ? null : (
+                <aside className="side-panels" ref={sidePanelsRef}>
                   <RoutePanel
                     dayItems={dayItems}
                     focusedItemId={focusedItemId}
-                    {...demoMapPointPicker}
+                    {...mapPointPicker}
+                    fullMapAdd={{ enabled: panelResize.panelHidden, onClick: mapPointPicker.onStartMapAddLocation }}
                     headingEyebrow="路線"
                     mode="demo"
                     viewportKey={`demo-day:${activeDay}`}

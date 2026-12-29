@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { timelineCardSelectionColor } from "../../lib/collaboratorColors.js";
+import { useDayBoardTabRange } from "./useDayBoardTabRange.js";
 
 function formatDayTabDate(date) {
   return new Intl.DateTimeFormat("zh-TW", {
@@ -8,12 +9,14 @@ function formatDayTabDate(date) {
   }).format(date);
 }
 
-export default function DayTabs({ activeDay, days, layoutMode = "expanded", onActiveDay, dayTabPresenceByDay = new Map() }) {
+export default function DayTabs({ activeDay, days, layoutMode = "expanded", onActiveDay, dayTabPresenceByDay = new Map(), boardRef }) {
   const dragStateRef = useRef({ isDragging: false, startX: 0, scrollLeft: 0, moved: false, lastX: 0, lastTime: 0, velocity: 0 });
   const momentumFrameRef = useRef(null);
   const navRef = useRef(null);
   const suppressClickRef = useRef(false);
   const [tabScrollState, setTabScrollState] = useState({ left: false, right: false });
+  const boardNavigation = useDayBoardTabRange(boardRef, navRef, days, onActiveDay);
+  const range = boardRef ? boardNavigation.range : null;
 
   function updateTabScrollState() {
     const nav = navRef.current;
@@ -143,18 +146,44 @@ export default function DayTabs({ activeDay, days, layoutMode = "expanded", onAc
         </button>
       ) : null}
       <nav
-      className="day-tabs"
+      className={range ? "day-tabs has-board-range" : "day-tabs"}
       ref={navRef}
       aria-label="日期切換"
-      onPointerDown={startDrag}
-      onPointerMove={dragTabs}
-      onPointerUp={endDrag}
-      onPointerCancel={endDrag}
+      title={range ? "點擊日期籤切換，左右拖曳瀏覽" : undefined}
+      onPointerDown={range ? boardNavigation.pointerDown : startDrag}
+      onPointerMove={range ? boardNavigation.pointerMove : dragTabs}
+      onPointerUp={range ? boardNavigation.pointerUp : endDrag}
+      onPointerCancel={range ? boardNavigation.endPointer : endDrag}
+      onLostPointerCapture={range ? event => {
+        if (event.target === event.currentTarget) boardNavigation.endPointer(event);
+      } : undefined}
+      onClickCapture={range ? boardNavigation.clickCapture : undefined}
       onScroll={updateTabScrollState}
       onPointerLeave={(event) => {
+        if (range) {
+          if (!event.currentTarget.hasPointerCapture(event.pointerId)) boardNavigation.endPointer(event);
+          return;
+        }
         if (dragStateRef.current.isDragging) endDrag(event);
       }}
     >
+      {range ? (
+        <div className="day-tabs-board-track" style={{ left: range.left, width: range.width }}>
+          <div
+            className="day-tabs-board-range"
+            role="scrollbar"
+            tabIndex={0}
+            aria-label="左右瀏覽多日行程"
+            aria-controls={boardRef.current?.id}
+            aria-orientation="horizontal"
+            aria-valuenow={Math.round(range.progress * 100)}
+            style={{ width: `${range.visibleRatio * 100}%`, left: `${range.progress * (1 - range.visibleRatio) * 100}%` }}
+            onKeyDown={boardNavigation.scrollWithKeyboard}
+          >
+            <span className="day-tabs-board-grip" aria-hidden="true" />
+          </div>
+        </div>
+      ) : null}
       {days.map((date, index) => {
         const presences = dayTabPresenceByDay.get(index) || [];
         const firstPresence = presences[0] || null;
@@ -165,7 +194,8 @@ export default function DayTabs({ activeDay, days, layoutMode = "expanded", onAc
             key={date.toISOString()}
             style={firstPresence ? { "--trip-presence-color": timelineCardSelectionColor(firstPresence.colorKey) } : undefined}
             type="button"
-            onClick={() => selectDay(index)}
+            aria-current={range && index === activeDay ? "date" : undefined}
+            onClick={() => range ? onActiveDay(index) : selectDay(index)}
           >
           <span className="day-tab-index">DAY {index + 1}</span>
           <span className="day-tab-separator" aria-hidden="true">

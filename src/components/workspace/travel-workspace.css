@@ -1,5 +1,5 @@
 @media (min-width: 1101px) {
-  .panel.travel-workspace { display: block; padding: 28px 30px 36px; background: #fcfbf7; border: 0; box-shadow: none; color: #2d312f; min-width: 0; }
+  .panel.travel-workspace { display: block; padding: 28px 30px 36px; background: var(--color-bg); border: 0; box-shadow: none; color: #2d312f; min-width: 0; }
   .travel-workspace .travel-workspace-heading { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 25px; }
   .panel.travel-workspace .travel-workspace-heading h3 { margin: 0; font-size: 25px; font-weight: 650; letter-spacing: -.6px; }
   .travel-workspace-heading p { margin: 7px 0 0; color: #68706b; font-size: 13px; line-height: 1.7; }

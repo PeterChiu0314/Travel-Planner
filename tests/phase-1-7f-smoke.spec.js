@@ -68,8 +68,17 @@ async function setTimelineTime(form, name, value) {
   await field.getByRole("option", { name: value, exact: true }).click();
 }
 
-async function openDemoNewVisitForm(page, title, startTime, endTime) {
+async function addDemoVisitFromMap(page) {
   await page.locator(".timeline-add-button").click();
+  const search = page.getByRole("textbox", { name: "搜尋地點或貼上 Google Maps 連結" });
+  await expect(search).toBeFocused();
+  await search.fill("https://www.google.com/maps?q=35.01,135.75");
+  await search.press("Enter");
+  await page.getByRole("button", { name: "加入行程", exact: true }).click();
+}
+
+async function openDemoNewVisitForm(page, title, startTime, endTime) {
+  await addDemoVisitFromMap(page);
   const form = page.locator(".timeline-day-column.active .item-form:not(.transport-editor-form)");
   await expect(form.locator(".form-mode-label")).toHaveText("新增行程");
   await form.locator('input[name="location_name"]').fill(title);
@@ -290,7 +299,7 @@ test("Phase 5.8 transport insertion stays centered and triggers from adjacent ca
   });
   expect(upperEdgeTarget).not.toBeNull();
   await page.mouse.move(upperEdgeTarget.x, upperEdgeTarget.y);
-  await expect.poll(async () => (await zone.boundingBox())?.height ?? 0).toBeGreaterThan(20);
+  await expect.poll(async () => (await zone.boundingBox())?.height ?? 0).toBeCloseTo(22, 0);
 
   const expandedMetrics = await zone.evaluate((element) => {
     const entry = element.closest(".timeline-sortable-entry");
@@ -357,7 +366,7 @@ test("Phase 5.8 transport insertion stays centered and triggers from adjacent ca
   });
   expect(lowerEdgeTarget).not.toBeNull();
   await page.mouse.move(lowerEdgeTarget.x, lowerEdgeTarget.y);
-  await expect.poll(async () => (await zone.boundingBox())?.height ?? 0).toBeGreaterThan(20);
+  await expect.poll(async () => (await zone.boundingBox())?.height ?? 0).toBeCloseTo(22, 0);
 });
 
 test("app shell loads without crashing", async ({ page }) => {
@@ -629,7 +638,7 @@ test("Phase 5.9 new visit editor uses the same transparent card controls as the 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/demo/timeline");
 
-  await page.locator(".timeline-add-button").click();
+  await addDemoVisitFromMap(page);
   const form = page.locator(".timeline-day-column.active .timeline-add-editor-anchor .item-form");
   await expect(form.locator(".form-mode-label")).toHaveText("新增行程");
   await expect(form.locator(".outlined-field > legend")).toHaveText(["類型", "目的地", "開始", "結束", "停留時間"]);
@@ -722,7 +731,7 @@ test("demo trip switch resets an out-of-range selected day board", async ({ page
   await expect(page).toHaveURL("/");
 });
 
-test("Phase 5.8 Timeline cards stage focus before expansion and reset across markers and days", async ({ page }) => {
+test("Phase 5.8 Timeline visits focus first and transport cards expand immediately", async ({ page }) => {
   const failures = collectConsoleFailures(page);
   const supabaseRequests = collectSupabaseRequests(page);
 
@@ -741,7 +750,7 @@ test("Phase 5.8 Timeline cards stage focus before expansion and reset across mar
   const markers = page.locator(".static-map-marker");
   expect(await markers.count()).toBeGreaterThan(1);
   const marker = markers.nth(1);
-  const markerLabel = await marker.locator(".static-map-marker-label").innerText();
+  const markerLabel = await marker.getAttribute("aria-label");
   await marker.evaluate((button) => button.click());
   await expect(marker).toHaveClass(/\bfocused\b/);
   await expect(firstVisit).not.toHaveClass(/focused/);
@@ -752,13 +761,19 @@ test("Phase 5.8 Timeline cards stage focus before expansion and reset across mar
   await expect(page.locator(".timeline-day-column.active .timeline-item.expanded")).toHaveCount(0);
 
   const firstTransport = page.locator(".timeline-day-column.active .transport-card").first();
-  await firstTransport.click();
+  const transportLabel = firstTransport.locator(".transport-label");
+  await transportLabel.click();
+  await expect(firstTransport).toHaveClass(/focused/);
+  await expect(firstTransport).toHaveClass(/expanded/);
+
+  await transportLabel.click();
   await expect(firstTransport).toHaveClass(/focused/);
   await expect(firstTransport).not.toHaveClass(/expanded/);
 
-  await firstTransport.click();
-  await expect(firstTransport).toHaveClass(/focused/);
+  await firstTransport.press("Enter");
   await expect(firstTransport).toHaveClass(/expanded/);
+  await firstTransport.press("Space");
+  await expect(firstTransport).not.toHaveClass(/expanded/);
 
   const routePanel = page.locator(".side-panels > .route-panel");
   await page.getByRole("button", { name: "隱藏地圖", exact: true }).click();
@@ -827,16 +842,23 @@ test("visit editor stages alternative changes and saves them with the main itine
   await expect(form.getByRole("button", { name: "刪除備案" })).toHaveCount(0);
   await expect(form.locator(".alternative-editor-actions button")).toHaveText(["返回主行程"]);
   await expect(form.locator(".alternative-editor-return-button .lucide-chevron-left")).toHaveCount(1);
-  await expect(form.locator(".alternative-editor-return-button")).toHaveCSS("min-height", "34px");
+  await expect(form.locator(".alternative-editor-return-button")).toHaveCSS("min-height", "36px");
   await expect(form.locator(".alternative-editor-return-button")).toHaveCSS("font-weight", "500");
-  await expect(form.locator(".alternative-editor-return-button")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(form.locator(".alternative-editor-return-button")).toHaveCSS("background-color", "rgb(232, 240, 235)");
+  await form.getByRole("textbox", { name: "備案目的地" }).fill("捨棄的備案");
+  await expect(form.locator(".alternative-editor-actions button")).toHaveText(["刪除並返回", "儲存並返回"]);
+  await form.getByRole("button", { name: "刪除並返回" }).click();
+  await expect(form.locator(".form-mode-label")).toHaveText("編輯行程");
+  await form.getByRole("button", { name: "更多設定", exact: true }).click();
+  await form.getByRole("button", { name: "建立備案" }).click();
+  await expect(form.getByRole("textbox", { name: "備案目的地" })).toHaveValue("");
   await form.getByRole("textbox", { name: "備案目的地" }).fill("備案 F");
   await form.getByRole("textbox", { name: "備註" }).fill("備案草稿備註");
   await expect(form.getByRole("button", { name: "更改地點" })).toHaveCount(0);
   await expect(form.getByText("地圖點位", { exact: true })).toBeVisible();
   await expect(form.getByRole("button", { name: "調整點位" })).toBeVisible();
   await expect(form.getByRole("button", { name: "搜尋替換" })).toBeVisible();
-  await form.getByRole("button", { name: "返回主行程" }).click();
+  await form.getByRole("button", { name: "儲存並返回" }).click();
 
   await expect(form.locator(".form-mode-label")).toHaveText("編輯行程");
   await expect(form.locator('input[name="location_name"]')).toHaveValue("主行程 E");
@@ -847,14 +869,14 @@ test("visit editor stages alternative changes and saves them with the main itine
   await expect(form.locator(".form-mode-label")).toHaveText("新增備案");
   await expect(form.getByRole("textbox", { name: "備案目的地" })).toHaveValue("備案 F");
   await form.getByRole("textbox", { name: "Google Maps URL" }).fill("https://www.google.com/maps/place/not-a-coordinate");
-  await form.getByRole("button", { name: "返回主行程" }).click();
+  await form.getByRole("button", { name: "儲存並返回" }).click();
   await expect(form.locator(".form-mode-label")).toHaveText("編輯行程");
   await form.getByRole("button", { name: "儲存", exact: true }).click();
   await expect(form.locator(".form-mode-label")).toHaveText("新增備案");
   await expect(form.getByRole("textbox", { name: "備案目的地" })).toHaveValue("備案 F");
   await expect(form.locator(".visit-map-url-error")).toBeVisible();
   await form.getByRole("textbox", { name: "Google Maps URL" }).fill("https://www.google.com/maps?q=25.033,121.5654");
-  await form.getByRole("button", { name: "返回主行程" }).click();
+  await form.getByRole("button", { name: "儲存並返回" }).click();
   await expect(form.locator('input[name="location_name"]')).toHaveValue("主行程 E");
   await form.getByRole("button", { name: "儲存", exact: true }).click();
   await expect(form).toHaveCount(0);
@@ -880,8 +902,8 @@ test("visit editor stages alternative changes and saves them with the main itine
   await expect(budgetTitle).toHaveCSS("padding-left", "0px");
   await expect(budgetHeading.locator(".lucide-wallet")).toHaveCount(1);
   await expect(budgetHeading.locator(".lucide-wallet")).toHaveCSS("width", "16px");
-  await expect(budgetContent.locator(".item-expanded-section-divider")).toHaveCount(1);
-  await expect(budgetList).toHaveCSS("margin-top", "8px");
+  await expect(budgetContent.locator(".item-expanded-section-divider")).toBeHidden();
+  await expect(budgetList).toHaveCSS("margin-top", "0px");
   await expect(emptyBudgetTag).toHaveText("尚未連動預算");
   await expect(emptyBudgetTag).toHaveClass(/pill/);
   await expect(emptyBudgetTag).toHaveCSS("font-size", "12px");
@@ -923,12 +945,14 @@ test("visit editor stages alternative changes and saves them with the main itine
   const alternativeBox = await alternativeSummary.boundingBox();
   const flipBox = await visit.locator(".alternative-flip-button").boundingBox();
   const mapLinkBox = await expandedMapLink.boundingBox();
-  await expect(expandedDetails).toHaveCSS("padding-left", "30px");
-  await expect(expandedDetails).toHaveCSS("padding-right", "30px");
-  expect(budgetTagBox.width).toBeLessThan(expandedBox.width - 30 - 30);
+  const detailsInset = 16;
+  await expect(expandedDetails).toHaveCSS("padding-left", `${detailsInset}px`);
+  await expect(expandedDetails).toHaveCSS("padding-right", `${detailsInset}px`);
+  const detailsWidth = expandedBox.width - 2 * detailsInset;
+  expect(budgetTagBox.width).toBeLessThan(detailsWidth);
   expect(budgetContentBox.x).toBeGreaterThan(budgetHeadingBox.x + budgetHeadingBox.width);
   expect(Math.abs(budgetContentBox.y - budgetHeadingBox.y)).toBeLessThanOrEqual(5);
-  expect(alternativeBlockBox.width).toBeCloseTo(expandedBox.width - 30 - 30, 0);
+  expect(alternativeBlockBox.width).toBeCloseTo(detailsWidth, 0);
   expect(alternativeBox.x).toBeGreaterThan(alternativeHeadingBox.x + alternativeHeadingBox.width);
   expect(Math.abs(alternativeBox.y - alternativeHeadingBox.y)).toBeLessThanOrEqual(5);
   expect(alternativeBox.x + alternativeBox.width).toBeLessThanOrEqual(flipBox.x - 4);
@@ -952,9 +976,9 @@ test("visit editor stages alternative changes and saves them with the main itine
   const editorDeleteButton = form.getByRole("button", { name: "刪除備案" });
   const editorReturnButton = form.getByRole("button", { name: "返回主行程" });
   await expect(editorDeleteButton).toHaveClass(/danger/);
-  await expect(editorDeleteButton).toHaveCSS("min-height", "34px");
+  await expect(editorDeleteButton).toHaveCSS("min-height", "36px");
   await expect(editorDeleteButton).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-  await expect(editorReturnButton).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(editorReturnButton).toHaveCSS("background-color", "rgb(232, 240, 235)");
   expect((await editorDeleteButton.boundingBox()).x).toBeLessThan((await editorReturnButton.boundingBox()).x);
   await form.getByRole("button", { name: "刪除備案" }).click();
   const alternativeDeleteDialog = page.getByRole("dialog", { name: "確認刪除備案？" });
@@ -991,7 +1015,7 @@ test("alternative switch preserves slot order, time, transports, and Fixed prote
   await form.getByRole("button", { name: "建立備案" }).click();
   await form.getByRole("textbox", { name: "備案目的地" }).fill("備案停車場");
   await form.getByRole("textbox", { name: "備註" }).fill("原子交換測試");
-  await form.getByRole("button", { name: "返回主行程" }).click();
+  await form.getByRole("button", { name: "儲存並返回" }).click();
   await form.getByRole("button", { name: "儲存", exact: true }).click();
   await expect(form).toHaveCount(0);
 
@@ -999,13 +1023,13 @@ test("alternative switch preserves slot order, time, transports, and Fixed prote
   await expect(slot.getByRole("button", { name: "切換原行程與備案" })).toBeVisible();
   await slot.getByRole("button", { name: "切換原行程與備案" }).click();
   await expect(slot.getByRole("heading", { name: "備案停車場" })).toBeVisible();
-  await expect(slot.locator(".destination-sequence-badge")).toHaveText(originalSequence);
+  await expect(slot.locator(".destination-sequence-badge")).toHaveText(originalSequence, { useInnerText: true });
   expect(await slot.locator(".time-block").innerText()).toBe(originalTime);
   await expect(page.locator(".timeline-day-column.active .transport-card")).toHaveText(originalTransports);
 
   await slot.getByRole("button", { name: "切換原行程與備案" }).click();
   await expect(slot.getByRole("heading", { name: "平安出國停車場" })).toBeVisible();
-  await expect(slot.locator(".destination-sequence-badge")).toHaveText(originalSequence);
+  await expect(slot.locator(".destination-sequence-badge")).toHaveText(originalSequence, { useInnerText: true });
   expect(await slot.locator(".time-block").innerText()).toBe(originalTime);
 
   await slot.getByTitle("鎖定").click();
@@ -1019,7 +1043,7 @@ test("alternative switch preserves slot order, time, transports, and Fixed prote
   expect(failures).toEqual([]);
 });
 
-test("transport editor uses compact floating fields and preserves exact minute input", async ({ page }) => {
+test("desktop transport editor uses outline fields and preserves exact minute input", async ({ page }) => {
   const failures = collectConsoleFailures(page);
   const supabaseRequests = collectSupabaseRequests(page);
 
@@ -1031,7 +1055,6 @@ test("transport editor uses compact floating fields and preserves exact minute i
   await expect(navigationActions.first()).not.toHaveAttribute("href", /google\.com\/maps\/dir/);
 
   const existingTransport = page.locator(".timeline-day-column.active .transport-card").first();
-  await existingTransport.click();
   await existingTransport.click();
   const expandedNote = existingTransport.locator(".transport-card-details .transport-note-detail");
   const transportBudgetList = existingTransport.locator(".transport-card-details .linked-budget-list");
@@ -1100,7 +1123,15 @@ test("transport editor uses compact floating fields and preserves exact minute i
   await expect(form).toHaveCSS("min-height", "0px");
   await expect(form.locator(".transport-editor-edit-mode")).toHaveCSS("min-height", "0px");
   expect((await form.boundingBox()).height).toBeLessThan(380);
-  await expect(form.locator(".transport-editor-note-field")).toHaveCSS("height", "62px");
+  const detailsToggle = form.getByRole("button", { name: "名稱與備註", exact: true });
+  await expect(detailsToggle).toHaveAttribute("aria-expanded", "false");
+  await expect(name).toBeHidden();
+  await expect(form).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(form.locator(".transport-editor-heading > strong")).toHaveCount(0);
+  await expect(categoryField).toHaveCSS("height", "36px");
+  await expect(form.locator(".transport-duration-field")).toHaveCSS("height", "36px");
+  await detailsToggle.click();
+  await expect(form.locator(".transport-editor-note-field")).toHaveCSS("height", "56px");
   expect((await note.boundingBox()).height).toBeLessThanOrEqual(60);
   const noteScrollbar = await note.evaluate((textarea) => ({
     buttonDisplay: getComputedStyle(textarea, "::-webkit-scrollbar-button").display,
@@ -1110,49 +1141,33 @@ test("transport editor uses compact floating fields and preserves exact minute i
   expect(noteScrollbar.width).toBe("4px");
   expect(noteScrollbar.buttonDisplay).toBe("none");
   expect(noteScrollbar.thumbBackground).not.toBe("rgba(0, 0, 0, 0)");
-  await expect(note).toHaveCSS("padding", "8px 8px 8px 12px");
+  await expect(note).toHaveCSS("padding", "8px");
   await note.fill("第一行\n第二行\n第三行");
   const threeLineTransportNote = await note.evaluate((textarea) => ({
     height: textarea.getBoundingClientRect().height,
     overflowY: getComputedStyle(textarea).overflowY,
   }));
-  expect(threeLineTransportNote.height).toBeGreaterThan(60);
-  expect(threeLineTransportNote.height).toBeLessThan(118);
-  expect(threeLineTransportNote.overflowY).toBe("hidden");
+  expect(threeLineTransportNote.height).toBe(54);
+  expect(threeLineTransportNote.overflowY).toBe("auto");
   await note.fill("第一行\n第二行\n第三行\n第四行\n第五行\n第六行");
   const overflowingTransportNote = await note.evaluate((textarea) => ({
     height: textarea.getBoundingClientRect().height,
     hasOverflow: textarea.scrollHeight > textarea.clientHeight,
     overflowY: getComputedStyle(textarea).overflowY,
   }));
-  expect(overflowingTransportNote.height).toBe(118);
+  expect(overflowingTransportNote.height).toBe(54);
   expect(overflowingTransportNote.hasOverflow).toBe(true);
   expect(overflowingTransportNote.overflowY).toBe("auto");
   await note.fill("");
 
-  const nameFloatingLabel = form.locator(".transport-editor-name-field .floating-outlined-label");
   await expect(form.locator(".transport-editor-name-field")).toHaveCSS("height", "36px");
-  await expect(name).toHaveCSS("padding-left", "12px");
-  await expect(nameFloatingLabel).toHaveCSS("font-size", "14px");
-  await name.focus();
-  await expect(nameFloatingLabel).toHaveCSS("font-size", "11px");
-  await note.focus();
-  await expect(form.locator(".transport-editor-note-field .floating-outlined-label")).toHaveCSS("font-size", "11px");
+  await expect(name).toHaveCSS("padding-left", "8px");
   await expect(form.locator(".transport-duration-field .timeline-time-menu-toggle")).toHaveCount(0);
-  expect(await form.locator(".transport-editor-route-row").evaluate((row) =>
-    Array.from(row.children).map((child) => child.classList.contains("transport-editor-navigation-button") ? "navigation" : child.tagName),
-  )).toEqual(["FIELDSET", "FIELDSET", "navigation"]);
-  const navigationButton = form.locator(".transport-editor-navigation-button");
-  await expect(navigationButton).toHaveCSS("width", "36px");
-  await expect(navigationButton).toHaveCSS("height", "36px");
-  const routeAlignment = await form.locator(".transport-editor-route-row").evaluate((row) => {
-    const durationField = row.querySelector(".transport-duration-field").getBoundingClientRect();
-    const navigation = row.querySelector(".transport-editor-navigation-button").getBoundingClientRect();
-    return { bottomDelta: Math.abs(durationField.bottom - navigation.bottom) };
-  });
-  expect(routeAlignment.bottomDelta).toBeLessThanOrEqual(1);
+  const navigationButton = form.locator(".transport-editor-footer-actions .transport-editor-navigation-button");
+  await expect(navigationButton).toHaveCSS("width", "28px");
+  await expect(navigationButton).toHaveCSS("height", "28px");
 
-  await form.getByRole("button", { name: "保存" }).click();
+  await form.getByRole("button", { name: "儲存" }).click();
   await expect(form).toBeVisible();
   expect(await duration.evaluate((input) => input.validity.valueMissing)).toBe(true);
 
@@ -1179,7 +1194,7 @@ test("transport editor uses compact floating fields and preserves exact minute i
   await expect(duration).toHaveValue("1 小時 12 分鐘");
   await duration.fill("12");
   await name.click();
-  await form.getByRole("button", { name: "保存" }).click();
+  await form.getByRole("button", { name: "儲存" }).click();
 
   const fallbackTitle = page.getByText("電車・12 分鐘", { exact: true });
   await expect(fallbackTitle).toBeVisible();
@@ -1211,9 +1226,9 @@ test("demo timeline exposes dnd-kit visit drag handles without native card dragg
 
   await source.click();
   await source.getByTitle("編輯").click();
-  await expect(page.locator('.timeline-item .time-block[data-drag-handle="true"]')).toHaveCount(0);
+  await expect(page.locator('.timeline-item .timeline-card-leading[data-drag-handle="true"]')).toHaveCount(0);
   await page.locator(".item-form").getByRole("button", { name: "取消" }).click();
-  const sourceHandle = source.locator('.time-block[data-drag-handle="true"]');
+  const sourceHandle = source.locator('.timeline-card-leading[data-drag-handle="true"]');
   await expect(sourceHandle).toHaveCount(1);
   await expect(page.locator('.transport-card [data-drag-handle="true"]')).toHaveCount(0);
 
@@ -1226,9 +1241,9 @@ test("demo timeline exposes dnd-kit visit drag handles without native card dragg
   await expect(page.locator(".transport-warning-stack")).toHaveCount(0);
 
   await airportCard.getByTitle("鎖定").click();
-  await expect(airportCard.locator('.time-block[data-drag-handle="true"]')).toHaveCount(0);
-  await expect(parkingCard.locator('.time-block[data-drag-handle="true"]')).toHaveCount(1);
-  await expect(lunchCard.locator('.time-block[data-drag-handle="true"]')).toHaveCount(1);
+  await expect(airportCard.locator('.timeline-card-leading[data-drag-handle="true"]')).toHaveCount(0);
+  await expect(parkingCard.locator('.timeline-card-leading[data-drag-handle="true"]')).toHaveCount(1);
+  await expect(lunchCard.locator('.timeline-card-leading[data-drag-handle="true"]')).toHaveCount(1);
   expect(supabaseRequests).toEqual([]);
   expect(failures).toEqual([]);
 });

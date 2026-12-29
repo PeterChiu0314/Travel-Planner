@@ -35,8 +35,13 @@ export function transportNameValue(item) {
   return legacyTitle && legacyTitle !== categoryLabel ? legacyTitle : "";
 }
 
-export function transportCardTitle(item) {
+export function transportCardParts(item) {
   const name = transportNameValue(item) || transportCategoryMeta(item?.transport_category).label;
   const duration = formatTransportDurationMinutes(item?.transport_duration_minutes);
+  return { name, duration };
+}
+
+export function transportCardTitle(item) {
+  const { name, duration } = transportCardParts(item);
   return duration ? `${name}・${duration}` : name;
 }

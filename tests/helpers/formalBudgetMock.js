@@ -175,6 +175,13 @@ export async function boot(page, db, actor = "A", { waitForBudget = true } = {})
           }
         }
       },
+      syncTripPresence(state) {
+        for (const channel of channels.filter(entry => !entry.closed && entry.name === `trip-presence:${tripId}`)) {
+          channel.presenceState = () => state;
+          channel.handlers.filter(handler => handler.type === "presence" && handler.config.event === "sync")
+            .forEach(handler => handler.callback());
+        }
+      },
       activeTripChannels() { return channels.filter(c=>!c.closed&&c.handlers.some(h=>h.type==="postgres_changes"&&h.config.table==="trips")).map(c=>c.name); },
       emit(table, payload={eventType:"UPDATE"}) { channels.filter(c => !c.closed).forEach(c => c.handlers.filter(h => h.type === "postgres_changes" && h.config.table === table && (h.config.event==="*"||h.config.event===payload.eventType)).forEach(h => h.callback(payload))); },
     };

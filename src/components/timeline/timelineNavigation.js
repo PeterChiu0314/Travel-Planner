@@ -1,7 +1,60 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+
+function positionDay(board, dayIndex, behavior) {
+  const column = board?.querySelector(`[data-day-index="${dayIndex}"]`);
+  if (!board || !column) return;
+  if (window.matchMedia("(min-width: 961px)").matches) {
+    const visibleLeft = board.getBoundingClientRect().left + board.clientLeft;
+    const visibleRight = visibleLeft + board.clientWidth;
+    const bounds = column.getBoundingClientRect();
+    if (bounds.left >= visibleLeft - 1 && bounds.right <= visibleRight + 1) return;
+  }
+  board.scrollTo({
+    left: Math.max(0, column.offsetLeft - board.offsetLeft - 340),
+    behavior,
+  });
+}
 
 export function useDayBoardNavigation(activeDay, isEnabled) {
   const boardRef = useRef(null);
+  const previousSelection = useRef(null);
+
+  useLayoutEffect(() => {
+    const board = boardRef.current;
+    const previous = previousSelection.current;
+    previousSelection.current = isEnabled && board ? { board, activeDay } : null;
+    if (!isEnabled || !board) return;
+    if (previous?.board !== board) {
+      // Settle the destination before the map transition captures the card list.
+      if (window.matchMedia("(min-width: 961px)").matches) positionDay(board, activeDay, "instant");
+      return;
+    }
+    if (previous.activeDay === activeDay) return;
+    if (!window.matchMedia("(min-width: 961px) and (prefers-reduced-motion: no-preference)").matches) return;
+    if (board.querySelector(".dragging, [data-dragging=true], .timeline-cross-insertion")) return;
+
+    // React reuses the active column and mounts a preview for the previous day.
+    const incoming = board.querySelector(".timeline-day-column.active");
+    const outgoing = board.querySelector('[data-day-index="' + previous.activeDay + '"]');
+    if (!incoming || !outgoing) return;
+    incoming.dataset.dayMotion = "enter";
+    outgoing.dataset.dayMotion = "exit";
+
+    function finish(event) {
+      if (event?.type === "animationend" && event.animationName !== "day-board-lift") return;
+      delete incoming.dataset.dayMotion;
+      delete outgoing.dataset.dayMotion;
+      board.removeEventListener("pointerdown", finish, true);
+      incoming.removeEventListener("animationend", finish);
+      window.clearTimeout(timer);
+    }
+    const timer = window.setTimeout(finish, 500);
+    incoming.addEventListener("animationend", finish);
+    board.addEventListener("pointerdown", finish, true);
+    return finish;
+  }, [activeDay, isEnabled]);
+
   const [scrollState, setScrollState] = useState({ left: false, right: false });
   const updateScrollState = useCallback(() => {
     const board = boardRef.current;
@@ -24,12 +77,7 @@ export function useDayBoardNavigation(activeDay, isEnabled) {
       if (!isEnabled) return;
       requestAnimationFrame(() => {
         const board = boardRef.current;
-        const column = board?.querySelector(`[data-day-index="${dayIndex}"]`);
-        if (!board || !column) return;
-        board.scrollTo({
-          left: Math.max(0, column.offsetLeft - board.offsetLeft - 340),
-          behavior: "smooth",
-        });
+        positionDay(board, dayIndex, "smooth");
         requestAnimationFrame(updateScrollState);
       });
     },
@@ -41,7 +89,8 @@ export function useDayBoardNavigation(activeDay, isEnabled) {
       const board = boardRef.current;
       if (!board || !isEnabled) return;
       const column = board.querySelector(".timeline-day-column, .timeline-day-preview");
-      const distance = column ? column.getBoundingClientRect().width + 14 : 360;
+      const gap = parseFloat(getComputedStyle(board).columnGap) || 0;
+      const distance = column ? column.getBoundingClientRect().width + gap : 360;
       board.scrollBy({ left: direction * distance, behavior: "smooth" });
       requestAnimationFrame(updateScrollState);
     },
@@ -72,48 +121,66 @@ export function useDayBoardNavigation(activeDay, isEnabled) {
   return { boardRef, scrollByDirection, scrollState, scrollToDay };
 }
 
-const timelineMapTransitionMs = 220;
+export function useTimelineMapTransition(initiallyCollapsed = false) {
+  const [isRouteCollapsed, setIsRouteCollapsed] = useState(initiallyCollapsed);
+  const [isMapOpening, setIsMapOpening] = useState(false);
+  const sidePanelsRef = useRef(null);
+  const transitionRef = useRef(null);
 
-export function useTimelineMapTransition() {
-  const [isRouteCollapsed, setIsRouteCollapsed] = useState(false);
-  const [isMapClosing, setIsMapClosing] = useState(false);
-  const closeTimeoutRef = useRef(null);
+  useLayoutEffect(() => () => transitionRef.current?.skipTransition(), []);
 
-  useEffect(() => {
-    return () => {
-      if (closeTimeoutRef.current) window.clearTimeout(closeTimeoutRef.current);
-    };
-  }, []);
-
-  const toggleRouteMap = useCallback(() => {
-    if (isMapClosing) return;
-    if (isRouteCollapsed) {
-      setIsRouteCollapsed(false);
+  const showBoard = useCallback(collapsed => {
+    const workbench = document.querySelector(".timeline-workbench:not(.hidden-section)");
+    const canSlide = workbench && document.startViewTransition &&
+      window.matchMedia("(min-width: 961px) and (prefers-reduced-motion: no-preference)").matches;
+    if (!canSlide) {
+      setIsRouteCollapsed(collapsed);
       return;
     }
 
-    setIsMapClosing(true);
-    const closeDelay = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : timelineMapTransitionMs;
-    closeTimeoutRef.current = window.setTimeout(() => {
-      setIsRouteCollapsed(true);
-      setIsMapClosing(false);
-      closeTimeoutRef.current = null;
-    }, closeDelay);
-  }, [isMapClosing, isRouteCollapsed]);
+    const root = document.documentElement;
+    const bounds = workbench.getBoundingClientRect();
+    const lift = parseFloat(getComputedStyle(workbench).getPropertyValue("--timeline-map-lift"));
+    const header = workbench.closest(".workspace")?.querySelector(".trip-header");
+    const headerBottom = header?.getBoundingClientRect().bottom ?? 0;
+    root.style.setProperty("--map-slide-left", bounds.left + "px");
+    root.style.setProperty("--map-slide-top", Math.ceil(Math.max(0, headerBottom, bounds.top - lift)) + "px");
+    root.dataset.mapSlide = collapsed ? "out" : "in";
 
-  const openRouteMap = useCallback(() => {
-    if (closeTimeoutRef.current) {
-      window.clearTimeout(closeTimeoutRef.current);
-      closeTimeoutRef.current = null;
+    function measureSidebar() {
+      const width = workbench.querySelector(".itinerary-panel")?.offsetWidth;
+      if (width) root.style.setProperty("--map-sidebar-offset", -(width + 20) + "px");
     }
-    setIsMapClosing(false);
-    setIsRouteCollapsed(false);
+
+    if (collapsed) measureSidebar();
+    const transition = document.startViewTransition(() => {
+      if (transitionRef.current !== transition) return;
+      flushSync(() => {
+        setIsMapOpening(!collapsed);
+        setIsRouteCollapsed(collapsed);
+      });
+      if (!collapsed) measureSidebar();
+    });
+    transitionRef.current = transition;
+    function finish() {
+      if (transitionRef.current !== transition) return;
+      transitionRef.current = null;
+      delete root.dataset.mapSlide;
+      root.style.removeProperty("--map-slide-left");
+      root.style.removeProperty("--map-slide-top");
+      root.style.removeProperty("--map-sidebar-offset");
+      setIsMapOpening(false);
+    }
+    transition.finished.then(finish, finish);
   }, []);
+  const openRouteMap = useCallback(() => showBoard(false), [showBoard]);
+  const toggleRouteMap = useCallback(() => showBoard(!isRouteCollapsed), [showBoard, isRouteCollapsed]);
 
   return {
-    isMapClosing,
+    isMapOpening,
     isRouteCollapsed,
     isRouteLayoutCollapsed: isRouteCollapsed,
+    sidePanelsRef,
     openRouteMap,
     toggleRouteMap,
   };

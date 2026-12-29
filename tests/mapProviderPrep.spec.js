@@ -621,7 +621,7 @@ test("Phase 5.3 destination add editor renders after the timeline flow", () => {
   );
   const addEditorRender = 'data-timeline-add-editor="true"';
 
-  expect(appSource.indexOf(addEditorRender)).toBeGreaterThan(appSource.indexOf("</DndContext>"));
+  expect(appSource.indexOf(addEditorRender)).toBeGreaterThan(appSource.indexOf("</SortableContext>"));
   expect(appSource.indexOf(addEditorRender)).toBeGreaterThan(appSource.indexOf("tailTransportItem ? ("));
   expect(appSource.indexOf(addEditorRender)).toBeGreaterThan(appSource.indexOf("renderTailTransportInsert(item)"));
   expect(appSource.indexOf("renderVisitEditorForm()", appSource.indexOf(addEditorRender))).toBeGreaterThan(
@@ -663,7 +663,7 @@ test("Phase 5.9 destination editor reuses the existing map point picker through 
   expect(appSource).toContain('isPickingMapPoint ? "取消選點" : "調整點位"');
   expect(appSource).toContain('isMapSearchReplaceActive ? "取消搜尋" : "搜尋替換"');
   expect(pickerSource).toContain("canPickMapPoint: !isRouteLayoutCollapsed && canEdit");
-  expect(appSource).toContain("canPickMapPoint: false");
+  expect(appSource).toContain("canPickMapPoint={false}");
   expect(stylesSource).toContain(".map-point-picker-button");
   expect(stylesSource).toContain(".visit-map-point-actions");
 });
@@ -833,9 +833,8 @@ test("Phase 5.7b-1 Google provider exposes route edit mode skeleton only in Goog
   expect(googleProviderSource).toContain("isMapSearchReplaceActive ? exitMapSearchReplace : isPickingMapPoint ? onCancelMapPointPick : exitRouteEditMode");
   expect(googleProviderSource).not.toContain("route-edit-interaction-layer");
   expect(googleProviderSource).toContain('event.key === "Escape"');
-  expect(googleProviderSource).toContain("disabled={showPlacesSearchCancel ? false : isRouteEditMode || isMapSearchReplaceActive}");
-  expect(googleProviderSource).toContain('title={showPlacesSearchCancel ? "清除搜尋" : isPickingMapPoint ? "取消選點" : "在地圖選點新增景點"}');
-  expect(googleProviderSource).toContain('aria-label={showPlacesSearchCancel ? "清除搜尋" : isPickingMapPoint ? "取消選點" : "在地圖選點新增景點"}');
+  expect(googleProviderSource).toContain('aria-label="清除搜尋" onClick={cancelPlacesSearchInput}');
+  expect(googleProviderSource).toContain('aria-label="取消新增地點"');
   expect(googleProviderSource).toContain("if (!isPickingMapPoint && !isRouteEditMode) onFocusItem?.(marker.itemId)");
   expect(googleProviderSource).toContain("if (isRouteEditMode) {");
   expect(googleProviderSource).toContain("event?.stop?.();");
@@ -875,17 +874,15 @@ test("Phase 5.5 Google map area custom point add flow stays provider scoped", ()
   expect(editorFormSource).toContain('String(initialPoint?.googleMapsUri || "").trim() || googleMapsPointUrl(latitude, longitude)');
   expect(appSource).toContain("onMapPointEditorActiveChange?.({ canPick: Boolean(isOpen && !isTransportEditor), isOpen })");
   expect(pickerSource).toContain("!mapPointEditorState.isOpen || mapPointEditorState.canPick");
-  expect(mapPanelSource).toContain("hasActiveMapPointEditor = false");
   expect(mapPanelSource).toContain("mapPickingMode = null");
-  expect(mapPanelSource).toContain("onStartMapPointPick");
   expect(googleProviderSource).toContain("map-area-tools");
-  expect(googleProviderSource).toContain("map-area-point-button");
-  expect(googleProviderSource).toContain('onStartMapPointPick?.(isMapAddLocationActive ? "map-add" : hasActiveMapPointEditor ? "editor" : "map-add")');
+  expect(googleProviderSource).not.toContain("map-area-point-button");
+  expect(googleProviderSource).toContain("if (isMapAddLocationActive) showPlacesPreview({ latitude, longitude });");
   expect(googleProviderSource).toContain('mapPickingMode === "map-add"');
   expect(staticProviderSource).not.toContain("map-area-point-button");
   expect(staticProviderSource).not.toContain("map-area-tools");
   expect(staticProviderSource).not.toContain("onStartMapPointPick");
-  expect(stylesSource).toContain(".map-area-point-button");
+  expect(stylesSource).toContain(".map-add-location-cancel-button");
   expect(stylesSource).toContain(".map-area-tools");
   expect(stylesSource).toContain("top: 68px");
   expect(stylesSource).toContain("left: 20px");

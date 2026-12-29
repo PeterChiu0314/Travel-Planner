@@ -6,8 +6,6 @@ import { buildTimelineVisitDisplayOrder } from "../../lib/timelineUntimedOrderin
 export default function RoutePanel({
   dayItems,
   focusedItemId,
-  canPickMapPoint = false,
-  hasActiveMapPointEditor = false,
   headingEyebrow = "Route",
   isPickingMapPoint = false,
   isMapAddLocationActive = false,
@@ -22,6 +20,7 @@ export default function RoutePanel({
   routeEditCollaboration = {},
   viewportKey,
   onFocusItem,
+  fullMapAdd,
   onCancelMapPointPick,
   onCancelMapAddLocation,
   onCancelMapSearchReplace,
@@ -30,8 +29,6 @@ export default function RoutePanel({
   onRouteEditCollaborationEvent,
   onRouteEditPresenceChange,
   onSelectPlaceDetails,
-  onStartMapSearchReplace,
-  onStartMapPointPick,
 }) {
   const previewDayItems = previewMapPoint?.itemId
     ? dayItems.map((item) => item.id === previewMapPoint.itemId
@@ -75,8 +72,6 @@ export default function RoutePanel({
         mode={mode}
         viewportKey={viewportKey}
         missingMapPointCount={missingMapPointCount}
-        canPickMapPoint={canPickMapPoint}
-        hasActiveMapPointEditor={hasActiveMapPointEditor}
         isPickingMapPoint={isPickingMapPoint}
         isMapAddLocationActive={isMapAddLocationActive}
         isMapSearchReplaceActive={isMapSearchReplaceActive}
@@ -84,6 +79,7 @@ export default function RoutePanel({
         mapPickingMode={mapPickingMode}
         mapPointPickFeedback={mapPointPickFeedback}
         onFocusItem={onFocusItem}
+        fullMapAdd={fullMapAdd}
         onCancelMapPointPick={onCancelMapPointPick}
         onCancelMapAddLocation={onCancelMapAddLocation}
         onCancelMapSearchReplace={onCancelMapSearchReplace}
@@ -92,8 +88,6 @@ export default function RoutePanel({
         onRouteEditCollaborationEvent={onRouteEditCollaborationEvent}
         onRouteEditPresenceChange={onRouteEditPresenceChange}
         onSelectPlaceDetails={onSelectPlaceDetails}
-        onStartMapSearchReplace={onStartMapSearchReplace}
-        onStartMapPointPick={onStartMapPointPick}
         routeOverridePointsBySegment={routeOverridePointsBySegment}
         routeOverrideSaveError={routeOverrideSaveError}
         routeEditCollaboration={routeEditCollaboration}

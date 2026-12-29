@@ -1,5 +1,6 @@
-import { useContext, useEffect, useState } from "react";
-import { Car, Landmark, MapPin, Route, Search, X } from "lucide-react";
+import { useContext, useEffect, useRef, useState } from "react";
+import { Car, Landmark, Route, Search, X } from "lucide-react";
+import FullMapAddButton from "../components/map/FullMapAddButton.jsx";
 import { buildDestinationMarkerSvg } from "../lib/mapMarkerVisuals.js";
 import { savedPinSvg } from "../features/savedPlaces/savedPinVisuals.js";
 import { SavedContext, samePoint } from "../features/savedPlaces/useSavedPlaces.js";
@@ -42,7 +43,9 @@ function CityPlan({ route }) {
         <path d="M0 0H64V45H0Z M16 0V45 M32 0V45 M48 0V45 M0 22H64" fill="none" stroke="white" strokeWidth="2"/>
       </pattern>
     </defs>
-    <rect width="800" height="800" fill="url(#city-block)"/>
+    {/* Continue the map beneath the board in the same coordinate space. */}
+    <rect x="-1600" width="2400" height="800" fill="url(#city-block)"/>
+    <path fill="#dce9d5" d="M-360 68H-252L-210 119H-344Z M-189 367H-115L-92 449H-212Z M-441 557H-316L-286 633H-391Z"/>
     <path fill="#dce9d5" d="M420 0H800V800H360L406 725L387 649L425 590L407 553L460 509L418 458L452 424L405 385L429 350L400 324L431 280L411 221L450 177L420 115Z"/>
     <path fill="#cde2cb" d="M485 0H800V228L746 262L671 231L609 291L563 263L506 277L468 198L497 151L461 96Z M465 800L497 698L457 654L481 591L515 560L581 620L558 708L594 800Z"/>
     <path fill="url(#lanes)" d="M559 359L638 320L665 359L800 320V800H615L626 631L582 587L608 493Z"/>
@@ -56,7 +59,7 @@ function CityPlan({ route }) {
     <path fill="none" stroke="#add7e4" strokeWidth="13" d="M301 -10Q301 96 340 154L331 264L330 370Q319 435 304 478L290 598Q255 688 138 810 M340 154L396 44L413 -5"/>
     <path fill="none" stroke="#b4dce6" strokeWidth="6" d="M-10 195Q64 310 30 455T68 699L55 809 M425 227L390 320L349 343L332 340"/>
     <g fill="none" strokeLinecap="round" strokeLinejoin="round">
-      <path id="main-streets" d="M0 119H420 M0 252H439 M0 325H362L400 308L454 327L519 388L624 373L800 440 M0 367H405 M0 430H413L470 485L607 479L800 446 M0 563H384 M0 625H339 M84 0V505L60 800 M183 0V800 M209 0V522 M293 0V391L269 566V800 M382 0L373 155L374 365L348 495L319 628L278 800" stroke="#e2dfd4" strokeWidth="9"/>
+      <path id="main-streets" d="M-1600 119H420 M-1600 252H439 M-1600 325H362L400 308L454 327L519 388L624 373L800 440 M-1600 367H405 M-1600 430H413L470 485L607 479L800 446 M-1600 563H384 M-1600 625H339 M84 0V505L60 800 M183 0V800 M209 0V522 M293 0V391L269 566V800 M382 0L373 155L374 365L348 495L319 628L278 800" stroke="#e2dfd4" strokeWidth="9"/>
       <use href="#main-streets" stroke="#fffdf8" strokeWidth="6"/>
       <path id="railway" d="M-10 531L106 515H252Q305 509 327 486L412 421L572 400L687 407L802 361 M225 515L237 800" stroke="#c7c6bf" strokeWidth="5"/>
       <use href="#railway" stroke="white" strokeDasharray="6 5" strokeWidth="2"/>
@@ -67,12 +70,17 @@ function CityPlan({ route }) {
   </svg>;
 }
 
-export default function KyotoMap({ markers, focusedMapState, onFocusItem, missingMapPointCount, className }) {
+export default function KyotoMap({
+  markers, focusedMapState, onFocusItem, missingMapPointCount, className,
+  isMapAddLocationActive = false, mapAddLocationRequestId = 0, onCancelMapAddLocation, onSelectPlaceDetails,
+  fullMapAdd,
+}) {
   const board = useContext(SavedContext);
+  const { change } = board;
+  const searchInputRef = useRef(null);
   const [query, setQuery] = useState("");
   const [showResults, setShowResults] = useState(false);
   const [searchMessage, setSearchMessage] = useState("");
-  const [picking, setPicking] = useState(false);
   const searchText = query.trim().toLocaleLowerCase();
   const matches = searchText && !isGoogleMapsUrl(query)
     ? [...board.places, ...landmarks.filter(place => !board.places.some(saved => samePoint(saved, place)))]
@@ -82,6 +90,15 @@ export default function KyotoMap({ markers, focusedMapState, onFocusItem, missin
   useEffect(() => {
     if (board.selected) setCandidate(null);
   }, [board.selected]);
+  useEffect(() => {
+    if (!mapAddLocationRequestId) return;
+    setCandidate(null);
+    setQuery("");
+    setShowResults(false);
+    setSearchMessage("");
+    change({ selected: null });
+    if (isMapAddLocationActive) searchInputRef.current?.focus({ preventScroll: true });
+  }, [change, isMapAddLocationActive, mapAddLocationRequestId]);
   const point = board.selected || candidate;
   const stops = markers.filter(marker => marker.hasCoordinates);
   const missing = markers.filter(marker => !marker.hasCoordinates);
@@ -120,12 +137,11 @@ export default function KyotoMap({ markers, focusedMapState, onFocusItem, missin
     setShowResults(true);
   }
   function resetTools() {
-    setPicking(false);
     setQuery("");
     setShowResults(false);
     setSearchMessage("");
   }
-  return <div className={className + " kyoto-map"} onClick={event => {
+  return <div className={`${className} kyoto-map${isMapAddLocationActive ? " is-map-add-location" : ""}`} onClick={event => {
     if (!event.target.closest("button, .places-search-overlay, .saved-preview")) {
       setShowResults(false);
       close();
@@ -134,17 +150,21 @@ export default function KyotoMap({ markers, focusedMapState, onFocusItem, missin
     if (event.key === "Escape") {
       resetTools();
       close();
+      if (isMapAddLocationActive) onCancelMapAddLocation?.();
     }
   }}>
-    <div className={"kyoto-area" + (picking ? " is-picking" : "")} onClick={event => {
-      if (!picking || event.target.closest("button")) return;
+    <div className={"kyoto-area" + (isMapAddLocationActive ? " is-picking" : "")} onClick={event => {
+      if (!isMapAddLocationActive || event.target.closest("button")) return;
       event.stopPropagation();
+      if (point) {
+        close();
+        return;
+      }
       const bounds = event.currentTarget.getBoundingClientRect();
       chooseCoordinates({
         latitude: 35.05 - (event.clientY - bounds.top) / bounds.height / 10,
         longitude: 135.73 + (event.clientX - bounds.left) / bounds.width / 10,
       });
-      setPicking(false);
     }}>
       <CityPlan route={board.layers.route ? route : []}/>
       <span className="kyoto-district">京都市</span>
@@ -179,38 +199,42 @@ export default function KyotoMap({ markers, focusedMapState, onFocusItem, missin
     <form className="places-search-overlay" role="search" onSubmit={submitSearch}>
       <div className="places-search-row">
         <div className="places-search-control">
-          <input className="places-search-input" aria-label="搜尋地點或貼上 Google Maps 連結"
-            autoComplete="off" placeholder="搜尋地點或貼上 Google Maps 連結" value={query} disabled={picking}
+          <input ref={searchInputRef} className="places-search-input" aria-label="搜尋地點或貼上 Google Maps 連結"
+            autoComplete="off" placeholder="搜尋地點或貼上 Google Maps 連結" value={query}
             onChange={event => {
               setQuery(event.target.value);
               setSearchMessage("");
               setShowResults(!isGoogleMapsUrl(event.target.value));
             }}/>
-          <button className="places-search-button" type="submit" aria-label="搜尋地點" disabled={picking}>
+          {searchText && (
+            <button className="places-search-button places-search-clear" type="button" aria-label="清除搜尋"
+              onClick={() => { resetTools(); close(); searchInputRef.current?.focus({ preventScroll: true }); }}>
+              <X aria-hidden="true" size={16}/>
+            </button>
+          )}
+          <button className="places-search-button" type="submit" aria-label="搜尋地點">
             <Search aria-hidden="true" size={16} strokeWidth={2.2}/>
           </button>
         </div>
         <div className="map-area-tools in-search-row">
           <LayersMenu/>
-          {board.canEdit && <button type="button"
-            className={"mini-button map-area-point-button" + (picking ? " active" : searchText ? " search-cancel" : "")}
-            aria-label={searchText ? "清除搜尋" : picking ? "取消選點" : "在地圖選點新增景點"}
-            onClick={() => {
-              close();
-              if (searchText || picking) resetTools();
-              else setPicking(true);
-            }}>
-            {searchText || picking ? <X aria-hidden="true"/> : <MapPin aria-hidden="true"/>}
-          </button>}
-          <button type="button" className="mini-button map-route-edit-button" aria-label="編輯地圖路線"
-            title="路線編輯可在正式地圖使用" disabled>
-            <Route aria-hidden="true"/>
-          </button>
+          {isMapAddLocationActive ? (
+            <button type="button" className="mini-button map-add-location-cancel-button active"
+              title="取消新增地點" aria-label="取消新增地點" onClick={onCancelMapAddLocation}>
+              <X aria-hidden="true"/>
+            </button>
+          ) : (
+            <button type="button" className="mini-button map-route-edit-button" aria-label="編輯地圖路線"
+              title="路線編輯可在正式地圖使用" disabled>
+              <Route aria-hidden="true"/>
+            </button>
+          )}
+          <FullMapAddButton action={fullMapAdd}/>
         </div>
       </div>
-      {(searchMessage || picking || (showResults && searchText && !matches.length)) &&
+      {(searchMessage || (showResults && searchText && !matches.length)) &&
         <div className="places-search-message" role="status">
-          {searchMessage || (picking ? "請在地圖上點選位置" : "示意圖找不到符合的地點")}
+          {searchMessage || "示意圖找不到符合的地點"}
         </div>}
       {showResults && matches.length > 0 && <div className="places-prediction-list">
         {matches.map(place => <button type="button" className="places-prediction-option"
@@ -223,6 +247,9 @@ export default function KyotoMap({ markers, focusedMapState, onFocusItem, missin
         </button>)}
       </div>}
     </form>
+    {isMapAddLocationActive && !point && (
+      <div className="map-point-picker-hint">搜尋地點，或點擊地圖選點</div>
+    )}
     <div className="kyoto-caption">
       京都示意圖
       {missing.length && board.layers.stops ? <details>
@@ -237,6 +264,9 @@ export default function KyotoMap({ markers, focusedMapState, onFocusItem, missin
     </div>
     {point && <PlacePreview key={point.key || point.mapUrl} point={point} close={close}
       anchor={project(point)}
-      add={value=>{board.addCandidate(value);close();}}/>}
+      add={value=>{
+        onSelectPlaceDetails?.({ ...value, googleMapsUri: value.mapUrl });
+        close();
+      }}/>}
   </div>;
 }

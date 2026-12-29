@@ -1,13 +1,15 @@
+import { Bed } from "lucide-react";
 import { PreviewDragContext, PreviewVisit } from "./useCrossDayDrag.jsx";
 import { Fragment, useContext } from "react";
 import { timelineCardSelectionColor } from "../../lib/collaboratorColors.js";
-import { formatDate, formatMoney, formatTimeDisplay } from "../../lib/displayFormat.js";
+import { formatDate } from "../../lib/displayFormat.js";
 import { transportCardTitle } from "../../lib/timelineTransportCategories.js";
-import { buildTransportPairState } from "../../lib/timelineTransportPairs.js";
+import { buildTransportPairState, transportPairNeedsReview } from "../../lib/timelineTransportPairs.js";
 import { transportPairKey } from "../../lib/timelineTransportationRoles.js";
-import { timelineTypeColors as typeColors, timelineTypeLabels as typeLabels } from "../../lib/timelineTypeStyles.js";
-import { buildTimelineVisitDisplayOrder, isTimedVisit } from "../../lib/timelineUntimedOrdering.js";
+import { buildTimelineVisitDisplayOrder } from "../../lib/timelineUntimedOrdering.js";
+import TransportCardHeader from "./TransportCardHeader.jsx";
 import TransportCategoryIcon from "./TransportCategoryIcon.jsx";
+import { isScheduledStay, linkedStay } from "../../features/stays/stayReferences.js";
 
 export default function MultiDayTimelineColumns({
   activeDay,
@@ -18,8 +20,11 @@ export default function MultiDayTimelineColumns({
   itemsByDay,
   onActiveDay,
   onFocusItem,
+  desktop = false,
+  accommodations = [],
 }) {
   const { renderGap } = useContext(PreviewDragContext) || {};
+  const scheduledStays = accommodations.filter(isScheduledStay);
   const otherDays = days
     .map((date, index) => ({ date, index, items: itemsByDay[index] || [] }))
     .filter((day) => day.index !== activeDay);
@@ -41,6 +46,7 @@ export default function MultiDayTimelineColumns({
           style={{ order: day.index }}
           onClick={() => onActiveDay(day.index)}
           onKeyDown={(event) => {
+            if (event.target !== event.currentTarget) return;
             if (event.key === "Enter" || event.key === " ") {
               event.preventDefault();
               onActiveDay(day.index);
@@ -68,58 +74,52 @@ export default function MultiDayTimelineColumns({
           <div className="timeline-preview-list">
             {visits.length ? (
               visits.map((item, index) => {
-                const destination = item.location_name || item.location || item.title;
-                const secondaryText = item.note || item.description || item.transportation_note;
-                const linkedBudgetTotal = (budgetsByItem[item.id] || []).reduce(
-                  (sum, budget) => sum + Number(budget.twd_amount ?? budget.amount ?? 0),
-                  0,
-                );
-                const displayCost = (budgetsByItem[item.id] || []).length ? linkedBudgetTotal : Number(item.cost || 0);
+                const destination = item.location_name || item.location || item.title || "未命名行程";
+                const stay = desktop && linkedStay(scheduledStays, item.id);
                 const hasAlternative = Boolean((alternativesByItem[item.id] || []).length);
                 const nextItem = visits[index + 1];
                 const pairKey = nextItem ? transportPairKey(item.id, nextItem.id) : "";
                 const transportItem = pairKey ? adjacentTransportByPair[pairKey] : null;
+                const transportWarning = desktop && transportItem && transportPairNeedsReview(transportItem, item, nextItem);
                 return (
                   <Fragment key={item.id}>
                   {renderGap?.(day.index, item.id)}
-                  <PreviewVisit item={item} time={isTimedVisit(item) ? formatTimeDisplay(item.start_time) : "--:--"}
+                  <PreviewVisit
+                    item={item}
+                    desktop={desktop}
+                    sequence={index + 1}
+                    title={destination}
+                    budgets={budgetsByItem[item.id]}
+                    hasAlternative={hasAlternative}
+                    stayTag={stay && (
+                      <span className="pill timeline-stay-tag timeline-stay-tag-summary">
+                        <Bed size={14} aria-hidden="true" /><span>{stay.name}</span>
+                      </span>
+                    )}
                     onClick={() => {
                       onActiveDay(day.index);
                       onFocusItem(item.id);
                     }}
-                  >
-                    <span className="timeline-preview-content">
-                      <strong>{destination}</strong>
-                      {secondaryText ? <em>{secondaryText}</em> : null}
-                      <span className="timeline-preview-meta">
-                        {typeLabels[item.type] ? (
-                          <span
-                            className="pill"
-                            style={{ background: `${typeColors[item.type]}22`, color: typeColors[item.type] }}
-                          >
-                            {typeLabels[item.type]}
-                          </span>
-                        ) : null}
-                        {displayCost > 0 ? <span className="pill">{formatMoney(displayCost)}</span> : null}
-                        {hasAlternative ? <span className="pill">備案</span> : null}
-                      </span>
-                    </span>
-                  </PreviewVisit>
+                  />
                   {transportItem ? (
                     <button
-                      className="timeline-preview-card transport-preview-card"
+                      className={desktop ? `transport-card transport-preview-card${transportWarning ? " warning general-warning" : ""}` : "timeline-preview-card transport-preview-card"}
                       type="button"
                       onClick={() => {
                         onActiveDay(day.index);
                         onFocusItem(transportItem.id);
                       }}
                     >
-                      <span className="transport-icon" aria-hidden="true">
-                        <TransportCategoryIcon category={transportItem.transport_category} />
-                      </span>
-                      <span>
-                        <strong>{transportCardTitle(transportItem)}</strong>
-                      </span>
+                      {desktop ? (
+                        <TransportCardHeader item={transportItem} warning={transportWarning} useIconWarning />
+                      ) : (
+                        <>
+                          <span className="transport-icon" aria-hidden="true">
+                            <TransportCategoryIcon category={transportItem.transport_category} />
+                          </span>
+                          <span><strong>{transportCardTitle(transportItem)}</strong></span>
+                        </>
+                      )}
                     </button>
                   ) : null}
                   </Fragment>

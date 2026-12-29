@@ -40,55 +40,51 @@ export default function SidebarTripSection({
     onSelect(tripId);
   }
 
-  if (!collapsed) {
-    return (
-      <section className="sidebar-trip-section" aria-labelledby={headingId}>
-        <div className="sidebar-trip-heading">
-          <div className="sidebar-trip-heading-copy">
-            <h2 id={headingId}>我的旅程</h2>
-            <p>{trips.length} 個旅程</p>
-          </div>
-          <button className="mini-button sidebar-create-trip" type="button" title={createTitle} aria-label={createTitle} disabled={createDisabled} onClick={handleCreate}>
-            +
-          </button>
+  const tripContent = (
+    <>
+      <div className="sidebar-trip-heading">
+        <div className="sidebar-trip-heading-copy">
+          <h2 id={headingId}>我的旅程</h2>
+          <p>{trips.length} 個旅程</p>
         </div>
-        <div className="sidebar-trip-list-region">
-          <TripList trips={trips} activeTripId={activeTripId} compact={false} onCreate={handleCreate} onSelect={handleSelect} />
-        </div>
-      </section>
-    );
-  }
+        <button className="mini-button sidebar-create-trip" type="button" title={createTitle} aria-label={createTitle} disabled={createDisabled} onClick={handleCreate}>
+          +
+        </button>
+      </div>
+      <div className="sidebar-trip-list-region">
+        <TripList trips={trips} activeTripId={activeTripId} compact={false} onCreate={handleCreate} onSelect={handleSelect} />
+      </div>
+    </>
+  );
 
   return (
-    <section className="sidebar-trip-section sidebar-trip-section-collapsed" aria-label="旅程操作" ref={flyoutRef}>
-      <div className="sidebar-trip-menu-divider" aria-hidden="true" />
-      <button
-        className={`mini-button sidebar-trip-menu-button${isFlyoutOpen ? " active" : ""}`}
-        type="button"
-        title="我的旅程"
-        aria-label="我的旅程"
-        aria-controls={flyoutId}
-        aria-expanded={isFlyoutOpen}
-        onClick={onToggleFlyout}
-      >
-        <LayoutList size={19} strokeWidth={2.2} aria-hidden="true" />
-      </button>
-      {isFlyoutOpen ? (
+    <section
+      className={collapsed ? "sidebar-trip-section sidebar-trip-section-collapsed" : "sidebar-trip-section"}
+      aria-label={collapsed ? "旅程操作" : undefined}
+      aria-labelledby={collapsed ? undefined : headingId}
+      ref={flyoutRef}
+    >
+      <div className="sidebar-trip-shortcut" aria-hidden={!collapsed}>
+        <div className="sidebar-trip-menu-divider" aria-hidden="true" />
+        <button
+          className={`mini-button sidebar-trip-menu-button${isFlyoutOpen ? " active" : ""}`}
+          type="button"
+          disabled={!collapsed}
+          title="我的旅程"
+          aria-label="我的旅程"
+          aria-controls={flyoutId}
+          aria-expanded={isFlyoutOpen}
+          onClick={onToggleFlyout}
+        >
+          <LayoutList size={19} strokeWidth={2.2} aria-hidden="true" />
+        </button>
+      </div>
+      {!collapsed && tripContent}
+      {collapsed && isFlyoutOpen && (
         <div className="sidebar-trip-flyout" id={flyoutId}>
-          <div className="sidebar-trip-heading">
-            <div className="sidebar-trip-heading-copy">
-              <h2 id={headingId}>我的旅程</h2>
-              <p>{trips.length} 個旅程</p>
-            </div>
-            <button className="mini-button sidebar-create-trip" type="button" title={createTitle} aria-label={createTitle} disabled={createDisabled} onClick={handleCreate}>
-              +
-            </button>
-          </div>
-          <div className="sidebar-trip-list-region">
-            <TripList trips={trips} activeTripId={activeTripId} compact={false} onCreate={handleCreate} onSelect={handleSelect} />
-          </div>
+          {tripContent}
         </div>
-      ) : null}
+      )}
     </section>
   );
 }

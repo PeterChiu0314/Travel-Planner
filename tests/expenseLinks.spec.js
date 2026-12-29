@@ -2,6 +2,7 @@ import {test,expect} from '@playwright/test';
 import {randomUUID as uuid} from 'node:crypto';
 import {boot} from './helpers/expenseBackend.js';
 import {departureFixture} from './helpers/expenseDepartureFixture.js';
+import {newMobileWorkspaceContext} from './helpers/mobileWorkspaceContext.js';
 
 const dialog=page=>page.getByRole('dialog',{name:'選取關聯行程',exact:true});
 const summary=page=>page.getByRole('group',{name:'關聯行程',exact:true});
@@ -113,8 +114,8 @@ test('Mini Dayboard pans and filters without losing selections and flushes the l
  }finally{await page.close();await f.close();}
 });
 
-test('touch swipes pan the Dayboard without toggling a card',async({browser})=>{
- const context=await browser.newContext({viewport:{width:390,height:820},hasTouch:true,isMobile:true});
+test('touch swipes pan the Dayboard without toggling a card',async({browser,baseURL})=>{
+ const context=await newMobileWorkspaceContext(browser,{baseURL,viewport:{width:390,height:820}});
  try{
   const page=await context.newPage();
   await page.goto('/demo/budget');

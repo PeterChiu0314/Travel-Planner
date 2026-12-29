@@ -4,9 +4,9 @@ import SettlementPanel from "../components/SettlementPanel.jsx";
 import TodayMode from "../components/TodayMode.jsx";
 import { dateToInputValue, formatDate } from "../lib/displayFormat.js";
 import { getMapProviderConfig } from "../lib/mapProviderConfig.js";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { LuggagePanel } from "../components/luggage/LuggagePanel.jsx";
-import { ChevronLeft, ChevronRight, Map as MapIcon, PanelRightClose } from "lucide-react";
+import { Map as MapIcon, PanelRightClose } from "lucide-react";
 import RoutePanel from "../components/map/RoutePanel.jsx";
 import DayTabs from "../components/timeline/DayTabs.jsx";
 import useTimelineMapPointPicker from "../components/timeline/useTimelineMapPointPicker.js";
@@ -16,6 +16,7 @@ import { SavedBoard, SavedToggle } from "../features/savedPlaces/SavedBoard.jsx"
 import { supabase } from "../lib/supabase.js";
 import { sortScheduleItems } from "../lib/timelineUntimedOrdering.js";
 import { useDayBoardNavigation, useTimelineMapTransition } from "../components/timeline/timelineNavigation.js";
+import { TimelinePanelResizeHandle, useTimelinePanelResize } from "../components/timeline/TimelinePanelResize.jsx";
 import { ItineraryTimeline } from "../components/timeline/ItineraryTimeline.jsx";
 import { BudgetPanel } from "../components/budget/BudgetPanel.jsx";
 
@@ -94,8 +95,7 @@ export function TripWorkspace(props) {
     }
   }
   const [focusedItemId, setFocusedItemId] = useState(null);
-  const sidePanelsRef = useRef(null);
-  const { isMapClosing, isRouteCollapsed, isRouteLayoutCollapsed, openRouteMap, toggleRouteMap } = useTimelineMapTransition();
+  const { sidePanelsRef, isMapOpening, isRouteCollapsed, isRouteLayoutCollapsed, openRouteMap, toggleRouteMap } = useTimelineMapTransition();
   const alternativesByItem = useMemo(() => {
     const next = {};
     alternatives.forEach((alternative) => {
@@ -108,6 +108,7 @@ export function TripWorkspace(props) {
     [days, items],
   );
   const dayBoardNavigation = useDayBoardNavigation(activeDay, isRouteLayoutCollapsed);
+  const panelResize = useTimelinePanelResize(isRouteLayoutCollapsed, activeTrip?.id);
   const saved = useSavedPlaces({
     collapsed:isRouteLayoutCollapsed, day:activeDay,
     trip:activeTrip,user:currentUserId,client:supabase,canEdit,reload:props.reloadTimeline,
@@ -119,15 +120,16 @@ export function TripWorkspace(props) {
     activeTripId: activeTrip?.id,
     activeSection,
     canEdit,
-    canLoadRealMap: getMapProviderConfig({
+    canAddLocationOnMap: getMapProviderConfig({
       providerId: import.meta.env.VITE_MAP_PROVIDER,
       apiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY,
       enableRealMap: true,
     }).canLoadRealMap,
-    isMapClosing,
+    isMapOpening,
     isRouteCollapsed,
     isRouteLayoutCollapsed,
     openRouteMap,
+    revealMapPanel: panelResize.revealMapPanel,
     sidePanelsRef,
     toggleRouteMap,
   });
@@ -157,9 +159,10 @@ export function TripWorkspace(props) {
       ) : null}
 
       {isTodayMode || isBudgetMode || isAccommodationMode || isTodoMode || isLuggageMode || isSettlementMode ? null : (
-        <div className={`timeline-top-row${isRouteLayoutCollapsed ? " route-collapsed" : ""}`}>
+        <div className={`timeline-top-row${isRouteLayoutCollapsed ? " route-collapsed" : ""}`} style={panelResize.style} data-panel-hidden={panelResize.panelHidden || undefined}>
           <DayTabs
             activeDay={activeDay}
+            boardRef={isRouteLayoutCollapsed ? dayBoardNavigation.boardRef : undefined}
             days={days}
             layoutMode={isRouteLayoutCollapsed ? "collapsed" : "expanded"}
             onActiveDay={selectTimelineDay}
@@ -273,21 +276,14 @@ export function TripWorkspace(props) {
           isTodayMode || isBudgetMode || isAccommodationMode || isTodoMode || isLuggageMode || isSettlementMode
             ? " hidden-section"
             : ""
-        }`}
+        }`} style={panelResize.style}
       >
-        {isRouteLayoutCollapsed ? (
-          <button
-            className="board-scroll-button left"
-            disabled={!dayBoardNavigation.scrollState.left}
-            type="button"
-            aria-label="前一天"
-            onClick={() => dayBoardNavigation.scrollByDirection(-1)}
-          >
-            <ChevronLeft aria-hidden="true" />
-          </button>
-        ) : null}
-        <section className="panel itinerary-panel" ref={dayBoardNavigation.boardRef}>
+        {!isRouteLayoutCollapsed && <TimelinePanelResizeHandle handle={panelResize.handle} map />}
+
+        <section id="formal-itinerary-board" className="panel itinerary-panel" ref={dayBoardNavigation.boardRef}>
           <ItineraryTimeline
+                  useDesktopCardLayout={Boolean(panelResize.style)}
+                  resizeHandle={isRouteLayoutCollapsed ? panelResize.handle : null}
                   accommodations={accommodations} onViewStay={viewStay} onSetStay={stayActions.setItineraryStay}
                   stayDate={days[activeDay] && dateToInputValue(days[activeDay])} jumpToCard={jumpToCard}
                 activeTrip={activeTrip}
@@ -327,6 +323,8 @@ export function TripWorkspace(props) {
               >
               {isRouteLayoutCollapsed ? (
                 <MultiDayTimelineColumns
+                  desktop={Boolean(panelResize.style)}
+                  accommodations={accommodations}
                   activeDay={activeDay}
                   alternativesByItem={alternativesByItem}
                   budgetsByItem={budgetsByItem}
@@ -340,23 +338,15 @@ export function TripWorkspace(props) {
           </ItineraryTimeline>
             </section>
 
-            {isRouteLayoutCollapsed ? (
-              <button
-                className="board-scroll-button right"
-                disabled={!dayBoardNavigation.scrollState.right}
-                type="button"
-                aria-label="後一天"
-                onClick={() => dayBoardNavigation.scrollByDirection(1)}
-              >
-                <ChevronRight aria-hidden="true" />
-              </button>
-            ) : null}
-            {isRouteLayoutCollapsed ? null : (
-              <aside className={`side-panels${isMapClosing ? " is-closing" : ""}`} ref={sidePanelsRef}>
+            {isRouteCollapsed ? null : (
+              <aside className="side-panels" ref={sidePanelsRef}>
                 <RoutePanel key={saved.scope}
                   dayItems={dayItems}
                   focusedItemId={focusedItemId}
                   {...mapPointPicker}
+                  fullMapAdd={canEdit && !foreignSameDayDragActive && mapPointPicker.onStartMapAddLocation
+                    ? { enabled: panelResize.panelHidden, onClick: mapPointPicker.onStartMapAddLocation }
+                    : undefined}
                   mode="formal"
                   routeOverridePointsBySegment={routeOverridePointsBySegment}
                   routeOverrideSaveError={routeOverrideSaveError}

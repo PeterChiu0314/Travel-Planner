@@ -6,11 +6,12 @@ export default function useTimelineMapPointPicker({
   activeTripId,
   activeSection,
   canEdit,
-  canLoadRealMap,
-  isMapClosing,
+  canAddLocationOnMap,
+  isMapOpening,
   isRouteCollapsed,
   isRouteLayoutCollapsed,
   openRouteMap,
+  revealMapPanel,
   sidePanelsRef,
   toggleRouteMap,
 }) {
@@ -58,7 +59,7 @@ export default function useTimelineMapPointPicker({
     setPickedMapPoint(null);
     mapAddLocationPendingRef.current = true;
     setIsMapAddLocationPending(true);
-    if (isRouteLayoutCollapsed || isMapClosing) {
+    if (isRouteLayoutCollapsed) {
       openRouteMap();
       return;
     }
@@ -86,6 +87,7 @@ export default function useTimelineMapPointPicker({
 
   function pickMapPoint(point) {
     if (!point) return;
+    if (mapPickingMode === "map-add") revealMapPanel();
     setPickedMapPoint({ ...point, pickedAt: Date.now(), source: mapPickingMode || "editor" });
     setMapPickingMode(null);
     setMapPointPickFeedback("picked");
@@ -100,6 +102,8 @@ export default function useTimelineMapPointPicker({
     const longitude = Number(details?.longitude);
     if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
     const isMapUrlPoint = details.source === "map-url";
+    const source = isMapUrlPoint || !isMapSearchReplaceActive ? "places-details" : "places-replace";
+    if (source === "places-details") revealMapPanel();
     setPickedMapPoint({
       displayName: details.displayName || "",
       type: details.type, note: details.note,
@@ -110,31 +114,16 @@ export default function useTimelineMapPointPicker({
       longitude,
       pickedAt: Date.now(),
       placeId: details.id || "",
-      source: isMapUrlPoint || !isMapSearchReplaceActive ? "places-details" : "places-replace",
+      source,
     });
     if (mapPickingMode === "map-add") cancelMapPointPick();
     if (isMapAddLocationActive) finishMapAddLocation();
   }
 
   useLayoutEffect(() => {
-    if (!isMapAddLocationPending || isRouteLayoutCollapsed) return undefined;
-    const sidePanels = sidePanelsRef.current;
-    if (!sidePanels) return undefined;
-    const revealAnimations = typeof sidePanels.getAnimations === "function"
-      ? sidePanels.getAnimations().filter((animation) => animation.animationName === "timeline-map-reveal")
-      : [];
-    if (!revealAnimations.length) {
-      activateMapAddLocation();
-      return undefined;
-    }
-    let cancelled = false;
-    Promise.allSettled(revealAnimations.map((animation) => animation.finished)).then(() => {
-      if (!cancelled) activateMapAddLocation();
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [activateMapAddLocation, isMapAddLocationPending, isRouteLayoutCollapsed]);
+    if (!isMapAddLocationPending || isRouteLayoutCollapsed || isMapOpening) return undefined;
+    if (sidePanelsRef.current) activateMapAddLocation();
+  }, [activateMapAddLocation, isMapAddLocationPending, isRouteLayoutCollapsed, isMapOpening, sidePanelsRef]);
 
   useEffect(() => {
     cancelMapAddLocation();
@@ -146,7 +135,6 @@ export default function useTimelineMapPointPicker({
     function handleDocumentPointerDown(event) {
       const target = event.target;
       if (target?.closest?.(".google-map-surface, .map-point-picker-button, .saved-preview-category-menu")) return;
-      if (target?.closest?.(".map-area-point-button")) return;
       cancelMapPointPick();
     }
 
@@ -163,7 +151,6 @@ export default function useTimelineMapPointPicker({
 
   const mapPointPicker = {
     canPickMapPoint: !isRouteLayoutCollapsed && canEdit && (!mapPointEditorState.isOpen || mapPointEditorState.canPick),
-    hasActiveMapPointEditor: mapPointEditorState.canPick,
     isPickingMapPoint: Boolean(mapPickingMode),
     isMapSearchReplaceActive,
     isMapAddLocationActive,
@@ -178,7 +165,7 @@ export default function useTimelineMapPointPicker({
     onMapPointEditorActiveChange: setMapPointEditorState,
     onPickMapPoint: pickMapPoint,
     onSelectPlaceDetails: selectPlaceDetails,
-    onStartMapAddLocation: canLoadRealMap ? startMapAddLocation : undefined,
+    onStartMapAddLocation: canAddLocationOnMap ? startMapAddLocation : undefined,
     onStartMapSearchReplace: startMapSearchReplace,
     onStartMapPointPick: startMapPointPick,
   };
