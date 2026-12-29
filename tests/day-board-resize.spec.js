@@ -539,6 +539,7 @@ test("an unselected Formal day tab keeps its collaborator color in the multi-day
   await expect(peerTab).not.toHaveClass(/\bactive\b/);
   const [red, green, blue] = collaboratorColors.purple.match(/[a-f\d]{2}/gi).map(hex => parseInt(hex, 16));
   await expect(peerTab).toHaveCSS("border-top-color", `rgb(${red}, ${green}, ${blue})`);
+  await expect(peerTab).toHaveCSS("border-top-width", "1px");
   await expect(plainTab).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
 });
 

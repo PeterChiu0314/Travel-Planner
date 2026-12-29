@@ -2596,7 +2596,7 @@ textarea {
 }
 
 .day-tab.has-remote-presence {
-  border: 2px solid var(--trip-presence-color);
+  border-color: var(--trip-presence-color);
 }
 
 .day-tab-index {
