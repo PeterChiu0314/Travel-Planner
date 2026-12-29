@@ -64,7 +64,14 @@ test("two Formal users see a Timeline stay created and unlinked through committe
     const form = page.locator(".item-form");
     await form.getByRole("button", { name: "更多設定", exact: true }).click();
     const save = form.getByRole("button", { name: "儲存", exact: true });
-    const footerOffset = () => save.evaluate(button => button.getBoundingClientRect().top - button.form.getBoundingClientRect().top);
+    const footerOffset = () => save.evaluate(async button => {
+      // ResizeObserver can start the height animation after the editor panel renders.
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      await Promise.allSettled(button.form.getAnimations({ subtree: true })
+        .filter(animation => animation.id === "timeline-height-transition")
+        .map(animation => animation.finished));
+      return button.getBoundingClientRect().top - button.form.getBoundingClientRect().top;
+    });
     const settingsOffset = await footerOffset();
     await form.getByRole("button", { name: /^關聯住宿/ }).click();
     const choices = form.getByRole("group", { name: "選擇住宿" });
@@ -76,15 +83,18 @@ test("two Formal users see a Timeline stay created and unlinked through committe
     await lastChoice.click();
     await expect(lastChoice).toHaveAttribute("aria-pressed", "true");
     expect(await choices.evaluate(list => list.scrollTop)).toBeGreaterThan(0);
-    expect(await footerOffset()).toBeCloseTo(settingsOffset, 0);
+    await expect.poll(footerOffset).toBeCloseTo(settingsOffset, 0);
     await form.locator(".form-actions").getByRole("button", {name:"新增住宿", exact:true}).click();
     await page.getByRole("dialog").getByRole("button", {name:"儲存並關聯"}).click();
-    const createdStay = partner.getByRole("article", { name: "Hotel QA", exact: true });
-    await createdStay.getByRole("button", { name: /^Hotel QA/ }).click();
-    const reference = createdStay.locator(".stay-references").getByRole("button", {name:/Hotel QA/});
-    await expect(reference).toBeVisible();
     const createdChoice = choices.getByRole("button", { name: /Hotel QA/ });
     await expect(createdChoice).toHaveAttribute("aria-pressed", "true");
+    const createdStay = partner.getByRole("article", { name: "Hotel QA", exact: true });
+    const stayDisclosure = createdStay.getByRole("button", { name: /^Hotel QA/ });
+    await expect(stayDisclosure).toBeVisible();
+    if (await stayDisclosure.getAttribute("aria-expanded") === "false") await stayDisclosure.click();
+    await expect(stayDisclosure).toHaveAttribute("aria-expanded", "true");
+    const reference = createdStay.locator(".stay-references").getByRole("button", {name:/Hotel QA/});
+    await expect(reference).toBeVisible();
     await createdChoice.click();
     await expect(createdChoice).toHaveAttribute("aria-pressed", "false");
     await expect(reference).toHaveCount(0);

@@ -1,6 +1,15 @@
 # CURRENT_TASK.md
 
-Updated 2026-12-27. This handoff tracks current work, protected behavior, rollout evidence and the next step. See docs/archive/ for completed checkpoint logs.
+Updated 2026-12-28. This handoff tracks current work, protected behavior, rollout evidence and the next step. See docs/archive/ for completed checkpoint logs.
+
+## 2026-12-28 — Day Board pre-merge acceptance
+
+- Reviewed `codex/day-board-redesign` at `e9ad62d` against `origin/main` at `206b0b3`. The [branch Preview](https://travel-planner-git-codex-day-board-f173b6-peter-chiu-s-projects.vercel.app/) was Ready at the reviewed commit. The #77 Production rollout below is synced from main.
+- Desktop checks passed for map transitions, date tab range and edge scrolling, independent resizers, cross-day moves, saved places, Fixed protection and alternative switching. The #81 and #82 regressions passed.
+- In the Staging Preview, two signed-in accounts on the same QA trip verified day-tab presence color, edit lock and release, same-day and cross-day drag convergence without reload, and map toggling while the other account was editing. Formal creation saved an existing stay link, which followed the visit after the drag operations. Staging readback confirmed the link and the destination date. Both temporary visits were removed, with zero test links remaining.
+- The local [#83](https://github.com/PeterChiu0314/Travel-Planner/issues/83) candidate adds a phone entry notice for Formal and Demo, with a browser preference to remember Continue. Public read-only share opens directly. The full mobile workspace redesign remains outside this acceptance.
+- Updated the alternative editor test to check the accepted desktop layout, and the Formal stay picker test to measure the footer after its height transition settles. Local SQL fixture setup normalizes Windows line endings. The #83 follow-up leaves the accepted desktop UI in place.
+- Final local verification passed 34/34 targeted Chromium tests and the production build. One two-worker run picked up an adjacent saved place in the cross-day drop test. Five isolated reruns and the full single-worker run passed. The existing build chunk-size advisory remains. The candidate is ready for merge review. The Staging evidence above applies to `e9ad62d`, and the #83 follow-up was verified locally.
 
 ## 2026-12-27 — Multi-day Day Board
 
@@ -32,27 +41,23 @@ Branch `codex/day-board-redesign` builds on `c588490`. The user accepted the des
 
 Local build and 15 targeted Chromium tests passed. Additional browser checks measured note truncation and line breaks, icon alignment, fixed header positions during expansion, equal detail padding and warning confirmation. Hosted Preview acceptance for this revision remains pending. This change contains no database migration.
 
-## 2026-12-22 — Issue #77 encoded Untimed peer edits
+## 2026-12-22 — Issue #77 released to Production
 
-When a timed visit crosses days, an existing Untimed visit may need its encoded slot moved while keeping its rank and position relative to the other existing visits. JS and `20261222013326_issue77_preserve_encoded_peer_edit` allow this narrow update under an active peer edit. The RPC verifies the two day manifests and versions, preserves the peer's content, lock and editor version, and still blocks changes that affect the peer's times, rank or transport links.
+[PR #80](https://github.com/PeterChiu0314/Travel-Planner/pull/80) merged into `main` as `ac487eca7394c37b6e07c60da5d5251a62823cd6`. Vercel reports this commit Ready and serving [the production site](https://peter-travel-planner.vercel.app/).
 
-Build and 22 targeted Node/SQL tests passed. Coverage includes the #76 saved-place encoding, an ordinary peer save using its original version after the move, stale manifests and existing transport and expense protections.
+Production Supabase `lqvuqamzmchepgxkftcw` applied the following migrations in order. An independent readback matched all five recorded SQL sources to the repository. The cleanup found zero invalid transport cards, and all 36 existing transport rows were preserved with identical contents.
 
-## 2026-12-21 — Issue #77 transport removal and parallel Untimed edits
+1. `20261220145027_issue77_cross_day`
+2. `20261221134523_issue77_preserve_untimed_order`
+3. `20261221134537_issue77_remove_invalid_transports`
+4. `20261221134548_issue77_transport_cleanup`
+5. `20261222013326_issue77_preserve_encoded_peer_edit`
 
-On `codex/issue-77-cross-day`, preserve existing Untimed ranks when possible and avoid rewriting unaffected peer edits. Keep a transport only between adjacent Timed visits on one day in the original direction. Count valid travel time before overflow, then confirm all implicit removals and automatic Untimed conversions together. Restoring times or order never recreates deleted cards. Timed insertions preserve user times and use the atomic RPC for pair removal. Imports skip interrupted and Untimed pairs. See the [Phase 6 rules](docs/2026-08-09-phase-6-1-time-model-and-auto-scheduling-rules.md).
+- **Production website.** With the map hidden, dragging a visit from Day 1 to Day 2 in the hosted [Timeline Demo](https://peter-travel-planner.vercel.app/demo/timeline) moved the card and rescheduled the affected visits. The signed-in Production Google Map displayed a new saved-place pin with its category color, white icon and no white outline.
+- **Production database.** A rollback-only fixture verified that an editor could move a Timed visit across days while another member held the edit lock on an unaffected Untimed card with an encoded sort order. The card kept its lock and editor version, and the other member could save using that version. The fixture was rolled back and its absence was confirmed after commit.
+- **Staging and CI.** Live two-account testing verified cross-day Realtime updates, draft retention, the delete button lock during editing and transport removal after confirmation. Desktop single-day and concurrent cross-day checks passed for data consistency. The losing account's notification in the simultaneous direct-drop case was not captured. Build, 22 targeted Node/SQL tests and [PR regression CI](https://github.com/PeterChiu0314/Travel-Planner/actions/runs/50990419989) passed.
 
-Staging ledger 89 → 92. Verified migration sources `20261221134523`, `20261221134537` and `20261221134548`. All three existing transports were backed up and valid. The itinerary, expense and link fingerprints matched after installation. A rollback fixture removed two invalid pairs and kept the valid card, paid expense and route. Post-install rollback checks covered single-day removal, lock rejection, cross-day fixed-boundary overflow and unchanged peer edits.
-
-Build, 19 Node/SQL and 141 focused Playwright cases passed. Two browser sessions used simulated change events against local SQL. Live two-account Realtime for the new removal behavior remains unverified. The December 20 live check covered the earlier implementation. Production rollout requires a fresh inventory and backup.
-
-## 2026-12-20 — Issue #77 Timeline cross-day moves
-
-Branch `codex/issue-77-cross-day` starts at #76 commit `3055cc8`. With the map collapsed, drag a visit by its time handle between day boards, including preview columns. The selected day stays put. Both days use the existing scheduler and share one confirmation for removed transports or automatic conversions to Untimed. Formal submits one version-checked `move_timeline_visit` transaction. Visit IDs and existing expense, alternative and #75 stay links survive. Accommodation dates and amounts stay unchanged. Demo updates memory only.
-
-Staging migration `20261220145027_issue77_cross_day` was applied after a rollback rehearsal. The RPC uses SECURITY DEFINER with an empty search path, authenticated execution and explicit trip edit checks. Anonymous execution is denied. Two real accounts on a local build connected to Staging verified a preview-to-preview move with Day 3 selected. Editing E blocked the move. Editing unaffected D allowed it and kept D's editor open. Realtime reflected B at 10:00–11:30 and both rescheduled days. The isolated fixture was removed and trip and visit counts returned to baseline.
-
-Local build, 6 Node/SQL tests and 93 targeted Chromium cases passed. Branch Preview is generated from pushes to this branch. Production has no #77 migration or release.
+The formal cross-day RPC checks both days' visit manifests, versions and edit locks atomically. It preserves visit IDs and valid expense, alternative, stay and route relationships. A normal transport card is retained only between adjacent Timed visits on the same day in its original direction. See the [Phase 6 scheduling rules](docs/2026-08-09-phase-6-1-time-model-and-auto-scheduling-rules.md).
 
 ## 2026-12-17 — Issue #76 Timeline saved places
 

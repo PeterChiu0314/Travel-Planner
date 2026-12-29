@@ -1,0 +1,32 @@
+.mobile-access-gate {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 24px;
+  min-height: 100vh;
+  min-height: 100svh;
+  padding: 24px;
+  text-align: center;
+}
+
+.mobile-access-gate h1 {
+  max-width: 22em;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.mobile-access-gate button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--color-primary);
+  color: var(--color-primary-foreground);
+  font-weight: 600;
+}
+
+.mobile-access-gate button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 3px;
+}
