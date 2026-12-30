@@ -605,9 +605,9 @@ test("the Formal map view uses compact date tabs and the multi-day add button", 
   await expect(selectedTab).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   const selectedFill = await selectedTab.evaluate(tab => {
     const fill = getComputedStyle(tab, "::after");
-    return { color: fill.backgroundColor, inset: fill.inset };
+    return { color: fill.backgroundColor, height: fill.height };
   });
-  expect(selectedFill).toEqual({ color: "rgb(86, 112, 103)", inset: "3px 5px" });
+  expect(selectedFill).toEqual({ color: "rgb(86, 112, 103)", height: "26px" });
   await expect(selectedTab).toHaveCSS("color", "rgb(255, 255, 255)");
   await expect(add).toBeEnabled();
   await expect(add).toHaveCSS("height", "32px");

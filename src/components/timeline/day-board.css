@@ -315,7 +315,7 @@
   .timeline-top-row:not(.route-collapsed) .day-tab.active::after {
     content: "";
     position: absolute;
-    inset: 3px 5px;
+    inset: 2px 5px;
     z-index: -1;
     border-radius: 6px;
     background: #567067;
