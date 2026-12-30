@@ -1,9 +1,9 @@
 # AGENTS.md
 
-Before starting work, read the project operating guide in [AGENT.md](AGENT.md).
+開始工作前，請先讀取同目錄的專案工作指南 [AGENT.md](AGENT.md)。
 
-## UI design previews
+## UI 設計方案預覽
 
-- Use the current branch's running local app, existing components, and project CSS. Open the requested screen and put it in the requested state. Capture the baseline from that same screen with its original styles.
-- For each option, temporarily override only the requested styles in the preview browser. Capture the actual rendered UI. Keep the viewport size, app state, and sample data consistent across captures. Apply the chosen design to the product code once the user asks to proceed.
-- Use a side-by-side comparison when the area is small enough to remain legible. For larger areas, provide a separate screenshot for the baseline and each option at the same viewport size, with consistent framing.
+- 使用目前分支在本機執行的應用程式、既有元件和專案 CSS。開啟指定畫面並操作到指定狀態，再用畫面原有的樣式擷取現行版，作為比較基準。
+- 每個方案只在預覽瀏覽器中暫時覆寫指定的樣式，並擷取實際渲染的畫面。各方案使用相同的瀏覽器可視區域尺寸、應用程式狀態和範例資料。等使用者要求實作後，再將選定方案套用到產品程式碼。
+- 預覽範圍小且並排後仍清楚可讀時，可以並排呈現。範圍大時，現行版和各方案各提供一張截圖，使用相同的瀏覽器可視區域尺寸和截圖範圍。
