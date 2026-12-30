@@ -326,6 +326,10 @@
     }
   }
 
+  .timeline-top-row.route-collapsed {
+    margin-bottom: 4px;
+  }
+
   .timeline-top-row .day-tabs { gap: 7px; }
   .timeline-top-row .day-tab {
     background: #fff;
@@ -352,7 +356,7 @@
   }
   .timeline-workbench .itinerary-panel {padding:0!important;gap:0!important}
   .timeline-workbench.route-collapsed .itinerary-panel {
-    --timeline-column-header-height: 72px;
+    --timeline-column-header-height: 60px;
     --board-top-inset: 4px;
     --board-column-gap: 12px;
     --board-card-inset: 10px;
@@ -403,6 +407,11 @@
     display:flex;align-items:center!important;height:var(--timeline-column-header-height);min-height:var(--timeline-column-header-height);margin:0;padding:0;
     border-bottom:1px solid #e7ebe9;
   }
+
+  .timeline-workbench:not(.route-collapsed) .timeline-day-column.active > .timeline-column-header {
+    border-bottom-color: transparent;
+  }
+
   .timeline-workbench .timeline-column-title h4 {
     font-size: 18px;
   }
@@ -457,7 +466,9 @@
   .timeline-workbench.route-collapsed :is(.timeline-day-column.active, [data-day-motion="exit"]) > .timeline-column-header::after {
     content: "";
     position: absolute;
-    inset: 0;
+    /* Keep the header outline's bottom edge beyond the header clip so it
+       cannot draw a seam across the continuous selected-day surface. */
+    inset: 0 0 calc(-1 * var(--board-radius));
     z-index: -1;
     background: var(--board-selected-surface);
     border-radius: var(--board-radius) var(--board-radius) 0 0;
@@ -486,6 +497,7 @@
   }
 
   .timeline-workbench.route-collapsed .timeline-day-column.active .timeline-column-title {
+    margin-top: 8px;
     border-left: 4px solid var(--color-primary);
     padding-left: 12px;
   }
@@ -617,6 +629,10 @@
   .timeline-workbench .timeline-preview-list {
     padding: 10px 0 10px;
     align-content: start;
+  }
+
+  .timeline-workbench.route-collapsed .timeline-day-column.active > .timeline-card-scroll .timeline {
+    padding-block-start: 7px;
   }
 
   .timeline-workbench .timeline,

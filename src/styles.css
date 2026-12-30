@@ -2089,7 +2089,8 @@ code {
   stroke-width: 1.5px;
 }
 
-.trip-header-icon-button:hover:not(:disabled) {
+.trip-header-icon-button:hover:not(:disabled),
+.timeline-top-row .timeline-map-toggle:hover:not(:disabled) {
   border-color: color-mix(in srgb, var(--color-primary) 28%, transparent);
   background: color-mix(in srgb, var(--color-primary) 10%, transparent);
   color: var(--color-primary);
@@ -2097,6 +2098,7 @@ code {
 
 .trip-header-member-preview:focus-visible,
 .trip-header-icon-button:focus-visible,
+.timeline-top-row .timeline-map-toggle:focus-visible,
 .trip-header-more-menu button:focus-visible {
   outline: 3px solid color-mix(in srgb, var(--color-primary) 28%, transparent);
   outline-offset: 2px;
@@ -2697,11 +2699,9 @@ textarea {
     transform var(--map-glass-transition);
 }
 
-.timeline-map-toggle:hover:not(:disabled),
-.timeline-map-toggle:focus-visible {
-  border-color: rgba(255, 255, 255, 0.42);
-  background: #245341;
-  color: #fff;
+.timeline-top-row .timeline-map-toggle:hover:not(:disabled) {
+  box-shadow: none;
+  transform: none;
 }
 
 @supports ((backdrop-filter: blur(10px)) or (-webkit-backdrop-filter: blur(10px))) {
@@ -2711,24 +2711,12 @@ textarea {
     backdrop-filter: blur(var(--map-glass-blur)) saturate(var(--map-glass-saturation));
     color: var(--ink);
   }
-
-  .timeline-map-toggle:hover:not(:disabled),
-  .timeline-map-toggle:focus-visible {
-    background: rgba(255, 255, 255, 0.2);
-    color: var(--mint-dark);
-  }
 }
 
 .timeline-top-row:where(.route-collapsed) .timeline-map-toggle {
   border-color: var(--line);
   background: var(--paper);
   box-shadow: none;
-  color: var(--ink);
-}
-
-.timeline-top-row.route-collapsed .timeline-map-toggle:hover:not(:disabled, [aria-expanded="true"]) {
-  border-color: var(--line);
-  background: var(--color-surface-subtle);
   color: var(--ink);
 }
 
@@ -2836,12 +2824,6 @@ textarea {
   .timeline-workbench .itinerary-panel > * {
     position: relative;
     z-index: 1;
-  }
-}
-
-@media (min-width: 961px) {
-  .timeline-top-row .timeline-map-toggle:hover:not(:disabled) {
-    transform: none;
   }
 }
 
