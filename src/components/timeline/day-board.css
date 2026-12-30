@@ -353,8 +353,16 @@
   .timeline-top-row:not(.route-collapsed) .day-tab:not(.has-remote-presence) {
     border-color: transparent;
   }
+  .timeline-top-row:not(.route-collapsed) .day-tab.active {
+    background: #e6ece8;
+    color: #214c43;
+  }
+  .timeline-top-row:not(.route-collapsed) .day-tab.active:not(.has-remote-presence) {
+    border-color: #adc7ba;
+  }
   .timeline-top-row .day-tab:focus-visible { outline: 2px solid #699b89; outline-offset: -4px; }
   .timeline-top-row .day-tab.active .day-tab-date { color: #d3e7e1; }
+  .timeline-top-row:not(.route-collapsed) .day-tab.active .day-tab-date { color: #3d5f52; }
   .timeline-top-row .day-tab-index { font-weight: 650; }
 
   .timeline-workbench {
@@ -430,20 +438,23 @@
     padding-inline: 20px 10px;
   }
 
-  .timeline-workbench:not(.route-collapsed) .timeline-column-header .timeline-add-button {
-    height: 34px;
-    min-height: 34px;
-    padding-inline: 12px;
-    border-color: #3f6d5e;
-    background: #3f6d5e;
-    color: #fff;
-    font-size: 13px;
+  .timeline-workbench .timeline-column-header .timeline-add-button {
+    margin-top: 4px;
+    padding-inline: 8px 10px;
+    color: var(--color-primary-foreground);
+    background: var(--color-primary);
+    height: 32px;
+    border-radius: 20px;
   }
 
-  .timeline-workbench:not(.route-collapsed) .timeline-column-header .timeline-add-button:hover:not(:disabled) {
-    border-color: #345d50;
-    background: #345d50;
-    color: #fff;
+  .timeline-workbench .timeline-column-header .timeline-add-button > span {
+    position: relative;
+    inset-block-start: 1px;
+  }
+
+  .timeline-workbench .timeline-column-header .timeline-add-button:hover:not(:disabled) {
+    background: #183b32;
+    color: var(--color-primary-foreground);
   }
 
   .timeline-workbench.route-collapsed .timeline-column-header {
@@ -513,18 +524,6 @@
 
   .timeline-workbench.route-collapsed .timeline-day-column.active .timeline-column-title :is(h3, p) {
     color: var(--color-primary);
-  }
-
-  .timeline-workbench.route-collapsed .timeline-column-header .timeline-add-button {
-    margin-top: 4px;
-    color: white;
-    background: var(--color-primary);
-    height: 32px;
-    border-radius: 20px;
-  }
-
-  .timeline-workbench.route-collapsed .timeline-column-header .timeline-add-button:hover {
-    background: #183b32;
   }
 
   .timeline-workbench .timeline-day-preview :is(.timeline-item, .transport-card) {

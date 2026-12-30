@@ -297,6 +297,10 @@
   box-shadow: var(--shadow);
 }
 
+.timeline-workbench:not(.route-collapsed) > .saved-board .saved-row.group {
+  background-color: color-mix(in srgb, var(--category-text) 9%, transparent);
+}
+
 :is(.saved-layers-panel, .timeline-workbench:not(.route-collapsed) > .saved-board) > .map-panel-header {
   display: flex;
   flex: none;
