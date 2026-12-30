@@ -2459,9 +2459,12 @@ textarea {
 }
 
 .day-tabs {
+  --day-tab-height: 32px;
+  position: relative;
   display: flex;
+  align-items: flex-start;
   height: 36px;
-  gap: 4px;
+  gap: 8px;
   overflow-x: auto;
   cursor: grab;
   padding: 0;
@@ -2576,15 +2579,15 @@ textarea {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex: 0 0 116px;
-  width: 116px;
-  height: 36px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.85);
+  flex: 0 0 94px;
+  width: 94px;
+  height: var(--day-tab-height);
+  gap: 9px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
   color: var(--ink);
-  padding: 0 10px;
-  font-size: 14px;
+  padding: 0 6px;
   line-height: 1;
   white-space: nowrap;
   transition: border-color 140ms ease, color 140ms ease;
@@ -2608,26 +2611,24 @@ textarea {
 }
 
 .day-tab-index {
+  font-size: 13px;
   font-weight: 800;
 }
 
-.day-tab-separator {
-  font-weight: 500;
-  font-size: 0;
-}
-
-.day-tab-separator::before {
-  content: "·";
-  font-size: 14px;
-}
-
 .day-tab-date {
-  font-weight: 500;
+  font-size: 11px;
+  font-weight: 400;
   color: var(--muted);
 }
 
-.day-tab-separator::before {
-  content: "·";
+.day-tab + .day-tab::before {
+  position: absolute;
+  inset-block: 8px;
+  inset-inline-start: -5px;
+  width: 1px;
+  background: #a4b9ae;
+  pointer-events: none;
+  content: "";
 }
 
 .content-grid {
@@ -5148,24 +5149,6 @@ textarea {
 .google-map-surface.is-map-add-location .google-map-canvas,
 .google-map-surface.is-map-add-location .google-map-canvas * {
   cursor: crosshair !important;
-}
-
-.google-map-empty-hint {
-  position: absolute;
-  left: 50%;
-  top: 18px;
-  z-index: 2;
-  max-width: min(320px, calc(100% - 32px));
-  padding: 7px 10px;
-  border: 1px solid rgba(95, 143, 184, 0.28);
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.9);
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 800;
-  text-align: center;
-  transform: translateX(-50%);
-  pointer-events: none;
 }
 
 .map-point-warning {

@@ -198,9 +198,6 @@ export default function DayTabs({ activeDay, days, layoutMode = "expanded", onAc
             onClick={() => range ? onActiveDay(index) : selectDay(index)}
           >
           <span className="day-tab-index">DAY {index + 1}</span>
-          <span className="day-tab-separator" aria-hidden="true">
-            ·
-          </span>
           <span className="day-tab-date">{formatDayTabDate(date)}</span>
           </button>
         );

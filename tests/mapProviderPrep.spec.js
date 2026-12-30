@@ -387,12 +387,11 @@ test("Phase 5.1c Google provider stays markers-only and provider-neutral", () =>
   expect(googleProviderSource).not.toContain("AdvancedMarkerElement");
 });
 
-test("Phase 5.1d Google provider keeps base map for empty or no-coordinate days", () => {
+test("Phase 5.1d Google provider keeps base map without the empty-day hint", () => {
   const googleProviderSource = readRepoFile("src/components/map/providers/GoogleMapProvider.lazy.jsx");
 
   expect(googleProviderSource).toContain("DEFAULT_ZOOM");
-  expect(googleProviderSource).toContain("This day has no coordinate markers yet");
-  expect(googleProviderSource).toContain("!coordinateMarkers.length");
+  expect(googleProviderSource).not.toContain("This day has no coordinate markers yet");
   expect(googleProviderSource).toContain("mapRef.current.setCenter(DEFAULT_CENTER)");
   expect(googleProviderSource).not.toContain("renderFailed || !coordinateMarkers.length");
 });
@@ -438,8 +437,6 @@ test("Phase 5.1e Google map layout fills the route map surface", () => {
   expect(stylesSource).toContain(".google-map-canvas .gm-style");
   expect(stylesSource).toContain(".timeline-workbench .side-panels > .route-panel > .google-map-surface");
   expect(stylesSource).toContain("inset: 0");
-  expect(stylesSource).toContain(".google-map-empty-hint");
-  expect(stylesSource).toContain("pointer-events: none");
   expect(stylesSource).toContain(".route-map");
   expect(stylesSource).toContain("min-height: 220px");
 });

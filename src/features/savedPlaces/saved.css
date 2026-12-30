@@ -293,8 +293,18 @@
 
 .saved-layers-panel,
 .timeline-workbench:not(.route-collapsed) > .saved-board {
+  --map-panel-hover-fill: rgb(255 255 255 / 48%);
+  --map-panel-hover-border: color-mix(in srgb, var(--color-primary) 18%, transparent);
+  --map-panel-hover-duration: 140ms;
   border-radius: 12px;
   box-shadow: var(--shadow);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .saved-layers-panel,
+  .timeline-workbench:not(.route-collapsed) > .saved-board {
+    --map-panel-hover-duration: 0ms;
+  }
 }
 
 .timeline-workbench:not(.route-collapsed) > .saved-board .saved-row.group {
@@ -332,8 +342,9 @@
   background: transparent;
 }
 
-.map-panel-header > button:hover {
-  background: var(--color-surface-subtle);
+:is(.saved-layers-panel, .timeline-workbench:not(.route-collapsed) > .saved-board) > .map-panel-header > button:hover {
+  background: var(--map-panel-hover-fill);
+  color: var(--color-primary);
 }
 
 .saved-layers-options {
@@ -367,9 +378,25 @@
   font-weight: 400;
   cursor: pointer;
 }
-.saved-layers-panel label:hover,
-.saved-layers-panel label:focus-within {
-  background: var(--color-surface-subtle);
+.saved-layers-panel label:is(:hover, :has(input:focus-visible)),
+.timeline-workbench:not(.route-collapsed) > .saved-board .saved-row:not(.group, .selected, .dragging):is(:hover, :has(button:focus-visible)) {
+  background: var(--map-panel-hover-fill);
+  box-shadow: inset 0 0 0 1px var(--map-panel-hover-border);
+}
+
+.timeline-workbench:not(.route-collapsed) > .saved-board .saved-row.group > button:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--category-text) 8%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--category-text) 22%, transparent);
+}
+
+.timeline-workbench:not(.route-collapsed) > .saved-board .saved-row.group > button:is(:hover, :focus-visible) svg:last-child {
+  color: var(--category-text);
+}
+
+.saved-layers-panel label,
+.timeline-workbench:not(.route-collapsed) > .saved-board :is(.saved-row, .saved-row.group > button),
+:is(.saved-layers-panel, .timeline-workbench:not(.route-collapsed) > .saved-board) > .map-panel-header > button {
+  transition: background-color var(--map-panel-hover-duration), box-shadow var(--map-panel-hover-duration), color var(--map-panel-hover-duration);
 }
 .saved-layers-panel label > svg {color: var(--muted)}
 .saved-layers-panel svg,

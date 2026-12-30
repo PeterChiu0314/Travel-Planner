@@ -4,15 +4,17 @@
   inherits: true;
 }
 
+@property --map-grip-bulge {
+  syntax: "<length>";
+  initial-value: 13.5px;
+  inherits: true;
+}
+
 .timeline-workbench.route-collapsed > .itinerary-panel::-webkit-scrollbar:horizontal {
   height: 0;
 }
 
-.timeline-top-row .day-tabs.has-board-range {
-  --day-tab-range-height: 32px;
-  position: relative;
-  align-items: flex-start;
-  gap: 8px;
+.day-tabs.has-board-range {
   touch-action: pan-y;
 }
 
@@ -25,7 +27,7 @@
 .day-tabs-board-range {
   position: absolute;
   top: 0;
-  height: var(--day-tab-range-height);
+  height: var(--day-tab-height);
   border: 1px solid #c3d7cb;
   border-radius: 9px;
   background: #e4efe8;
@@ -66,47 +68,6 @@
   .day-tabs-board-grip {
     transition: none;
   }
-}
-
-.timeline-top-row .day-tabs.has-board-range .day-tab {
-  position: relative;
-  height: var(--day-tab-range-height);
-  flex-basis: 94px;
-  width: 94px;
-  gap: 9px;
-  padding-inline: 6px;
-  border-radius: 8px;
-}
-
-.timeline-top-row .day-tabs.has-board-range .day-tab:not(.active, :hover) {
-  background: transparent;
-}
-
-.timeline-top-row .day-tabs.has-board-range .day-tab:not(.active, :hover, .has-remote-presence) {
-  border-color: transparent;
-}
-
-.day-tabs.has-board-range .day-tab-index {
-  font-size: 13px;
-}
-
-.day-tabs.has-board-range .day-tab-date {
-  font-size: 11px;
-  font-weight: 400;
-}
-
-.day-tabs.has-board-range .day-tab-separator {
-  display: none;
-}
-
-.day-tabs.has-board-range .day-tab + .day-tab::before {
-  position: absolute;
-  inset-block: 8px;
-  inset-inline-start: -5px;
-  width: 1px;
-  background: #a4b9ae;
-  pointer-events: none;
-  content: "";
 }
 
 .day-tabs.has-board-range:active,
@@ -330,40 +291,38 @@
     margin-bottom: 4px;
   }
 
-  .timeline-top-row .day-tabs { gap: 7px; }
   .timeline-top-row .day-tab {
-    background: #fff;
     color: #435851;
-    gap: 6px;
-    border-radius: 10px;
-    font-size: 13px;
     cursor: pointer;
   }
-  .timeline-top-row .day-tab:not(.has-remote-presence) { border-color: #d7e1dc; }
   .timeline-top-row .day-tab:not(.active):hover { background: #eff6f2; color: #214c43; }
   .timeline-top-row .day-tab:not(.active, .has-remote-presence):hover { border-color: #8eafa2; }
   .timeline-top-row .day-tab.active { background: #214c43; color: #fff; box-shadow: none; }
   .timeline-top-row .day-tab.active:not(.has-remote-presence) { border-color: #214c43; }
-  .timeline-top-row:not(.route-collapsed) .day-tab:not(.active) {
-    background: var(--map-itinerary-card-bg);
-  }
-  .timeline-top-row:not(.route-collapsed) .day-tab:not(.active):hover {
-    background: color-mix(in srgb, var(--map-itinerary-card-bg) 94%, var(--color-primary));
-  }
-  .timeline-top-row:not(.route-collapsed) .day-tab:not(.has-remote-presence) {
-    border-color: transparent;
-  }
-  .timeline-top-row:not(.route-collapsed) .day-tab.active {
-    background: #e6ece8;
-    color: #214c43;
-  }
-  .timeline-top-row:not(.route-collapsed) .day-tab.active:not(.has-remote-presence) {
-    border-color: #adc7ba;
-  }
   .timeline-top-row .day-tab:focus-visible { outline: 2px solid #699b89; outline-offset: -4px; }
   .timeline-top-row .day-tab.active .day-tab-date { color: #d3e7e1; }
-  .timeline-top-row:not(.route-collapsed) .day-tab.active .day-tab-date { color: #3d5f52; }
   .timeline-top-row .day-tab-index { font-weight: 650; }
+
+  .timeline-top-row:not(.route-collapsed) .day-tab.active {
+    isolation: isolate;
+    background: transparent;
+  }
+
+  .timeline-top-row:not(.route-collapsed) .day-tab.active:not(.has-remote-presence) {
+    border-color: transparent;
+  }
+
+  .timeline-top-row:not(.route-collapsed) .day-tab.active::after {
+    content: "";
+    position: absolute;
+    inset: 2px 5px;
+    z-index: -1;
+    border-radius: 6px;
+    background: #567067;
+    pointer-events: none;
+  }
+
+  .timeline-top-row:not(.route-collapsed) .day-tab.active .day-tab-date { color: #f1f6f3; }
 
   .timeline-workbench {
     --timeline-card-leading-width: 50px;
@@ -1273,6 +1232,58 @@
   }
   .timeline-workbench:not(.route-collapsed) .map-panel-resize {
     --resize-top-extension: 66px;
+  }
+}
+
+@media (min-width: 1101px) {
+  @supports (clip-path: shape(from 0 0, hline to 100%, vline to 100%, close)) {
+    .timeline-workbench:not(.route-collapsed):has(> .map-panel-resize) {
+      --map-grip-top: calc(50% + var(--timeline-map-lift) / 2 - 57.5px);
+      --map-grip-edge: vline to var(--map-grip-top),
+        curve by var(--map-grip-bulge) 57.5px with 0px 31px / var(--map-grip-bulge) 38px,
+        curve by calc(-1 * var(--map-grip-bulge)) 57.5px with 0px 19px / calc(-1 * var(--map-grip-bulge)) 26px,
+        vline to 100%, hline to 0, vline to 0, close;
+    }
+
+    .timeline-workbench:has(> .map-panel-resize:is([data-near], :hover:not([data-mute-hover]), [data-dragging])) {
+      --map-grip-bulge: 19.5px;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .timeline-workbench:not(.route-collapsed):has(> .map-panel-resize) {
+        transition: --map-grip-bulge 300ms cubic-bezier(.22, .82, .28, 1);
+      }
+    }
+
+    .timeline-workbench:not(.route-collapsed):has(> .map-panel-resize)::before {
+      width: calc(var(--timeline-dayboard-width) + 20px);
+      border-right: 0;
+      clip-path: shape(from var(--timeline-dayboard-width) 0, var(--map-grip-edge));
+    }
+
+    .timeline-workbench:not(.route-collapsed):has(> .map-panel-resize[data-panel-hidden])::before {
+      display: block;
+    }
+
+    /* Trace the same edge twice to leave a continuous one-pixel glass rim. */
+    .timeline-workbench:not(.route-collapsed):has(> .map-panel-resize)::after {
+      content: "";
+      position: absolute;
+      inset: calc(-1 * var(--timeline-map-lift)) auto 0 0;
+      width: calc(var(--timeline-dayboard-width) + 20px);
+      z-index: 2;
+      pointer-events: none;
+      background: var(--map-glass-border);
+      opacity: calc(var(--timeline-collapse-opacity, 1) * var(--timeline-map-reveal-progress, 1));
+      clip-path: shape(evenodd from var(--timeline-dayboard-width) 0, var(--map-grip-edge),
+        move to calc(var(--timeline-dayboard-width) - 1px) 0, var(--map-grip-edge));
+    }
+
+    .timeline-workbench:not(.route-collapsed) > .map-panel-resize::before {
+      background: transparent;
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
   }
 }
 
