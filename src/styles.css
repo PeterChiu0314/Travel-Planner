@@ -2861,14 +2861,6 @@ textarea {
   view-transition-name: map-sidebar;
 }
 
-:root[data-map-slide] .timeline-workbench:not(.route-collapsed) .timeline-item {
-  background: white;
-}
-
-:root[data-map-slide] .timeline-workbench:not(.route-collapsed)::before {
-  background: var(--map-slide-sidebar-background);
-}
-
 :root[data-map-slide] .timeline-workbench > .side-panels {
   view-transition-name: route-map;
 }
@@ -2879,7 +2871,27 @@ textarea {
 
 :root[data-map-slide] .timeline-top-row:not(.route-collapsed) > .day-tabs-shell {
   view-transition-name: map-sidebar-tabs;
-  background: var(--map-slide-sidebar-background);
+}
+
+@supports not (backdrop-filter: blur(10px)) {
+  :root[data-map-slide="in"] .timeline-workbench:not(.route-collapsed) .timeline-item {
+    background: white;
+  }
+
+  :root[data-map-slide="in"] .timeline-workbench:not(.route-collapsed)::before,
+  :root[data-map-slide="in"] .timeline-top-row:not(.route-collapsed) > .day-tabs-shell {
+    background: var(--map-slide-sidebar-background);
+  }
+}
+
+@supports (backdrop-filter: blur(10px)) {
+  :root[data-map-slide="out"] .timeline-workbench.route-collapsed {
+    view-transition-name: day-board;
+  }
+
+  :root[data-map-slide="out"] .timeline-top-row.route-collapsed > .day-tabs-shell {
+    view-transition-name: board-tabs;
+  }
 }
 
 :root[data-map-slide] .timeline-map-toggle {
@@ -2934,6 +2946,37 @@ textarea {
 :root[data-map-slide]::view-transition-new(map-sidebar),
 :root[data-map-slide]::view-transition-new(map-sidebar-tabs) {
   animation-direction: reverse;
+}
+
+@supports (backdrop-filter: blur(10px)) {
+  :root[data-map-slide] .timeline-workbench:not(.route-collapsed)::before,
+  :root[data-map-slide] .timeline-workbench:not(.route-collapsed) .itinerary-panel::before {
+    backdrop-filter: none;
+  }
+
+  :root[data-map-slide]::view-transition-old(map-sidebar),
+  :root[data-map-slide]::view-transition-new(map-sidebar) {
+    /* The snapshot spans the workbench. Keep the blur within the sliding pane. */
+    clip-path: inset(0 calc(100% + var(--map-sidebar-offset) + 20px) 0 0);
+    backdrop-filter: blur(var(--map-glass-blur)) saturate(110%);
+  }
+
+  :root[data-map-slide]::view-transition-old(day-board),
+  :root[data-map-slide]::view-transition-new(day-board),
+  :root[data-map-slide]::view-transition-old(board-tabs),
+  :root[data-map-slide]::view-transition-new(board-tabs) {
+    animation: route-board-reveal var(--map-slide-duration) var(--map-slide-ease) both;
+  }
+
+  :root[data-map-slide]::view-transition-old(day-board),
+  :root[data-map-slide]::view-transition-old(board-tabs) {
+    animation-direction: reverse;
+  }
+
+  @keyframes route-board-reveal {
+    from { clip-path: inset(0 0 0 calc(-1 * var(--map-sidebar-offset) - 20px)); }
+    to { clip-path: inset(0 0 0 -20px); }
+  }
 }
 
 @keyframes route-sidebar-slide {

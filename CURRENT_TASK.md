@@ -1,6 +1,11 @@
 # CURRENT_TASK.md
 
-Updated 2026-12-29. This handoff tracks current work, protected behavior, rollout evidence and the next step. See docs/archive/ for completed checkpoint logs.
+Updated 2026-12-30. This handoff tracks current work, protected behavior, rollout evidence and the next step. See docs/archive/ for completed checkpoint logs.
+
+## 2026-12-30 — Frosted itinerary pane during map transitions
+
+- Both desktop map transitions keep the itinerary pane translucent and limit the backdrop blur to its sliding width. The Day Board and its date tabs are clipped at the moving edge of the pane to prevent overlapping text from showing through.
+- Verified locally in desktop Chromium with mid-transition screenshots in both directions and checks that the clips follow the pane edge. The date tab slide and multi-day column resize tests passed, along with the production build. This change is local to the redesign worktree.
 
 ## 2026-12-29 — Day Board transport editor acceptance
 
