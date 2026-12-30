@@ -464,6 +464,35 @@ test("demo date tabs distinguish board dragging from day selection", async ({ pa
   await expect(scrollbar).toHaveCount(0);
 });
 
+test("multi-day tabs stay compact when the board range disappears on resize", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/demo/timeline?dayBoardPreview=1");
+
+  const nav = page.getByRole("navigation", { name: "日期切換" });
+  const tabs = nav.locator(".day-tab");
+  const range = nav.getByRole("scrollbar", { name: "左右瀏覽多日行程" });
+  const board = page.locator("#demo-itinerary-board");
+  const boardOverflow = () => board.evaluate(element => element.scrollWidth - element.clientWidth);
+  await expect(tabs).toHaveCount(6);
+  await expect.poll(boardOverflow).toBeGreaterThan(1);
+  await expect(range).toBeVisible();
+  await expect(tabs.first()).toHaveCSS("width", "94px");
+
+  await page.setViewportSize({ width: 2560, height: 900 });
+  await expect.poll(boardOverflow).toBeLessThanOrEqual(1);
+  await expect(range).toHaveCount(0);
+  await expect(tabs.first()).toHaveCSS("width", "94px");
+  await expect(tabs.first()).toHaveCSS("height", "32px");
+  await tabs.nth(1).click();
+  await expect(tabs.nth(1)).toHaveClass(/\bactive\b/);
+  await expect(board.locator(".timeline-day-column.active")).toHaveAttribute("data-day-index", "1");
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(range).toBeVisible();
+  await expect(tabs.nth(1)).toHaveClass(/\bactive\b/);
+});
+
 test("the 30-day demo follows the board range and keeps scrolling at both date-strip edges", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: "reduce" });

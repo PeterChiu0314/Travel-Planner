@@ -8,11 +8,14 @@
   height: 0;
 }
 
-.timeline-top-row .day-tabs.has-board-range {
-  --day-tab-range-height: 32px;
+.timeline-top-row.route-collapsed .day-tabs {
+  --day-tab-height: 32px;
   position: relative;
   align-items: flex-start;
   gap: 8px;
+}
+
+.day-tabs.has-board-range {
   touch-action: pan-y;
 }
 
@@ -25,7 +28,7 @@
 .day-tabs-board-range {
   position: absolute;
   top: 0;
-  height: var(--day-tab-range-height);
+  height: var(--day-tab-height);
   border: 1px solid #c3d7cb;
   border-radius: 9px;
   background: #e4efe8;
@@ -68,9 +71,9 @@
   }
 }
 
-.timeline-top-row .day-tabs.has-board-range .day-tab {
+.timeline-top-row.route-collapsed .day-tab {
   position: relative;
-  height: var(--day-tab-range-height);
+  height: var(--day-tab-height);
   flex-basis: 94px;
   width: 94px;
   gap: 9px;
@@ -78,28 +81,28 @@
   border-radius: 8px;
 }
 
-.timeline-top-row .day-tabs.has-board-range .day-tab:not(.active, :hover) {
+.timeline-top-row.route-collapsed .day-tab:not(.active, :hover) {
   background: transparent;
 }
 
-.timeline-top-row .day-tabs.has-board-range .day-tab:not(.active, :hover, .has-remote-presence) {
+.timeline-top-row.route-collapsed .day-tab:not(.active, :hover, .has-remote-presence) {
   border-color: transparent;
 }
 
-.day-tabs.has-board-range .day-tab-index {
+.timeline-top-row.route-collapsed .day-tab-index {
   font-size: 13px;
 }
 
-.day-tabs.has-board-range .day-tab-date {
+.timeline-top-row.route-collapsed .day-tab-date {
   font-size: 11px;
   font-weight: 400;
 }
 
-.day-tabs.has-board-range .day-tab-separator {
+.timeline-top-row.route-collapsed .day-tab-separator {
   display: none;
 }
 
-.day-tabs.has-board-range .day-tab + .day-tab::before {
+.timeline-top-row.route-collapsed .day-tab + .day-tab::before {
   position: absolute;
   inset-block: 8px;
   inset-inline-start: -5px;
