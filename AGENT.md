@@ -1,20 +1,21 @@
 # AGENT.md
 
-For Budget work, start with [CURRENT_TASK](CURRENT_TASK.md), [desktop design](DESIGN.md), [Budget UX rules](docs/UX_RULES.md#budget-ux-rules) and the [bug ledger](docs/BUGS.md). Check the current branch and commit before editing. Treat local code, Staging migration history and Preview acceptance as separate evidence. Applied migrations are immutable. Production/main and original financial and other workspace data remain protected.
+Check the requested branch, worktree, commit and working-tree status before editing. Read [CURRENT_TASK.md](CURRENT_TASK.md) for the active handoff, then consult the relevant [design](DESIGN.md), [UX rules](docs/UX_RULES.md), [architecture guide](docs/architecture/travel-studio-boundaries.md) or [bug ledger](docs/BUGS.md). Keep Production, `main` and original workspace data protected within the authorized scope.
 
-This file is the operating guide for future AI agents working on this travel planner. It is intentionally project-specific. Do not treat this as generic SaaS boilerplate.
+[AGENTS.md](AGENTS.md) is the Codex entry point and defines the UI preview workflow. This guide holds the project's operating and regression rules.
 
 ## Documentation Layout
 
-On `codex/budget-collaboration-redesign`, Native Expense is the sole Budget runtime. Use `ExpenseWorkspace` with `expenseEditor` and `expenseTransport`. Preserve scoped refresh and editor handoff, atomic itinerary links, field lease authority (20 seconds clean, 60 seconds dirty), the 60-second Rates lease and planning-only quote updates. Preserve drafts, explicit participant exclusions, version checks and exact request IDs for unknown responses. See the [legacy retirement handoff](docs/2026-11-07-issue23-legacy-budget-retirement.md).
+Native Expense is the Budget runtime in the current codebase. Use `ExpenseWorkspace` with `expenseEditor` and `expenseTransport`. Preserve scoped refresh and editor handoff, atomic itinerary links, field lease authority (20 seconds clean, 60 seconds dirty), the 60-second Rates lease and planning-only quote updates. Preserve drafts, explicit participant exclusions, version checks and exact request IDs for unknown responses. See the [legacy retirement handoff](docs/2026-11-07-issue23-legacy-budget-retirement.md).
 
 Keep the existing grouped table and right-side tabs. Planning uses one amount and participant editor, the existing payment pill and the footer save status. Preserve browser-native input undo and the existing Continue/Discard flow. The Budget UX rules cover removed workflows and payment behavior.
 
 Root Markdown files are entry points:
 
-- `AGENT.md`: agent operating guide.
+- `AGENTS.md`: Codex entry point and UI preview rules.
+- `AGENT.md`: project operating guide.
 - `CURRENT_TASK.md`: current project status and active phase handoff.
-- Keep `CURRENT_TASK.md` concise: current branch/phase, protected contracts, latest verified rollout state, validation limits and next step. Link implementation/QA details from active `docs/` handoffs; replace superseded status instead of prepending repeated checkpoint logs.
+- Keep `CURRENT_TASK.md` concise and use the implementation as the source for current behavior. Record the current branch, protected contracts, verified rollout state, validation limits and next step. Link detailed implementation and QA evidence from active handoffs and replace superseded status.
 - `DESIGN.md`: current Formal desktop design rules. Desktop is the current development and acceptance priority; mobile/tablet design is deferred.
 - `README.md`: general project README.
 
@@ -50,7 +51,6 @@ Current priorities:
 
 - Stability and regression safety.
 - UX polish on existing flows.
-- Mobile travel mode.
 - Demo consistency with the formal UI.
 - Clear separation between production data flows and mock/demo flows.
 
@@ -71,8 +71,8 @@ Actual current stack:
 - React 18.3.1.
 - Vite 5.4.x.
 - Plain JavaScript with JSX. There is no TypeScript in the repo right now.
-- Plain CSS in `src/styles.css`. There is no Tailwind setup right now.
-- Supabase JS client `@supabase/supabase-js` 2.45.x.
+- Plain CSS in `src/styles.css` and feature stylesheets.
+- Supabase JS v2. Check `package-lock.json` for the installed dependency version.
 - dnd-kit is used for Timeline sortable drag preview: `@dnd-kit/core`, `@dnd-kit/sortable`, and `@dnd-kit/utilities`.
 - Supabase Auth with Google OAuth.
 - Supabase Postgres with RLS.
@@ -88,14 +88,16 @@ Important correction for future agents:
 - Do not assume this is Next.js. It is currently a Vite SPA.
 - Do not add TypeScript, Tailwind, Next.js App Router, or a component framework unless explicitly requested and migration scope is approved.
 - Environment variables are Vite-style: `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
-- Google Maps local demo configuration is also Vite-style and belongs only in untracked local env files such as `.env.local`: `VITE_MAP_PROVIDER` and `VITE_GOOGLE_MAPS_API_KEY`.
+- For local Formal Google Maps configuration, use an untracked file such as `.env.local`. The map reads `VITE_MAP_PROVIDER`, `VITE_GOOGLE_MAPS_API_KEY` and `VITE_GOOGLE_MAPS_PLACES_ENABLED`.
 - Never commit, print, log, or paste Google Maps API keys. Demo mode must remain static-only; Formal Google Maps work is gated by `MapPanel` / `GoogleMapProvider.lazy` and local or deployment env vars.
 - Never put a Supabase service role key in frontend code.
 - Windows / PowerShell encoding, `npm.cmd`, and Vite dev server startup notes are documented in `docs/DEV_SETUP_WINDOWS.md`.
 
 Key files:
 
-- `src/App.jsx`: entry selection for Formal, Demo and public share.
+- `src/App.jsx` and `src/app/entryRoutes.js`: entry selection for Formal, Demo and public share.
+- `src/app/FormalWorkspace.jsx` and `src/app/TripWorkspace.jsx`: Formal orchestration and active trip views.
+- `src/components/timeline/` and `src/features/savedPlaces/`: shared Day Board and saved-place UI.
 - `src/styles.css`: shared baseline styles and legacy page styling.
 - `src/components/budget/` and `src/components/workspace/`: scoped desktop workspace UI and CSS; shared by Formal and local Demo.
 - `src/lib/supabase.js`: Supabase client creation.
@@ -113,12 +115,10 @@ The app is currently a single-page React app. It does not use a router package. 
 
 Routing priority in `src/App.jsx`:
 
-1. `/demo` and `/demo/*` enter `DemoApp` before Supabase Auth.
-2. Missing Supabase config shows `ConfigMissing`.
-3. `?share=` enters `ShareView` and uses `get_share_snapshot`.
-4. Unready auth shows loading.
-5. No session shows `LoginView`.
-6. Authenticated users enter the formal app shell.
+1. `/demo` and the recognized Demo paths enter `DemoApp` through `MobileAccessGate` without Supabase Auth.
+2. `?share=` uses `PublicShare` and `get_share_snapshot` when Supabase is configured. Public share opens directly on phones.
+3. Other requests enter `FormalWorkspace` through `MobileAccessGate` when Supabase is configured. Formal handles auth loading, login and the signed-in workspace.
+4. Public share and Formal show the configuration notice when their Supabase configuration is missing.
 
 Protected rule:
 
@@ -153,7 +153,7 @@ Formal app data flow:
 7. Most mutations call Supabase then reload trip data; luggage applies canonical RPC results and performs scoped refresh only for conflicts/recovery.
 8. Realtime also reloads trip data when relevant tables change.
 
-On the Budget feature branch, `read_expense_snapshot` loads the native expense graph independently. Timeline, accommodation and settlement use projections from that graph. A valid same-account and same-trip cached graph supports viewing only until an authoritative read succeeds.
+`read_expense_snapshot` loads the native expense graph independently. Timeline, accommodation and settlement use projections from that graph. A valid same-account and same-trip cached graph supports viewing only until an authoritative read succeeds.
 
 Offline read flow:
 
@@ -193,13 +193,7 @@ Only `request_trip_membership` should be directly callable from the frontend amo
 
 Migrations are in `supabase/migrations`.
 
-Applied production migrations:
-
-- `016_apply_trip_date_change.sql`
-- `017_confirm_trip_date_shortening.sql`
-- `018_filter_share_snapshot_timeline.sql`
-
-These have already been applied to the production Supabase project. Do not edit them in place for future work. Any schema, RPC, permission, or share snapshot change after Phase 1.7 must use a new migration, starting at `019+`.
+Applied migrations are immutable. For schema, RPC, permission or share snapshot changes, add a timestamped migration. Verify the target environment's migration ledger directly before reporting or applying a rollout. Use [CURRENT_TASK.md](CURRENT_TASK.md) for the recorded Staging and Production evidence.
 
 Important tables:
 
@@ -208,7 +202,9 @@ Important tables:
 - `trip_invites`: owner-generated invite tokens.
 - `itinerary_items`: timeline cards, with map/location fields and edit locks.
 - `itinerary_alternatives`: alternatives attached to one itinerary card.
-- Native Expense tables on the Budget feature branch store expense items, participants, itinerary links and editor state. The frontend uses the existing expense RPCs rather than direct table writes.
+- `trip_saved_places`: revisioned saved-place board for the trip.
+- `itinerary_stay_links`: links between itinerary visits and stays.
+- Native Expense tables store expense items, participants, itinerary links and editor state. The frontend uses the existing expense RPCs rather than direct table writes.
 - `accommodations`: one accommodation per stay, not one row per night.
 - `todo_items`: in-app todo items.
 - `guide_items`: reference guide links/notes.
@@ -276,24 +272,27 @@ Trip date data flow:
 
 ## 7. Realtime Flow
 
-Realtime is centralized in the authenticated `App` effect for the active trip.
+`src/app/useTripSubscription.js` owns the main Formal trip subscription. Saved places subscribe through `src/features/savedPlaces/useSavedPlaces.js`.
 
-The channel is named `trip-${activeTripId}` and listens to `postgres_changes` for:
+The main channel uses the `trip-${activeTripId}` topic with a retry suffix when needed. It listens for `postgres_changes` on:
 
 - `trips`
 - `itinerary_items`
 - `itinerary_alternatives`
 - `accommodations`
+- `itinerary_stay_links`
+- `itinerary_route_overrides`
 - `guide_items`
 - `todo_items`
 - `shared_luggage_items`
+- `expense_signals`
 - `attachments`
 - `pack_items`
 - `trip_members`
 
 Most events call `loadTripData(activeTripId)`. Trip and membership changes may also call `loadTrips(activeTripId)`.
 
-On the Budget feature branch, `expense_signals` invalidates the native expense snapshot through the scoped Budget refresh.
+`expense_signals` invalidates the native expense snapshot through the scoped Budget refresh. Preserve the context guards and the recovery reads when Postgres Changes becomes ready.
 
 Timeline collaborative drag presence uses a separate per-day channel:
 
@@ -467,12 +466,14 @@ Desktop layout:
 - Budget uses a grouped table with right-side Statistics, Detail and Edit tabs.
 - Accommodation has list/detail behavior.
 
-Mobile layout:
+Desktop Timeline:
 
-- Bottom navigation.
-- Today mode should be the mobile home.
-- Cards should show essentials first and expand details.
-- One-handed travel use is more important than visual flourish.
+- Map-open and multi-day modes share cards and editors. Preserve selected-day navigation, independent map and day-column widths, inner scrolling, and cross-day insertion and empty-day drop targets.
+- The map toolbar, layers, Place Preview and saved-place panels use the workspace's glass styles. See [DESIGN.md](DESIGN.md#7-行程路線桌面工作區) and the [Timeline card specification](docs/timeline-card-ui-spec.md) before changing them.
+
+Mobile entry:
+
+- Full mobile and tablet redesign is deferred. Phones show the desktop-access notice on Formal and Demo, with Continue remembered per browser. Public share bypasses the notice.
 
 Existing sections:
 
@@ -492,7 +493,10 @@ Demo route:
 - `/demo`
 - `/demo/timeline`
 - `/demo/budget`
+- `/demo/accommodation`
+- `/demo/todo`
 - `/demo/luggage`
+- `/demo/settlement`
 
 Vercel rewrite:
 
@@ -501,16 +505,16 @@ Vercel rewrite:
 Demo design:
 
 - Demo uses local mock data and React state.
-- Demo should not call Supabase, Auth, Realtime, Storage, draft autosave, edit locks, or localStorage.
-- Refreshing Demo returns mock state.
+- Demo keeps trip data in memory and uses the static map. Keep Supabase, Auth, Realtime, Storage, draft autosave and edit locks out of Demo data flows.
+- Refreshing Demo resets trip mock data. The shared phone entry gate may retain its Continue preference in browser storage.
 - Demo is for UI/UX/state-flow inspection by GPT/testers who cannot log in.
 - Demo should look like the formal app as much as possible.
 
 Demo currently covers:
 
-- Timeline with formal-ish cards, route panel, budget summary.
+- Timeline with shared Day Board cards and editors, a static map and saved places. `/demo/timeline?dayBoardPreview=1` opens the multi-day example.
 - Budget with the shared expense workspace and memory-only mock data.
-- Luggage with personal and shared item flows.
+- Accommodation, Todo Guide, personal and shared Luggage, and Settlement.
 
 Demo banner:
 
@@ -534,11 +538,11 @@ Completed or substantially implemented:
 - Owner approval/rejection.
 - Supabase Realtime subscriptions for trip-scoped tables.
 - Timeline CRUD.
-- Timeline drag reorder using dnd-kit local sortable preview, with Formal drop still routed through the existing Phase 4 reorder flows.
+- Timeline same-day reorder and cross-day moves using dnd-kit previews and the Formal transaction paths in the scheduling section.
 - Timeline collaborative drag presence for authenticated Formal users, using Realtime Presence + Broadcast without database writes.
 - Timeline alternatives.
 - Timeline map URL/link fields.
-- Native expense creation, editing, payment status and itinerary links on the Budget feature branch.
+- Native expense creation, editing, payment status and itinerary links.
 - Per-person pricing, total split and custom participant shares, with self-pay and multiple advance payers in planning.
 - Settlement calculation and simplified transfers.
 - Accommodation CRUD.
@@ -546,10 +550,10 @@ Completed or substantially implemented:
 - Guide CRUD.
 - Personal luggage CRUD/toggle with privacy via RLS.
 - Shared luggage CRUD/toggle with assignee packed and owner confirmation.
-- Attachments metadata and private Storage upload/open/delete.
+- Private attachment access and deletion, with receipt uploads handled through the Expense receipt flow.
 - Share links and public readonly share snapshot.
 - Lightweight offline read/cache.
-- Demo pages for timeline, budget, luggage.
+- Demo pages for Timeline, Budget, Accommodation, Todo Guide, Luggage and Settlement.
 - Draft autosave utilities and form integration.
 - Record-level edit locks and optimistic locking.
 
@@ -557,9 +561,9 @@ Completed or substantially implemented:
 
 Areas still evolving:
 
-- Mobile Today mode depth and polish.
+- Full mobile and tablet workspace redesign.
 - Stronger separation of containers from presentational views.
-- More complete Demo/form parity for all sections, not only timeline/budget/luggage.
+- Continued Demo and Formal parity where the workflows share UI.
 - Conflict UX beyond a simple notice/prompt.
 - Better Realtime granularity to avoid broad reloads.
 - More robust offline read UX and cache invalidation.
@@ -570,13 +574,11 @@ Areas still evolving:
 
 Reserved for later:
 
-- Custom split UI.
 - Offline editing and sync conflict merge.
 - OCR.
 - LINE/Email/Push notification.
 - AI itinerary generation.
 - Deep maps/routing API integration.
-- Deeper drag collaboration semantics beyond same-day soft locking and presence hints.
 
 ## 15. Known Issues and Risk Areas
 
@@ -590,7 +592,7 @@ Known issues / risks observed in the project history:
 - Some terminal output on Windows may display Chinese as mojibake even when source/build is valid. Use build/browser verification instead of trusting PowerShell display alone.
 - Keep feature changes in the owner named in the architecture guide.
 - Some legacy concepts still coexist: `pack_items` and newer `luggage_items/shared_luggage_items`.
-- There is no formal test suite yet. `npm run build` is necessary but not sufficient.
+- The repository has Node, Playwright and SQL regressions. Match the relevant tests to the changed behavior and record what was exercised.
 
 When fixing bugs:
 
@@ -603,7 +605,7 @@ When fixing bugs:
 
 Do not casually modify these without a focused reason and regression plan:
 
-- Auth flow in `App`, especially Google OAuth `redirectTo: window.location.origin`.
+- Auth flow in `useAccountSession` and `FormalWorkspace`, especially Google OAuth `redirectTo: window.location.origin`.
 - Demo routing before auth checks.
 - Share flow and `?share=` branch.
 - Invite flow and `request_trip_membership`.
@@ -688,12 +690,13 @@ Timeline time-affecting operations use the unified scheduling contract:
 - Untimed destinations keep visual order and are transparent to time continuation. Remove a transport when either endpoint becomes Untimed or the two visits cease to be adjacent in the same direction on one day. Include valid travel time before deciding overflow.
 - Only complete `normal_pair` transport rows are active. Do not restore `tail_pending`, `tail_promoted_pair`, tail transport UI, or tail-promotion helpers.
 - Pure time shifts do not require confirmation. Automatic Untimed conversion or implicit transport removal does.
-- Demo may apply the JavaScript Planner result to local React state. Formal writes must call `apply_timeline_schedule_operation`, validate a full-Day manifest and timestamp revision, lock deterministically, recalculate server-side, and apply atomically.
+- Demo may apply the JavaScript Planner result to local React state. Formal same-day scheduling goes through `submitTimelineSchedule` and `apply_timeline_schedule_operation_link_safe`. The transaction validates the day manifest and versions, locks deterministically, recalculates server-side and applies the operation with its links.
+- Formal cross-day moves go through `submitCrossDayMove` and `move_timeline_visit`. Preserve the confirmations for removed transport pairs and automatic Untimed conversions, validate both days and retain visit IDs and valid links. Never restore suspended transport rows or recreate deleted pairs automatically.
 - `preview_result` is advisory only. Never use a frontend batch as write authority, and do not restore client-side compensation/rollback as the transaction model.
 - Timed insertion uses the atomic schedule RPC to confirm any broken pair. Keep the supplied time and skip auto-continuation.
 - Do not call the legacy Phase 4 reorder RPCs or recreate `timelineAutoContinuation.js` / `timelineTransportationConflicts.js`.
 
-The normative product rules are in `docs/2026-08-09-phase-6-1-time-model-and-auto-scheduling-rules.md`; the implementation state and migration status belong in `CURRENT_TASK.md` and the active Phase 6 closeout.
+See the [Timeline workspace rules](docs/UX_RULES.md#timeline-workspace-ux-rules), the [Phase 6 time model](docs/2026-08-09-phase-6-1-time-model-and-auto-scheduling-rules.md) and the Issue #77 rollout in [CURRENT_TASK.md](CURRENT_TASK.md).
 
 ## 19. Regression Testing Checklist
 
@@ -703,9 +706,9 @@ Always run:
 
 Automated smoke:
 
-- Playwright is available through `@playwright/test`.
+- Run the relevant Node, Playwright or isolated SQL regressions for the changed paths. See [Travel Studio QA](.github/workflows/qa-regression.yml) for the CI test groups.
 - Run `npx.cmd playwright test` after changes touching route branching, Demo, Share View, TripHeader, or app shell loading.
-- The current smoke suite covers app shell loading, `/demo/timeline`, Demo budget/luggage navigation, and public `?share=` route behavior.
+- The smoke suite covers the app shell, Demo and public share. Focused Day Board and phone-entry regressions live in `tests/day-board-resize.spec.js` and `tests/mobileAccessGate.spec.js`.
 
 For auth/permissions changes:
 
@@ -769,9 +772,8 @@ For Demo:
 
 For mobile:
 
-- Bottom nav works.
-- Today mode is usable.
-- Timeline cards do not overflow.
+- Formal and Demo show the phone notice before the workspace. Continue opens the requested workspace and is remembered on reload.
+- Public read-only share opens directly.
 - Budget cards remain readable.
 - Luggage tabs/controls work with one-hand use.
 
@@ -785,7 +787,7 @@ Feature flow:
 4. Implement the smallest useful slice.
 5. Keep Demo parity if the feature affects timeline/budget/luggage UI.
 6. Run build and targeted manual checks.
-7. Summarize changed files and residual risk.
+7. Report the actual checks and remaining acceptance. Label local, hosted Preview, live Staging and Production evidence separately. When handing off a Preview, provide a direct link to the requested entry page and identify the tested commit.
 
 Bug fixing flow:
 
@@ -832,7 +834,7 @@ The project should keep moving toward a stable MVP architecture:
 - Consistent Demo as mock-data version of formal UI.
 - Stronger form lifecycle guarantees.
 - More careful Realtime behavior.
-- Mobile travel companion polish.
+- Protection of the phone entry and public share flows while the full mobile workspace redesign is deferred.
 - Stable RLS-backed permissions.
 
 When in doubt, protect the core behaviors first:

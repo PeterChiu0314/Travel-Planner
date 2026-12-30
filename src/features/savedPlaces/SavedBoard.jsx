@@ -6,11 +6,12 @@ import {DndContext,DragOverlay,PointerSensor,useSensor,useSensors,useDraggable} 
 import {timelineTypeLabels as labels} from "../../lib/timelineTypeStyles.js";
 import {SavedContext} from "./useSavedPlaces.js";
 import {categoryIcons} from "./categoryIcons.js";
+import MapPanelHeader from "./MapPanelHeader.jsx";
 import "./saved.css";
 
 export function SavedToggle({board}) {
   return <button type="button" className="ghost-button compact timeline-map-toggle saved-toggle"
-    aria-label="景點收藏" title="景點收藏" aria-expanded={board.open} onClick={()=>board.change({open:!board.open})}>
+    aria-label="景點收藏" title="景點收藏" aria-expanded={board.open} onClick={()=>board.setOpen(!board.open)}>
     <Bookmark size={18} fill={board.open?"currentColor":"none"}/>
   </button>;
 }
@@ -56,7 +57,7 @@ function PlacePreview({place}) {
   </span>;
 }
 
-export function SavedBoard({onDock}) {
+export function SavedBoard() {
   const b=useContext(SavedContext);
   const [drag,setDrag]=useState(null);
   const [target,setTarget]=useState(null);
@@ -97,12 +98,7 @@ export function SavedBoard({onDock}) {
     for (const {animation} of layoutAnimations.current.values()) animation.cancel();
     layoutAnimations.current.clear();
   }, []);
-  const {open, collapsed, change} = b;
-  useLayoutEffect(() => {
-    if (!collapsed || !open || !onDock) return;
-    onDock(() => () => change({open:false}));
-    return () => onDock(null);
-  }, [collapsed, open, change, onDock]);
+  const {open, collapsed} = b;
   function hit({activatorEvent,delta}){
     const x = activatorEvent.clientX + delta.x;
     const y = activatorEvent.clientY + delta.y;
@@ -153,9 +149,7 @@ export function SavedBoard({onDock}) {
   // Keep existing targets in place when empty categories become available.
   if (place) groups.sort((a, c) => Number(!a.entries.length) - Number(!c.entries.length));
   return <aside className="saved-board" data-open={open} inert={open ? undefined : ""} aria-hidden={!open} aria-label="景點收藏">
-    <header><Bookmark size={18} fill="currentColor" aria-hidden="true"/>
-      景點收藏<small>{b.places.length}</small>
-      <button type="button" aria-label="關閉景點收藏" onClick={()=>b.change({open:false})}><X size={17}/></button></header>
+    <MapPanelHeader icon={Bookmark} title="景點收藏" count={b.places.length} filled onClose={() => b.setOpen(false)} />
     {b.error && <p role="alert">{b.error}</p>}
     <DndContext sensors={sensors} onDragStart={e=>{
       dragRevision.current=b.revision;

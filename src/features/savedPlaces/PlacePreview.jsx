@@ -4,6 +4,7 @@ import MenuSelect from "../../components/MenuSelect.jsx";
 import {timelineTypeLabels as labels} from "../../lib/timelineTypeStyles.js";
 import {categoryIcons} from "./categoryIcons.js";
 import {SavedContext,samePoint} from "./useSavedPlaces.js";
+import MapPanelHeader from "./MapPanelHeader.jsx";
 
 const mapLayers = [
   {key: "saved", label: "收藏點位", Icon: Bookmark},
@@ -30,7 +31,9 @@ export function LayersMenu(){
       const edge = board ? Math.min(bounds.right, board.getBoundingClientRect().left - 10) : bounds.right;
       const limit = Math.min(edge, window.innerWidth - 8);
       panel.style.left = Math.max(8, Math.min(bounds.left, limit - panel.offsetWidth)) + "px";
-      panel.style.top = bounds.bottom + 6 + "px";
+      const toolbar = trigger.current.closest(".places-search-row, .map-area-tools");
+      const toolbarBottom = toolbar?.getBoundingClientRect().bottom ?? bounds.bottom;
+      panel.style.top = `calc(${toolbarBottom}px + var(--map-panel-gap))`;
     }
     align();
     window.addEventListener("resize", align);
@@ -42,17 +45,20 @@ export function LayersMenu(){
     };
   }, [open]);
   if(!b) return null;
+  function closeMenu() {
+    trigger.current.focus();
+    setOpen(false);
+  }
   return <div className="saved-layers" onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget)) setOpen(false);}}
     onKeyDown={e=>{
       if (e.key !== "Escape" || !open) return;
       e.stopPropagation();
-      trigger.current.focus();
-      setOpen(false);
+      closeMenu();
     }}>
     <button ref={trigger} type="button" className="mini-button" aria-label="地圖圖層" title="地圖圖層" aria-expanded={open} onClick={()=>setOpen(!open)}><Layers size={18}/></button>
     {open && <div ref={menu} className="saved-layers-panel" popover="manual" role="group" aria-label="地圖圖層">
-      <div className="saved-layers-heading" aria-hidden="true">地圖圖層</div>
-      {mapLayers.map(({key,label,Icon})=>
+      <MapPanelHeader icon={Layers} title="地圖圖層" onClose={closeMenu}/>
+      <div className="saved-layers-options">{mapLayers.map(({key,label,Icon})=>
         <label key={key} onMouseDown={e=>{
           if (e.target.tagName !== "INPUT") e.preventDefault();
         }}>
@@ -65,7 +71,7 @@ export function LayersMenu(){
               ...(key==="saved" && !checked ? {selected:null} : {}),
             });
           }}/>
-        </label>)}
+        </label>)}</div>
     </div>}
   </div>;
 }

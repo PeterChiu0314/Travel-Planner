@@ -111,9 +111,7 @@ export function FormalWorkspace() {
     return section === activeSection || navigateWithEditorHandoff(() => setActiveSection(section));
   }
   const [luggageTab, setLuggageTab] = useState("personal");
-  const [sidebarCollapsed, setIsSidebarCollapsed] = useState(false);
-  const [closeLibrary, setCloseLibrary] = useState(null);
-  const isSidebarCollapsed = sidebarCollapsed || Boolean(closeLibrary);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
   const [isVersionDialogOpen, setIsVersionDialogOpen] = useState(false);
   const [isSidebarTripMenuOpen, setIsSidebarTripMenuOpen] = useState(false);
@@ -773,7 +771,6 @@ export function FormalWorkspace() {
             aria-label={isSidebarCollapsed ? "展開側欄" : "回到總覽"}
             onClick={() => {
               if (isSidebarCollapsed) {
-                closeLibrary?.();
                 setIsSidebarCollapsed(false);
                 return;
               }
@@ -888,7 +885,7 @@ export function FormalWorkspace() {
 
         {activeTrip ? (
           <TripWorkspace
-            onLibraryDock={setCloseLibrary}
+            onSidebarCollapsedChange={setIsSidebarCollapsed}
             reloadTimeline={loadTripData}
             activeTrip={activeTrip}
             activeDay={activeDay}

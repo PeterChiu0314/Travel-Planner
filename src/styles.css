@@ -49,11 +49,17 @@
   --mint-dark: var(--color-primary);
   --shadow: 0 20px 45px rgba(36, 43, 38, 0.11);
   --map-glass-bg: rgba(255, 255, 255, 0.4);
+  --map-itinerary-card-bg: rgba(255, 255, 255, 0.85);
   --map-glass-bg-fallback: rgba(20, 55, 46, 0.92);
   --map-glass-border: rgba(255, 255, 255, 0.55);
   --map-glass-blur: 8px;
   --map-glass-saturation: 140%;
   --map-glass-transition: 160ms ease;
+  --map-toolbar-top: 18px;
+  --map-toolbar-height: 38px;
+  --map-panel-gap: 8px;
+  --timeline-map-lift: 64px;
+  --timeline-dayboard-glass-filter: blur(var(--map-glass-blur)) saturate(110%);
 }
 
 * {
@@ -841,7 +847,7 @@ code {
 }
 
 .map-area-tools.without-search {
-  top: 18px;
+  top: var(--map-toolbar-top);
 }
 
 .map-area-tools.without-search-hidden {
@@ -851,8 +857,8 @@ code {
 .map-area-tools .mini-button {
   width: 38px;
   min-width: 38px;
-  height: 38px;
-  min-height: 38px;
+  height: var(--map-toolbar-height);
+  min-height: var(--map-toolbar-height);
   padding: 0;
   border-color: var(--map-glass-border);
   border-radius: 14px;
@@ -2087,7 +2093,8 @@ code {
   stroke-width: 1.5px;
 }
 
-.trip-header-icon-button:hover:not(:disabled) {
+.trip-header-icon-button:hover:not(:disabled),
+.timeline-top-row .timeline-map-toggle:hover:not(:disabled) {
   border-color: color-mix(in srgb, var(--color-primary) 28%, transparent);
   background: color-mix(in srgb, var(--color-primary) 10%, transparent);
   color: var(--color-primary);
@@ -2095,6 +2102,7 @@ code {
 
 .trip-header-member-preview:focus-visible,
 .trip-header-icon-button:focus-visible,
+.timeline-top-row .timeline-map-toggle:focus-visible,
 .trip-header-more-menu button:focus-visible {
   outline: 3px solid color-mix(in srgb, var(--color-primary) 28%, transparent);
   outline-offset: 2px;
@@ -2695,11 +2703,9 @@ textarea {
     transform var(--map-glass-transition);
 }
 
-.timeline-map-toggle:hover:not(:disabled),
-.timeline-map-toggle:focus-visible {
-  border-color: rgba(255, 255, 255, 0.42);
-  background: #245341;
-  color: #fff;
+.timeline-top-row .timeline-map-toggle:hover:not(:disabled) {
+  box-shadow: none;
+  transform: none;
 }
 
 @supports ((backdrop-filter: blur(10px)) or (-webkit-backdrop-filter: blur(10px))) {
@@ -2708,12 +2714,6 @@ textarea {
     -webkit-backdrop-filter: blur(var(--map-glass-blur)) saturate(var(--map-glass-saturation));
     backdrop-filter: blur(var(--map-glass-blur)) saturate(var(--map-glass-saturation));
     color: var(--ink);
-  }
-
-  .timeline-map-toggle:hover:not(:disabled),
-  .timeline-map-toggle:focus-visible {
-    background: rgba(255, 255, 255, 0.2);
-    color: var(--mint-dark);
   }
 }
 
@@ -2724,19 +2724,11 @@ textarea {
   color: var(--ink);
 }
 
-.timeline-top-row.route-collapsed .timeline-map-toggle:hover:not(:disabled, [aria-expanded="true"]) {
-  border-color: var(--line);
-  background: var(--color-surface-subtle);
-  color: var(--ink);
-}
-
 .timeline-workbench {
   --timeline-dayboard-width: clamp(380px, calc(30% + 6px), 550px);
   --timeline-dayboard-glass-background: var(--map-glass-bg-fallback);
-  --timeline-dayboard-glass-filter: blur(var(--map-glass-blur)) saturate(110%);
   --timeline-dayboard-glass-border: 1px solid var(--map-glass-border);
   --timeline-dayboard-glass-shadow: 6px 0 18px rgba(36, 43, 38, 0.07);
-  --timeline-map-lift: 64px;
   --board-scrollbar-width: 4px;
   --board-scrollbar-thumb: color-mix(in srgb, var(--muted) 45%, transparent);
   align-items: stretch;
@@ -2839,12 +2831,6 @@ textarea {
   }
 }
 
-@media (min-width: 961px) {
-  .timeline-top-row .timeline-map-toggle:hover:not(:disabled) {
-    transform: none;
-  }
-}
-
 /* Slide the two panels as units beneath the trip header. */
 :root[data-map-slide] {
   view-transition-name: none;
@@ -2861,14 +2847,6 @@ textarea {
   view-transition-name: map-sidebar;
 }
 
-:root[data-map-slide] .timeline-workbench:not(.route-collapsed) .timeline-item {
-  background: white;
-}
-
-:root[data-map-slide] .timeline-workbench:not(.route-collapsed)::before {
-  background: var(--map-slide-sidebar-background);
-}
-
 :root[data-map-slide] .timeline-workbench > .side-panels {
   view-transition-name: route-map;
 }
@@ -2879,7 +2857,27 @@ textarea {
 
 :root[data-map-slide] .timeline-top-row:not(.route-collapsed) > .day-tabs-shell {
   view-transition-name: map-sidebar-tabs;
-  background: var(--map-slide-sidebar-background);
+}
+
+@supports not (backdrop-filter: blur(10px)) {
+  :root[data-map-slide="in"] .timeline-workbench:not(.route-collapsed) .timeline-item {
+    background: white;
+  }
+
+  :root[data-map-slide="in"] .timeline-workbench:not(.route-collapsed)::before,
+  :root[data-map-slide="in"] .timeline-top-row:not(.route-collapsed) > .day-tabs-shell {
+    background: var(--map-slide-sidebar-background);
+  }
+}
+
+@supports (backdrop-filter: blur(10px)) {
+  :root[data-map-slide="out"] .timeline-workbench.route-collapsed {
+    view-transition-name: day-board;
+  }
+
+  :root[data-map-slide="out"] .timeline-top-row.route-collapsed > .day-tabs-shell {
+    view-transition-name: board-tabs;
+  }
 }
 
 :root[data-map-slide] .timeline-map-toggle {
@@ -2934,6 +2932,45 @@ textarea {
 :root[data-map-slide]::view-transition-new(map-sidebar),
 :root[data-map-slide]::view-transition-new(map-sidebar-tabs) {
   animation-direction: reverse;
+}
+
+@supports (backdrop-filter: blur(10px)) {
+  /* Keep the live pane blurred until the transition takes over.
+     The group samples the sibling map behind the isolated snapshots.
+     Extend its filter over the date row without moving the itinerary content. */
+  :root[data-map-slide]::view-transition-group(map-sidebar) {
+    box-sizing: content-box;
+    border-top: var(--timeline-map-lift) solid transparent;
+    translate: 0 calc(-1 * var(--timeline-map-lift));
+    backdrop-filter: var(--timeline-dayboard-glass-filter);
+    animation: route-pane-clip var(--map-slide-duration) var(--map-slide-ease) both;
+  }
+
+  :root[data-map-slide="in"]::view-transition-group(map-sidebar) {
+    animation-direction: reverse;
+  }
+
+  @keyframes route-pane-clip {
+    from { clip-path: inset(0 calc(100% + var(--map-sidebar-offset) + 20px) 0 0); }
+    to { clip-path: inset(0 calc(100% + 20px) 0 0); }
+  }
+
+  :root[data-map-slide]::view-transition-old(day-board),
+  :root[data-map-slide]::view-transition-new(day-board),
+  :root[data-map-slide]::view-transition-old(board-tabs),
+  :root[data-map-slide]::view-transition-new(board-tabs) {
+    animation: route-board-reveal var(--map-slide-duration) var(--map-slide-ease) both;
+  }
+
+  :root[data-map-slide]::view-transition-old(day-board),
+  :root[data-map-slide]::view-transition-old(board-tabs) {
+    animation-direction: reverse;
+  }
+
+  @keyframes route-board-reveal {
+    from { clip-path: inset(0 0 0 calc(-1 * var(--map-sidebar-offset) - 20px)); }
+    to { clip-path: inset(0 0 0 -20px); }
+  }
 }
 
 @keyframes route-sidebar-slide {
@@ -5171,7 +5208,7 @@ textarea {
 
 .places-search-overlay {
   position: absolute;
-  top: 18px;
+  top: var(--map-toolbar-top);
   left: 20px;
   z-index: 5;
   display: grid;
@@ -5184,8 +5221,8 @@ textarea {
 .places-search-control {
   position: relative;
   display: grid;
-  height: 38px;
-  min-height: 38px;
+  height: var(--map-toolbar-height);
+  min-height: var(--map-toolbar-height);
   border: 1px solid var(--map-glass-border);
   border-radius: 10px;
   background: var(--map-glass-bg-fallback);

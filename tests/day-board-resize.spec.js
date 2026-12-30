@@ -391,6 +391,9 @@ test("the map-side date tabs travel with the itinerary sidebar in both direction
   await page.addInitScript(() => {
     const startTransition = document.startViewTransition.bind(document);
     document.startViewTransition = callback => {
+      // The live pane can still paint before the browser captures the old view.
+      const pane = document.querySelector(".timeline-workbench:not(.route-collapsed)");
+      window.mapBlurBeforeCapture = pane && getComputedStyle(pane, "::before").backdropFilter;
       window.testMapTransition = startTransition(callback);
       return window.testMapTransition;
     };
@@ -417,6 +420,9 @@ test("the map-side date tabs travel with the itinerary sidebar in both direction
     expect(offsets[0]).toBeLessThan(0);
     expect(offsets[1]).toBeCloseTo(offsets[0]);
     await page.evaluate(() => window.testMapTransition.finished);
+    if (snapshot === "old") {
+      expect(await page.evaluate(() => window.mapBlurBeforeCapture)).toContain("blur(");
+    }
   }
 });
 
@@ -541,17 +547,20 @@ test("the Formal timeline shares the compact date tabs and scrolls without chang
   await expect(nav.locator(".day-tab.active")).toHaveAttribute("data-day-index", "1");
 });
 
-test("the Formal map-side add button uses the shared solid-green style", async ({ page }) => {
+test("the Formal map view uses the multi-day add button and muted selected day", async ({ page }) => {
   await boot(page, backend(), "A", { waitForBudget: false });
   await page.getByRole("button", { name: "行程路線", exact: true }).click();
   const add = page.locator(".timeline-column-header").getByRole("button", { name: "新增行程", exact: true });
+  const selectedTab = page.locator(".timeline-top-row .day-tab.active");
 
+  await expect(selectedTab).toHaveCSS("background-color", "rgb(230, 236, 232)");
   await expect(add).toBeEnabled();
-  await expect(add).toHaveCSS("height", "34px");
-  await expect(add).toHaveCSS("background-color", "rgb(63, 109, 94)");
+  await expect(add).toHaveCSS("height", "32px");
+  await expect(add).toHaveCSS("border-radius", "20px");
+  await expect(add).toHaveCSS("background-color", "rgb(50, 82, 72)");
   await expect(add).toHaveCSS("color", "rgb(255, 255, 255)");
   await add.hover();
-  await expect(add).toHaveCSS("background-color", "rgb(52, 93, 80)");
+  await expect(add).toHaveCSS("background-color", "rgb(24, 59, 50)");
   await expect(add).toHaveCSS("color", "rgb(255, 255, 255)");
 
   await add.click();
