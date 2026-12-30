@@ -49,6 +49,7 @@
   --mint-dark: var(--color-primary);
   --shadow: 0 20px 45px rgba(36, 43, 38, 0.11);
   --map-glass-bg: rgba(255, 255, 255, 0.4);
+  --map-itinerary-card-bg: rgba(255, 255, 255, 0.85);
   --map-glass-bg-fallback: rgba(20, 55, 46, 0.92);
   --map-glass-border: rgba(255, 255, 255, 0.55);
   --map-glass-blur: 8px;

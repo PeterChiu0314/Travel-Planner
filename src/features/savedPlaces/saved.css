@@ -287,6 +287,22 @@
   color: var(--ink);
   box-shadow: var(--shadow);
 }
+
+@supports ((backdrop-filter: blur(8px)) or (-webkit-backdrop-filter: blur(8px))) {
+  .timeline-workbench:not(.route-collapsed) > .saved-board {
+    --map-glass-bg: rgba(255, 255, 255, 0.55);
+    --map-glass-saturation: 110%;
+  }
+
+  .saved-layers-panel,
+  .timeline-workbench:not(.route-collapsed) > .saved-board {
+    border-color: var(--map-glass-border);
+    background: var(--map-glass-bg);
+    -webkit-backdrop-filter: blur(var(--map-glass-blur)) saturate(var(--map-glass-saturation));
+    backdrop-filter: blur(var(--map-glass-blur)) saturate(var(--map-glass-saturation));
+  }
+}
+
 .saved-layers-heading {
   margin: 0 4px 4px;
   padding: 6px 6px 8px;

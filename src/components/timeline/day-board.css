@@ -344,6 +344,15 @@
   .timeline-top-row .day-tab:not(.active, .has-remote-presence):hover { border-color: #8eafa2; }
   .timeline-top-row .day-tab.active { background: #214c43; color: #fff; box-shadow: none; }
   .timeline-top-row .day-tab.active:not(.has-remote-presence) { border-color: #214c43; }
+  .timeline-top-row:not(.route-collapsed) .day-tab:not(.active) {
+    background: var(--map-itinerary-card-bg);
+  }
+  .timeline-top-row:not(.route-collapsed) .day-tab:not(.active):hover {
+    background: color-mix(in srgb, var(--map-itinerary-card-bg) 94%, var(--color-primary));
+  }
+  .timeline-top-row:not(.route-collapsed) .day-tab:not(.has-remote-presence) {
+    border-color: transparent;
+  }
   .timeline-top-row .day-tab:focus-visible { outline: 2px solid #699b89; outline-offset: -4px; }
   .timeline-top-row .day-tab.active .day-tab-date { color: #d3e7e1; }
   .timeline-top-row .day-tab-index { font-weight: 650; }
@@ -658,7 +667,7 @@
   }
 
   .timeline-workbench:not(.route-collapsed) .timeline-item {
-    background: rgba(255, 255, 255, 0.85);
+    background: var(--map-itinerary-card-bg);
   }
 
   .timeline-workbench .timeline-item:hover:not(.focused):not(.expanded):not(.dragging):not(.timeline-item-remote-selected):not(.timeline-item-remote-drag-source) {
