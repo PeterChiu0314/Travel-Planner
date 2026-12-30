@@ -4,6 +4,12 @@
   inherits: true;
 }
 
+@property --map-grip-bulge {
+  syntax: "<length>";
+  initial-value: 13.5px;
+  inherits: true;
+}
+
 .timeline-workbench.route-collapsed > .itinerary-panel::-webkit-scrollbar:horizontal {
   height: 0;
 }
@@ -1276,6 +1282,54 @@
   }
   .timeline-workbench:not(.route-collapsed) .map-panel-resize {
     --resize-top-extension: 66px;
+  }
+}
+
+@media (min-width: 1101px) {
+  @supports (clip-path: shape(from 0 0, hline to 100%, vline to 100%, close)) {
+    .timeline-workbench:not(.route-collapsed):has(> .map-panel-resize:not([data-panel-hidden])) {
+      --map-grip-top: calc(50% + var(--timeline-map-lift) / 2 - 57.5px);
+      --map-grip-edge: vline to var(--map-grip-top),
+        curve by var(--map-grip-bulge) 57.5px with 0px 31px / var(--map-grip-bulge) 38px,
+        curve by calc(-1 * var(--map-grip-bulge)) 57.5px with 0px 19px / calc(-1 * var(--map-grip-bulge)) 26px,
+        vline to 100%, hline to 0, vline to 0, close;
+    }
+
+    .timeline-workbench:has(> .map-panel-resize:is([data-near], :hover:not([data-mute-hover]), [data-dragging])) {
+      --map-grip-bulge: 19.5px;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .timeline-workbench:not(.route-collapsed):has(> .map-panel-resize:not([data-panel-hidden])) {
+        transition: --map-grip-bulge 300ms cubic-bezier(.22, .82, .28, 1);
+      }
+    }
+
+    .timeline-workbench:not(.route-collapsed):has(> .map-panel-resize:not([data-panel-hidden]))::before {
+      width: calc(var(--timeline-dayboard-width) + 20px);
+      border-right: 0;
+      clip-path: shape(from var(--timeline-dayboard-width) 0, var(--map-grip-edge));
+    }
+
+    /* Trace the same edge twice to leave a continuous one-pixel glass rim. */
+    .timeline-workbench:not(.route-collapsed):has(> .map-panel-resize:not([data-panel-hidden]))::after {
+      content: "";
+      position: absolute;
+      inset: calc(-1 * var(--timeline-map-lift)) auto 0 0;
+      width: calc(var(--timeline-dayboard-width) + 20px);
+      z-index: 2;
+      pointer-events: none;
+      background: var(--map-glass-border);
+      opacity: calc(var(--timeline-collapse-opacity, 1) * var(--timeline-map-reveal-progress, 1));
+      clip-path: shape(evenodd from var(--timeline-dayboard-width) 0, var(--map-grip-edge),
+        move to calc(var(--timeline-dayboard-width) - 1px) 0, var(--map-grip-edge));
+    }
+
+    .timeline-workbench:not(.route-collapsed) > .map-panel-resize:not([data-panel-hidden])::before {
+      background: transparent;
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
   }
 }
 
