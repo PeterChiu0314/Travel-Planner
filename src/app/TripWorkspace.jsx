@@ -112,6 +112,7 @@ export function TripWorkspace(props) {
   const saved = useSavedPlaces({
     collapsed:isRouteLayoutCollapsed, day:activeDay,
     trip:activeTrip,user:currentUserId,client:supabase,canEdit,reload:props.reloadTimeline,
+    onSidebarCollapsedChange:props.onSidebarCollapsedChange,
     enabled:activeSection==="timeline",
   });
 
@@ -359,7 +360,7 @@ export function TripWorkspace(props) {
                 />
               </aside>
             )}
-        <SavedBoard key={saved.scope} onDock={activeSection === "timeline" ? props.onLibraryDock : undefined}/>
+        <SavedBoard key={saved.scope}/>
       </div>
       </SavedContext.Provider>
     </section>

@@ -60,9 +60,7 @@ export function DemoApp({ initialSection }) {
   const [activeDay, setActiveDay] = useState(0);
   const [isDemoMembersDialogOpen, setIsDemoMembersDialogOpen] = useState(false);
   const [demoActiveTrip, setDemoActiveTrip] = useState(() => demoTrips[0]);
-  const [sidebarCollapsed, setIsDemoSidebarCollapsed] = useState(false);
-  const [closeLibrary, setCloseLibrary] = useState(null);
-  const isDemoSidebarCollapsed = sidebarCollapsed || Boolean(closeLibrary);
+  const [isDemoSidebarCollapsed, setIsDemoSidebarCollapsed] = useState(false);
   const [isDemoSidebarTripMenuOpen, setIsDemoSidebarTripMenuOpen] = useState(false);
   const [timelineItems, setTimelineItems] = useState(() => createDemoTimelineItems());
   const [timelineAlternatives, setTimelineAlternatives] = useState(() => showDayBoardExamples ? [{
@@ -224,6 +222,7 @@ export function DemoApp({ initialSection }) {
   const saved = useSavedPlaces({
     collapsed:isRouteLayoutCollapsed, day:activeDay,
     trip:demoActiveTrip, user:"demo", canEdit:true,
+    onSidebarCollapsedChange:setIsDemoSidebarCollapsed,
     onVisit(point,day) {
       const order = nextUntimedAppendOrder(itemsByDay[day]);
       const id=crypto.randomUUID();
@@ -394,7 +393,6 @@ export function DemoApp({ initialSection }) {
             aria-label={isDemoSidebarCollapsed ? "展開 Demo 側欄" : "回到登入介面"}
             onClick={() => {
               if (isDemoSidebarCollapsed) {
-                closeLibrary?.();
                 setIsDemoSidebarCollapsed(false);
                 return;
               }
@@ -608,7 +606,7 @@ export function DemoApp({ initialSection }) {
                   />
                 </aside>
               )}
-              <SavedBoard key={saved.scope} onDock={setCloseLibrary}/>
+              <SavedBoard key={saved.scope}/>
             </div>
             </SavedContext.Provider>
           </>

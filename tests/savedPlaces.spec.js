@@ -193,8 +193,8 @@ test("Demo map toolbar searches local places and supports point picking", async 
 test("compact left library sorts vertically without moving days", async ({page}) => {
   await page.setViewportSize({width: 1024, height: 740});
   await page.goto("/demo/timeline");
-  await page.locator(".saved-toggle").click();
   await page.getByLabel("隱藏地圖", {exact:true}).click();
+  await page.locator(".saved-toggle").click();
   const board = page.locator(".itinerary-panel");
   const library = page.locator(".route-collapsed .saved-board");
   const first = library.getByText("二條城", {exact:true});
@@ -224,31 +224,56 @@ test("compact left library sorts vertically without moving days", async ({page})
   await expect(library.locator(".saved-name")).toHaveText(["平安神宮", "二條城", "錦市場"]);
 });
 
-test("library restores sidebar preference when closed or switched to map", async ({page}) => {
+test("multi-day library changes the shared sidebar once per open or close", async ({page}) => {
   await page.goto("/demo/timeline");
   const sidebar = page.locator(".sidebar");
+  const library = page.locator(".saved-board");
+  const toggle = page.getByRole("button", {name:"景點收藏", exact:true});
+  await expect(sidebar).not.toHaveClass(/collapsed/);
+  await toggle.click();
+  await expect(sidebar).not.toHaveClass(/collapsed/);
   await page.getByLabel("隱藏地圖",{exact:true}).click();
-  await page.locator(".saved-toggle").click();
+  await expect(sidebar).not.toHaveClass(/collapsed/);
+  await expect(library).toBeVisible();
+  await toggle.click();
+  await expect(library).toBeHidden();
+  await expect(sidebar).not.toHaveClass(/collapsed/);
+
+  await toggle.click();
+  await expect(sidebar).toHaveClass(/collapsed/);
+  await expect(library).toBeVisible();
+  await page.getByLabel("展開 Demo 側欄",{exact:true}).click();
+  await expect(sidebar).not.toHaveClass(/collapsed/);
+  await expect(library).toBeVisible();
+  await toggle.click();
+  await expect(library).toBeHidden();
+  await expect(sidebar).not.toHaveClass(/collapsed/);
+
+  await toggle.click();
   await expect(sidebar).toHaveClass(/collapsed/);
   await page.getByLabel("顯示地圖",{exact:true}).click();
-  await expect(sidebar).not.toHaveClass(/collapsed/);
-  await expect(page.locator(".saved-board")).toBeVisible();
+  await expect(sidebar).toHaveClass(/collapsed/);
+  await expect(library).toBeVisible();
   await page.getByLabel("隱藏地圖",{exact:true}).click();
   await expect(sidebar).toHaveClass(/collapsed/);
-  await page.getByLabel("關閉景點收藏").click();
+  await page.getByLabel("展開 Demo 側欄",{exact:true}).click();
   await expect(sidebar).not.toHaveClass(/collapsed/);
   await page.getByLabel("收合側欄",{exact:true}).click();
-  await page.locator(".saved-toggle").click();
-  await page.getByLabel("關閉景點收藏").click();
   await expect(sidebar).toHaveClass(/collapsed/);
+  await expect(library).toBeVisible();
+  await page.getByLabel("關閉景點收藏").click();
+  await expect(library).toBeHidden();
+  await expect(sidebar).not.toHaveClass(/collapsed/);
 });
 
 test("collapsed board drops onto another day",async({page})=>{
+ await page.emulateMedia({reducedMotion:"reduce"});
  await page.goto("/demo/timeline");
  await page.locator(".saved-toggle").click();
  await page.getByLabel("隱藏地圖",{exact:true}).click();
  const day=page.locator('.itinerary-panel [data-day-index="1"]');
- await expect(day).toBeVisible();
+ await expect(page.locator(".sidebar")).not.toHaveClass(/collapsed/);
+ await day.scrollIntoViewIfNeeded();
  const from=await page.locator(".saved-row:not(.group) .saved-grip").first().boundingBox();
  const to=await day.boundingBox();
  await page.mouse.move(from.x+8,from.y+8);

@@ -20,7 +20,7 @@ function demoBoard() {
   })) };
 }
 
-export function useSavedPlaces({ trip, user, client, canEdit, collapsed, day, reload, onVisit, enabled=true }) {
+export function useSavedPlaces({ trip, user, client, canEdit, collapsed, day, reload, onVisit, onSidebarCollapsedChange, enabled=true }) {
   const scope = user + "/" + trip?.id;
   const memory = useRef(new Map());
   const [state,setState] = useState({});
@@ -105,7 +105,12 @@ export function useSavedPlaces({ trip, user, client, canEdit, collapsed, day, re
   function focus(point) {
     change({selected:point.key,layers:{...view.layers,saved:true},folded:{...view.folded,[point.type]:false}});
   }
-  return { ...view,...board,selected,change,focus,commit,collapsed,day,canEdit,scope,
+  function setOpen(open) {
+    change({open});
+    if (collapsed) onSidebarCollapsedChange?.(open);
+  }
+
+  return { ...view,...board,selected,change,setOpen,focus,commit,collapsed,day,canEdit,scope,
     busy:!current || state.busy,error:state.scope===scope && state.error,
     remove:(place,target=null)=>commit(board.places.filter(p=>p.key!==place.key),board.categories,target===null?null:place,target),
   };
