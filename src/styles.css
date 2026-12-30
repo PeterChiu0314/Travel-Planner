@@ -2949,12 +2949,8 @@ textarea {
 }
 
 @supports (backdrop-filter: blur(10px)) {
-  :root[data-map-slide] .timeline-workbench:not(.route-collapsed)::before,
-  :root[data-map-slide] .timeline-workbench:not(.route-collapsed) .itinerary-panel::before {
-    backdrop-filter: none;
-  }
-
-  /* Only the group can sample the sibling map behind the isolated snapshots.
+  /* Keep the live pane blurred until the transition takes over.
+     The group samples the sibling map behind the isolated snapshots.
      Extend its filter over the date row without moving the itinerary content. */
   :root[data-map-slide]::view-transition-group(map-sidebar) {
     box-sizing: content-box;

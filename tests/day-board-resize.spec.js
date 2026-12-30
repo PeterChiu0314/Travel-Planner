@@ -391,6 +391,9 @@ test("the map-side date tabs travel with the itinerary sidebar in both direction
   await page.addInitScript(() => {
     const startTransition = document.startViewTransition.bind(document);
     document.startViewTransition = callback => {
+      // The live pane can still paint before the browser captures the old view.
+      const pane = document.querySelector(".timeline-workbench:not(.route-collapsed)");
+      window.mapBlurBeforeCapture = pane && getComputedStyle(pane, "::before").backdropFilter;
       window.testMapTransition = startTransition(callback);
       return window.testMapTransition;
     };
@@ -417,6 +420,9 @@ test("the map-side date tabs travel with the itinerary sidebar in both direction
     expect(offsets[0]).toBeLessThan(0);
     expect(offsets[1]).toBeCloseTo(offsets[0]);
     await page.evaluate(() => window.testMapTransition.finished);
+    if (snapshot === "old") {
+      expect(await page.evaluate(() => window.mapBlurBeforeCapture)).toContain("blur(");
+    }
   }
 });
 
