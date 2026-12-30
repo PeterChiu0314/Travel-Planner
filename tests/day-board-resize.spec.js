@@ -267,6 +267,20 @@ test("the map grip collapses on release past minimum and restores or drags open"
   await expect(panel).toBeHidden();
   await expect(page.locator(".day-tabs-shell")).toBeHidden();
   await expect(grip).toHaveAccessibleName("展開行程面板");
+  const collapsedGlass = await grip.evaluate(element => {
+    const glass = getComputedStyle(element.parentElement, "::before");
+    const rim = getComputedStyle(element.parentElement, "::after");
+    return {
+      display: glass.display,
+      filter: glass.backdropFilter,
+      glassShape: glass.clipPath,
+      rimShape: rim.clipPath,
+    };
+  });
+  expect(collapsedGlass.display).toBe("block");
+  expect(collapsedGlass.filter).toContain("blur(");
+  expect(collapsedGlass.glassShape).toContain("shape(from 0px 0px");
+  expect(collapsedGlass.rimShape).toContain("shape(evenodd from 0px 0px");
   await grip.click();
   await expect.poll(width).toBe(400);
   await expect(page.locator(".day-tabs-shell")).toBeVisible();
@@ -576,13 +590,25 @@ test("the Formal timeline shares the compact date tabs and scrolls without chang
   await expect(nav.locator(".day-tab.active")).toHaveAttribute("data-day-index", "1");
 });
 
-test("the Formal map view uses the multi-day add button and muted selected day", async ({ page }) => {
+test("the Formal map view uses compact date tabs and the multi-day add button", async ({ page }) => {
   await boot(page, backend(), "A", { waitForBudget: false });
   await page.getByRole("button", { name: "行程路線", exact: true }).click();
   const add = page.locator(".timeline-column-header").getByRole("button", { name: "新增行程", exact: true });
-  const selectedTab = page.locator(".timeline-top-row .day-tab.active");
+  const tabs = page.getByRole("navigation", { name: "日期切換" }).locator(".day-tab");
+  const selectedTab = tabs.first();
 
-  await expect(selectedTab).toHaveCSS("background-color", "rgb(230, 236, 232)");
+  await expect(selectedTab).toHaveClass(/\bactive\b/);
+  await expect(selectedTab).toHaveCSS("width", "94px");
+  await expect(selectedTab).toHaveCSS("height", "32px");
+  await expect(selectedTab).not.toContainText("·");
+  expect(await tabs.nth(1).evaluate(tab => getComputedStyle(tab, "::before").width)).toBe("1px");
+  await expect(selectedTab).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  const selectedFill = await selectedTab.evaluate(tab => {
+    const fill = getComputedStyle(tab, "::after");
+    return { color: fill.backgroundColor, inset: fill.inset };
+  });
+  expect(selectedFill).toEqual({ color: "rgb(86, 112, 103)", inset: "3px 5px" });
+  await expect(selectedTab).toHaveCSS("color", "rgb(255, 255, 255)");
   await expect(add).toBeEnabled();
   await expect(add).toHaveCSS("height", "32px");
   await expect(add).toHaveCSS("border-radius", "20px");
