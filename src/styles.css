@@ -54,6 +54,8 @@
   --map-glass-blur: 8px;
   --map-glass-saturation: 140%;
   --map-glass-transition: 160ms ease;
+  --timeline-map-lift: 64px;
+  --timeline-dayboard-glass-filter: blur(var(--map-glass-blur)) saturate(110%);
 }
 
 * {
@@ -2733,10 +2735,8 @@ textarea {
 .timeline-workbench {
   --timeline-dayboard-width: clamp(380px, calc(30% + 6px), 550px);
   --timeline-dayboard-glass-background: var(--map-glass-bg-fallback);
-  --timeline-dayboard-glass-filter: blur(var(--map-glass-blur)) saturate(110%);
   --timeline-dayboard-glass-border: 1px solid var(--map-glass-border);
   --timeline-dayboard-glass-shadow: 6px 0 18px rgba(36, 43, 38, 0.07);
-  --timeline-map-lift: 64px;
   --board-scrollbar-width: 4px;
   --board-scrollbar-thumb: color-mix(in srgb, var(--muted) 45%, transparent);
   align-items: stretch;
@@ -2954,11 +2954,23 @@ textarea {
     backdrop-filter: none;
   }
 
-  :root[data-map-slide]::view-transition-old(map-sidebar),
-  :root[data-map-slide]::view-transition-new(map-sidebar) {
-    /* The snapshot spans the workbench. Keep the blur within the sliding pane. */
-    clip-path: inset(0 calc(100% + var(--map-sidebar-offset) + 20px) 0 0);
-    backdrop-filter: blur(var(--map-glass-blur)) saturate(110%);
+  /* Only the group can sample the sibling map behind the isolated snapshots.
+     Extend its filter over the date row without moving the itinerary content. */
+  :root[data-map-slide]::view-transition-group(map-sidebar) {
+    box-sizing: content-box;
+    border-top: var(--timeline-map-lift) solid transparent;
+    translate: 0 calc(-1 * var(--timeline-map-lift));
+    backdrop-filter: var(--timeline-dayboard-glass-filter);
+    animation: route-pane-clip var(--map-slide-duration) var(--map-slide-ease) both;
+  }
+
+  :root[data-map-slide="in"]::view-transition-group(map-sidebar) {
+    animation-direction: reverse;
+  }
+
+  @keyframes route-pane-clip {
+    from { clip-path: inset(0 calc(100% + var(--map-sidebar-offset) + 20px) 0 0); }
+    to { clip-path: inset(0 calc(100% + 20px) 0 0); }
   }
 
   :root[data-map-slide]::view-transition-old(day-board),

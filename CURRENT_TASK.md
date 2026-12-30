@@ -5,7 +5,8 @@ Updated 2026-12-30. This handoff tracks current work, protected behavior, rollou
 ## 2026-12-30 — Frosted itinerary pane during map transitions
 
 - Both desktop map transitions keep the itinerary pane translucent and limit the backdrop blur to its sliding width. The Day Board and its date tabs are clipped at the moving edge of the pane to prevent overlapping text from showing through.
-- Verified locally in desktop Chromium with mid-transition screenshots in both directions and checks that the clips follow the pane edge. The date tab slide and multi-day column resize tests passed, along with the production build. This change is local to the redesign worktree.
+- Follow-up to be703a9: the snapshot filter computed correctly but map streets remained sharp during motion. Apply the filter to the sidebar transition group, including the date row, and animate its clip with the panel.
+- Verified in desktop Chromium at 1, 65 and 190 ms on close and 190, 315 and 379 ms on open. Street lines stay blurred behind the panel and sharp outside. The date tab slide and multi-day column resize tests and production build passed. Pending branch preview review before merging.
 
 ## 2026-12-29 — Day Board transport editor acceptance
 
