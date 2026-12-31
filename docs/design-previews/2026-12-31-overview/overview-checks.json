@@ -1,0 +1,106 @@
+[
+  {
+    "width": 1920,
+    "height": 1080,
+    "layout": "wide",
+    "baseline": {
+      "scroll": 0,
+      "documentScroll": 0,
+      "bottom": 763
+    },
+    "viewport": [
+      1920,
+      1080
+    ],
+    "documentScroll": 0,
+    "workspaceScroll": 0,
+    "map": [
+      1026,
+      410
+    ],
+    "bottom": 1058,
+    "outside": [],
+    "clippedPins": 0,
+    "overlappingPins": 0,
+    "overflowingPanels": [],
+    "browserErrors": []
+  },
+  {
+    "width": 1920,
+    "height": 1080,
+    "layout": "tall",
+    "baseline": {
+      "scroll": 0,
+      "documentScroll": 0,
+      "bottom": 763
+    },
+    "viewport": [
+      1920,
+      1080
+    ],
+    "documentScroll": 0,
+    "workspaceScroll": 0,
+    "map": [
+      382,
+      410
+    ],
+    "bottom": 1058,
+    "outside": [],
+    "clippedPins": 0,
+    "overlappingPins": 0,
+    "overflowingPanels": [],
+    "browserErrors": []
+  },
+  {
+    "width": 1366,
+    "height": 768,
+    "layout": "wide",
+    "baseline": {
+      "scroll": 5,
+      "documentScroll": 0,
+      "bottom": 763
+    },
+    "viewport": [
+      1366,
+      768
+    ],
+    "documentScroll": 0,
+    "workspaceScroll": 0,
+    "map": [
+      679,
+      284
+    ],
+    "bottom": 753,
+    "outside": [],
+    "clippedPins": 0,
+    "overlappingPins": 0,
+    "overflowingPanels": [],
+    "browserErrors": []
+  },
+  {
+    "width": 1366,
+    "height": 768,
+    "layout": "tall",
+    "baseline": {
+      "scroll": 5,
+      "documentScroll": 0,
+      "bottom": 763
+    },
+    "viewport": [
+      1366,
+      768
+    ],
+    "documentScroll": 0,
+    "workspaceScroll": 0,
+    "map": [
+      253,
+      284
+    ],
+    "bottom": 753,
+    "outside": [],
+    "clippedPins": 0,
+    "overlappingPins": 0,
+    "overflowingPanels": [],
+    "browserErrors": []
+  }
+]
