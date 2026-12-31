@@ -35,7 +35,6 @@ import StaticMapProvider from "./StaticMapProvider.jsx";
 
 const DEFAULT_CENTER = { lat: 35.0116, lng: 135.7681 };
 const DEFAULT_ZOOM = 11;
-const FOCUSED_MARKER_ZOOM = 15;
 const PLACES_PREVIEW_ZOOM = 15;
 const PLACES_AUTOCOMPLETE_DEBOUNCE_MS = 700;
 const PLACES_PREVIEW_DIALOG_WIDTH = 300;
@@ -322,7 +321,6 @@ export default function GoogleMapProvider(props) {
   const placeDetailsCacheRef = useRef(new Map());
   const markerInstancesRef = useRef(new Map());
   const markerHoverStateRef = useRef(new Map());
-  const markerClickFocusRef = useRef(null);
   const placesPreviewMarkerRef = useRef(null);
   const placesPreviewOverlayRef = useRef(null);
   const pendingPoiMarkerRef = useRef(null);
@@ -1264,12 +1262,13 @@ export default function GoogleMapProvider(props) {
         googleMarker.addListener("click", event => {
           if (isPickingMapPoint || isRouteEditMode || isMapAddLocationActive || isMapSearchReplaceActive) return;
           event?.stop?.();
-          if (onFocusItem && !hoverState.focused) markerClickFocusRef.current = marker.id;
           saved?.change({ selected: null });
           setPlacesPreview(null);
           setPendingPoi(null);
           resetDismissal();
-          runProgrammaticViewportUpdate(() => mapRef.current?.panTo?.(position));
+          if (!onFocusItem || hoverState.focused) {
+            runProgrammaticViewportUpdate(() => mapRef.current?.panTo?.(position));
+          }
           onFocusItem?.(marker.itemId);
         });
         googleMarker.addListener("mouseover", () => {
@@ -1886,17 +1885,12 @@ export default function GoogleMapProvider(props) {
       );
     });
 
-    const clickedMarkerId = markerClickFocusRef.current;
-    markerClickFocusRef.current = null;
     const focusedMarker = focusedMapState.focusedMarkerId
       ? markerInstancesRef.current.get(focusedMapState.focusedMarkerId)
       : null;
 
-    if (focusedMarker?.getPosition && clickedMarkerId !== focusedMapState.focusedMarkerId) {
-      runProgrammaticViewportUpdate(() => {
-        mapRef.current.setZoom(FOCUSED_MARKER_ZOOM);
-        mapRef.current.panTo(focusedMarker.getPosition());
-      });
+    if (focusedMarker?.getPosition) {
+      runProgrammaticViewportUpdate(() => mapRef.current.panTo(focusedMarker.getPosition()));
     }
   }, [focusedMapState.focusedMarkerId, isPickingMapPoint, isRouteEditMode, markersKey, status]);
 

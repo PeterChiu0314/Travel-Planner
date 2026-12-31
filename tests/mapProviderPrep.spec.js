@@ -112,7 +112,7 @@ function readRepoFile(filePath) {
   return fs.readFileSync(path.join(repoRoot, filePath), "utf8").replace(/\r\n/g, "\n");
 }
 
-test("clicking a Formal itinerary marker centers it without zooming and focuses its card", async ({ page }) => {
+test("Formal itinerary markers and cards center the map at its current zoom", async ({ page }) => {
   const db = backend();
   db.rows.itinerary_items = [0, 1].map(index => ({
     id: `visit-${index}`, trip_id: "trip", day_index: 0, item_type: "visit", type: "attraction",
@@ -192,8 +192,10 @@ test("clicking a Formal itinerary marker centers it without zooming and focuses 
   await page.locator(".google-map-canvas").click({ position: { x: 780, y: 580 } });
   await expect(page.locator(".itinerary-panel .timeline-item.focused")).toHaveCount(0);
   await expect(markerName).toHaveCount(0);
+  await page.evaluate(() => { window.cameraTest.zoom = 17; });
   await page.locator(".itinerary-panel .timeline-item").filter({ hasText: "景點 1" }).click();
-  await expect.poll(() => page.evaluate(() => window.cameraTest.zoom)).toBe(15);
+  await expect.poll(() => page.evaluate(() => ({ zoom: window.cameraTest.zoom, position: window.cameraTest.moves.at(-1) })))
+    .toEqual({ zoom: 17, position: { lat: 35, lng: 135 } });
   await page.getByRole("separator", { name: "調整地圖旁行程欄寬" }).press("Enter");
   await expect(page.locator('.timeline-top-row')).toHaveAttribute("data-panel-hidden", "true");
   await expect(details.getByRole("heading", { name: "景點 1" })).toBeVisible();
@@ -986,17 +988,11 @@ test("Phase 5.3 destination editor save keeps validated hidden map coordinates i
   expect(formSource).toContain("longitude: itemSubmittedForm.longitude ?? null");
 });
 
-test("Phase 5.3b Google marker focus pans with fixed zoom and focused marker styling", () => {
+test("Phase 5.3b Google marker focus pans and applies focused marker styling", () => {
   const appSource = readOwnerSource("src/components/timeline/ItineraryTimeline.jsx");
   const googleProviderSource = readRepoFile("src/components/map/providers/GoogleMapProvider.lazy.jsx");
-  const staticProviderSource = readRepoFile("src/components/map/providers/StaticMapProvider.jsx");
-
   expect(appSource).toContain("if (isPickingMapPoint) return;");
-  expect(googleProviderSource).toContain("FOCUSED_MARKER_ZOOM = 15");
-  expect(googleProviderSource).toContain("mapRef.current.setZoom(FOCUSED_MARKER_ZOOM)");
-  expect(googleProviderSource.indexOf("mapRef.current.setZoom(FOCUSED_MARKER_ZOOM)")).toBeLessThan(
-    googleProviderSource.indexOf("mapRef.current.panTo(focusedMarker.getPosition())"),
-  );
+  expect(googleProviderSource).toContain("mapRef.current.panTo(focusedMarker.getPosition())");
   expect(googleProviderSource).toContain("buildDestinationMarkerSvg");
   expect(googleProviderSource).toContain("markerSequenceNumber");
   expect(googleProviderSource).toContain("destinationMarkerIcon");
@@ -1006,11 +1002,9 @@ test("Phase 5.3b Google marker focus pans with fixed zoom and focused marker sty
   expect(googleProviderSource).toContain("hoverState.focused, false, true");
   expect(googleProviderSource).toContain("hoverState.focused, false, false");
   expect(googleProviderSource).toContain("hoverState.focused = isFocusedMarker");
-  expect(googleProviderSource).toContain("clickedMarkerId !== focusedMapState.focusedMarkerId");
   expect(googleProviderSource).toContain("}, [isPickingMapPoint, isRouteEditMode, markersKey, onFocusItem, status, viewportSignature,");
   expect(googleProviderSource).not.toContain("AdvancedMarkerElement");
   expect(googleProviderSource).not.toContain("markerCluster");
-  expect(staticProviderSource).not.toContain("FOCUSED_MARKER_ZOOM");
 });
 
 test("Phase 5.7b-1 Google provider exposes route edit mode skeleton only in Google map", () => {
