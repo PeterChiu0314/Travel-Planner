@@ -112,6 +112,282 @@ function readRepoFile(filePath) {
   return fs.readFileSync(path.join(repoRoot, filePath), "utf8").replace(/\r\n/g, "\n");
 }
 
+async function bootFormalWithCameraMock(page, db) {
+  await page.route("**/src/components/map/MapPanel.jsx*", async route => {
+    const response = await route.fetch();
+    const body = (await response.text())
+      .replace(/const envProviderId = [^;]+;/, 'const envProviderId = "google";')
+      .replace(/const apiKey = [^;]+;/, 'const apiKey = "local-maps-test-key";');
+    await route.fulfill({ response, body });
+  });
+  await page.addInitScript(() => {
+    const camera = window.cameraTest = { fits: [], moves: [], pans: [], zoom: 12 };
+    class Map {
+      constructor(canvas) { this.canvas = camera.canvas = canvas; }
+      addListener(type, callback) {
+        const clickSurface = event => { if (event.target === this.canvas) callback(event); };
+        if (type === "click") this.canvas.addEventListener(type, clickSurface);
+        return { remove: () => this.canvas.removeEventListener(type, clickSurface) };
+      }
+      fitBounds(bounds, padding) {
+        camera.fits.push({ points: bounds.points, padding });
+        camera.zoom = 12;
+      }
+      setCenter(center) { camera.center = center; }
+      setZoom(zoom) { camera.zoom = zoom; }
+      panTo(position) { camera.moves.push(position); }
+      panBy(x, y) { camera.pans.push({ x, y }); }
+    }
+    class Marker {
+      constructor({ title, position }) {
+        this.position = position;
+        this.button = document.createElement("button");
+        this.button.textContent = title;
+        camera.canvas.append(this.button);
+      }
+      addListener(type, callback) { this.button.addEventListener(type, callback); }
+      getPosition() { return this.position; }
+      setMap(map) { if (!map) this.button.remove(); }
+      setIcon() {}
+      setZIndex() {}
+    }
+    class LatLngBounds {
+      points = [];
+      extend(point) { this.points.push(point); }
+    }
+    class OverlayView {
+      setMap(map) { if (map) this.draw(); }
+      getProjection() { return { fromLatLngToContainerPixel: () => ({ x: 650, y: 350 }) }; }
+    }
+    window.google = { maps: { Map, Marker, LatLngBounds, OverlayView, Point: class {}, Size: class {},
+      importLibrary: async () => ({ Map, LatLngBounds }) } };
+  });
+
+  await boot(page, db, "A", { waitForBudget: false });
+  await page.getByRole("button", { name: "行程路線", exact: true }).click();
+}
+
+test("Formal itinerary markers and cards center the map at its current zoom", async ({ page }) => {
+  const db = backend();
+  db.rows.itinerary_items = [0, 1].map(index => ({
+    id: `visit-${index}`, trip_id: "trip", day_index: 0, item_type: "visit", type: "attraction",
+    title: `景點 ${index + 1}`, location_name: `景點 ${index + 1}`,
+    sort_order: index, latitude: 35 + index, longitude: 135, start_time: "16:30", end_time: "20:40",
+  }));
+  db.rows.trip_saved_places = [{
+    trip_id: "trip", revision: 1, categories: ["attraction"],
+    places: [{ key: "saved-a", displayName: "收藏景點", latitude: 34, longitude: 134, type: "attraction" }],
+  }];
+  await bootFormalWithCameraMock(page, db);
+  const marker = page.getByLabel("Google map destination markers").getByRole("button", { name: "景點 2", exact: true });
+  const markerName = page.locator(".map-marker-name").filter({ hasText: "景點 2" });
+  const savedMarker = page.getByLabel("Google map destination markers").getByRole("button", { name: "收藏景點", exact: true });
+  const savedName = page.locator(".map-marker-name").filter({ hasText: "收藏景點" });
+  await savedMarker.hover();
+  await expect(savedName).toBeVisible();
+  await page.mouse.move(1, 1);
+  await expect(savedName).toHaveCount(0);
+  await marker.hover();
+  await expect(markerName).toBeVisible();
+  await page.mouse.move(1, 1);
+  await expect(markerName).toHaveCount(0);
+  await marker.click();
+  await expect(page.locator(".itinerary-panel .timeline-item.focused")).toContainText("景點 2");
+  await page.mouse.move(1, 1);
+  await expect(markerName).toBeVisible();
+  const details = page.getByRole("dialog", { name: "行程詳情" });
+  await expect(details).toHaveCount(0);
+  await marker.click();
+  expect(await page.evaluate(() => ({ zoom: window.cameraTest.zoom, moves: window.cameraTest.moves }))).toEqual({
+    zoom: 12, moves: [{ lat: 36, lng: 135 }, { lat: 36, lng: 135 }],
+  });
+  await page.locator(".google-map-canvas").click({ position: { x: 780, y: 580 } });
+  await expect(page.locator(".itinerary-panel .timeline-item.focused")).toHaveCount(0);
+  await expect(markerName).toHaveCount(0);
+  await page.evaluate(() => { window.cameraTest.zoom = 17; });
+  await page.locator(".itinerary-panel .timeline-item").filter({ hasText: "景點 1" }).click();
+  await expect.poll(() => page.evaluate(() => ({ zoom: window.cameraTest.zoom, position: window.cameraTest.moves.at(-1) })))
+    .toEqual({ zoom: 17, position: { lat: 35, lng: 135 } });
+  await page.getByRole("separator", { name: "調整地圖旁行程欄寬" }).press("Enter");
+  await expect(page.locator('.timeline-top-row')).toHaveAttribute("data-panel-hidden", "true");
+  await expect(details.getByRole("heading", { name: "景點 1" })).toBeVisible();
+  await expect(page.locator(".map-marker-name")).toHaveCount(0);
+  await marker.click();
+  await expect.poll(() => page.evaluate(() => window.cameraTest.moves.at(-1))).toEqual({ lat: 36, lng: 135 });
+  await expect(details).toContainText("16:30–20:40");
+  await expect(details.getByRole("heading", { name: "景點 2" })).toBeVisible();
+  await expect(markerName).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(details).toHaveCount(0);
+  await expect(markerName).toHaveCount(0);
+});
+
+test("Formal day changes fit the itinerary markers in the map area beside the current pane width", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const db = backend();
+  db.rows.itinerary_items = [2, 2, 2, 1].flatMap((count, day) => Array.from({ length: count }, (_, index) => ({
+    id: `visit-${day}-${index}`, trip_id: "trip", day_index: day, item_type: "visit", type: "attraction",
+    title: `景點 ${day + 1}-${index + 1}`, location_name: `景點 ${day + 1}-${index + 1}`,
+    sort_order: index, latitude: 30 + day + index / 10, longitude: 135 + index / 10,
+  })));
+  await bootFormalWithCameraMock(page, db);
+
+  const pane = page.locator(".itinerary-panel");
+  const grip = page.getByRole("separator", { name: "調整地圖旁行程欄寬" });
+  const openPane = page.getByRole("separator", { name: "展開行程面板" });
+  const dayTab = index => page.locator(`.day-tab[data-day-index="${index}"]`);
+  const lastFit = () => page.evaluate(() => window.cameraTest?.fits.at(-1));
+  const expectedPoints = day => [0, 1].map(index => ({ lat: 30 + day + index / 10, lng: 135 + index / 10 }));
+  const leftInset = async () => {
+    const board = await pane.boundingBox();
+    const map = await page.locator(".google-map-canvas").boundingBox();
+    return Math.ceil(board.x + board.width - map.x);
+  };
+
+  await dayTab(1).click();
+  await expect.poll(lastFit).toMatchObject({ points: expectedPoints(1) });
+  const initialFit = await lastFit();
+  const initialInset = await leftInset();
+  expect(initialFit.padding.left - initialFit.padding.right).toBe(initialInset);
+
+  await grip.press("End");
+  const widerInset = await leftInset();
+  expect(widerInset).toBeGreaterThan(initialInset);
+  await dayTab(2).click();
+  await expect.poll(lastFit).toMatchObject({ points: expectedPoints(2) });
+  const widerFit = await lastFit();
+  expect(widerFit.padding.left - widerFit.padding.right).toBe(widerInset);
+
+  await grip.press("Enter");
+  await expect(openPane).toBeVisible();
+  db.rows.itinerary_items.find(item => item.id === "visit-2-0").latitude = 32.05;
+  await db.emit("itinerary_items");
+  await expect.poll(lastFit).toMatchObject({
+    points: [{ lat: 32.05, lng: 135 }, expectedPoints(2)[1]],
+    padding: { left: widerFit.padding.right, right: widerFit.padding.right },
+  });
+
+  await openPane.press("Enter");
+  await dayTab(3).click();
+  await expect.poll(() => page.evaluate(() => ({
+    center: window.cameraTest.center, offset: window.cameraTest.pans.at(-1), zoom: window.cameraTest.zoom,
+  }))).toEqual({ center: { lat: 33, lng: 135 }, offset: { x: -widerInset / 2, y: 0 }, zoom: 14 });
+});
+
+test("Demo itinerary marker shows a glass card only when the itinerary panel is fully collapsed", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/demo/timeline");
+  const marker = page.getByRole("button", { name: "八坂神社", exact: true });
+  const name = marker.locator(".map-marker-name");
+  const details = page.getByRole("dialog", { name: "行程詳情" });
+  const collapsePane = page.getByRole("separator", { name: "調整地圖旁行程欄寬" });
+  const expandPane = page.getByRole("separator", { name: "展開行程面板" });
+  await expect(name).toBeHidden();
+  await collapsePane.press("Enter");
+  await marker.hover();
+  await expect(name).toBeVisible();
+  await expect(details).toHaveCount(0);
+  await expandPane.press("Enter");
+  await marker.hover();
+  await expect(name).toBeVisible();
+  await expect(name).toHaveCSS("backdrop-filter", "blur(8px) saturate(1.1)");
+  const nameBox = await name.boundingBox();
+  const markerBox = await marker.boundingBox();
+  expect(nameBox.y + nameBox.height).toBeLessThan(markerBox.y);
+
+  await marker.click();
+  await page.mouse.move(1, 1);
+  await expect(name).toBeVisible();
+  await expect(page.locator(".itinerary-panel .timeline-item.focused")).toContainText("八坂神社");
+  await expect(details).toHaveCount(0);
+
+  await collapsePane.press("Enter");
+  await expect(page.locator(".timeline-top-row")).toHaveAttribute("data-panel-hidden", "true");
+  await expect(details.getByRole("heading", { name: "八坂神社" })).toBeVisible();
+  const badge = details.getByText("景點", { exact: true });
+  await expect(badge).toHaveCSS("background-color", "rgb(235, 229, 222)");
+  await expect(badge).toHaveCSS("color", "rgb(101, 78, 55)");
+  const category = await badge.boundingBox();
+  const times = await details.getByText("16:30–20:40", { exact: true }).boundingBox();
+  expect(times.x - (category.x + category.width)).toBeCloseTo(14, 0);
+  expect(Math.abs(times.y - category.y)).toBeLessThan(5);
+  await expect(details).toContainText("晚餐/夜櫻/夜遊");
+  await expect(details.getByRole("link", { name: "Google Maps" })).toBeVisible();
+  await expect(details).toHaveCSS("backdrop-filter", "blur(8px) saturate(1.1)");
+  await expect(name).toHaveCount(0);
+  await page.getByRole("button", { name: "關西機場", exact: true }).hover();
+  await expect(page.locator(".map-marker-name")).toHaveCount(0);
+  await expect(details.getByRole("heading", { name: "八坂神社" })).toBeVisible();
+  await expandPane.press("Enter");
+  await expect(details).toHaveCount(0);
+  await expect(name).toBeVisible();
+  await collapsePane.press("Enter");
+  await expect(details).toBeVisible();
+
+  const closeDetails = details.getByRole("button", { name: "關閉行程詳情" });
+  await closeDetails.hover();
+  await expect(closeDetails).toHaveCSS("background-color", "rgba(255, 255, 255, 0.48)");
+  await expect(closeDetails).toHaveCSS("border-radius", "50%");
+  await closeDetails.click();
+  await expect(details).toHaveCount(0);
+  const savedMarker = page.getByRole("button", { name: "收藏點位 錦市場" });
+  const savedName = savedMarker.locator(".map-marker-name");
+  await page.mouse.move(1, 1);
+  await savedMarker.focus();
+  await expect(savedName).toBeHidden();
+  await savedMarker.hover();
+  await expect(savedName).toHaveCSS("backdrop-filter", "blur(8px) saturate(1.1)");
+  await expect(savedName).toHaveCSS("border-top-width", "0px");
+  const savedNameBox = await savedName.boundingBox();
+  const savedMarkerBox = await savedMarker.boundingBox();
+  expect(savedNameBox.y + savedNameBox.height).toBeLessThan(savedMarkerBox.y);
+  await page.mouse.move(1, 1);
+  await expect(savedName).toBeHidden();
+  await savedMarker.click();
+  const savedPreview = page.getByRole("dialog", { name: "確認地點" });
+  await expect(savedPreview).toHaveCSS("backdrop-filter", "blur(8px) saturate(1.1)");
+  await expect(savedName).toHaveCount(0);
+  await savedPreview.getByRole("button", { name: "關閉地點預覽" }).click();
+  await marker.click();
+  await expect(details).toBeVisible();
+  await expandPane.press("Enter");
+  await expect(details).toHaveCount(0);
+  await expect(name).toBeVisible();
+});
+
+test("the focused marker label and card fade in sequence when the itinerary pane changes", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/demo/timeline");
+  const marker = page.getByRole("button", { name: "八坂神社", exact: true });
+  const name = marker.locator(".map-marker-name");
+  const details = page.getByRole("dialog", { name: "行程詳情" });
+  await marker.click();
+  await expect(name).toBeVisible();
+
+  await page.evaluate(() => {
+    const surface = document.querySelector(".kyoto-map");
+    const steps = window.markerSwapSteps = [];
+    const observer = new MutationObserver(() => {
+      const label = surface.querySelector(".static-map-marker.focused .map-marker-name");
+      const card = surface.querySelector(".itinerary-marker-details");
+      if (label && card) steps.push("both");
+      const phase = label?.dataset.markerSwap || card?.dataset.markerSwap;
+      const step = phase && `${label ? "label" : "card"}:${phase}`;
+      if (step && steps.at(-1) !== step) steps.push(step);
+    });
+    observer.observe(surface, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-marker-swap"] });
+  });
+
+  await page.getByRole("separator", { name: "調整地圖旁行程欄寬" }).press("Enter");
+  await expect(details).toHaveAttribute("data-marker-swap", "in");
+  await expect(details).toHaveCSS("opacity", "1");
+  await page.getByRole("separator", { name: "展開行程面板" }).press("Enter");
+  await expect(name).toHaveAttribute("data-marker-swap", "in");
+  await expect(name).toHaveCSS("opacity", "1");
+  expect(await page.evaluate(() => window.markerSwapSteps)).toEqual(["label:out", "card:in", "card:out", "label:in"]);
+  await expect(marker).toHaveClass(/\bfocused\b/);
+});
+
 test("Phase 4.9c keeps the default map provider static and Google lazy-only", () => {
   expect(getMapProviderConfig()).toEqual({
     mode: "formal",
@@ -776,17 +1052,11 @@ test("Phase 5.3 destination editor save keeps validated hidden map coordinates i
   expect(formSource).toContain("longitude: itemSubmittedForm.longitude ?? null");
 });
 
-test("Phase 5.3b Google marker focus pans with fixed zoom and focused marker styling", () => {
+test("Phase 5.3b Google marker focus pans and applies focused marker styling", () => {
   const appSource = readOwnerSource("src/components/timeline/ItineraryTimeline.jsx");
   const googleProviderSource = readRepoFile("src/components/map/providers/GoogleMapProvider.lazy.jsx");
-  const staticProviderSource = readRepoFile("src/components/map/providers/StaticMapProvider.jsx");
-
   expect(appSource).toContain("if (isPickingMapPoint) return;");
-  expect(googleProviderSource).toContain("FOCUSED_MARKER_ZOOM = 15");
-  expect(googleProviderSource).toContain("mapRef.current.setZoom(FOCUSED_MARKER_ZOOM)");
-  expect(googleProviderSource.indexOf("mapRef.current.setZoom(FOCUSED_MARKER_ZOOM)")).toBeLessThan(
-    googleProviderSource.indexOf("mapRef.current.panTo(focusedMarker.getPosition())"),
-  );
+  expect(googleProviderSource).toContain("mapRef.current.panTo(focusedMarker.getPosition())");
   expect(googleProviderSource).toContain("buildDestinationMarkerSvg");
   expect(googleProviderSource).toContain("markerSequenceNumber");
   expect(googleProviderSource).toContain("destinationMarkerIcon");
@@ -796,11 +1066,9 @@ test("Phase 5.3b Google marker focus pans with fixed zoom and focused marker sty
   expect(googleProviderSource).toContain("hoverState.focused, false, true");
   expect(googleProviderSource).toContain("hoverState.focused, false, false");
   expect(googleProviderSource).toContain("hoverState.focused = isFocusedMarker");
-  expect(googleProviderSource).toContain("if (!isPickingMapPoint && !isRouteEditMode) onFocusItem?.(marker.itemId)");
-  expect(googleProviderSource).toContain("}, [isPickingMapPoint, isRouteEditMode, markersKey, onFocusItem, status, viewportSignature])");
+  expect(googleProviderSource).toContain("}, [isPickingMapPoint, isRouteEditMode, markersKey, onFocusItem, status, viewportSignature,");
   expect(googleProviderSource).not.toContain("AdvancedMarkerElement");
   expect(googleProviderSource).not.toContain("markerCluster");
-  expect(staticProviderSource).not.toContain("FOCUSED_MARKER_ZOOM");
 });
 
 test("Phase 5.7b-1 Google provider exposes route edit mode skeleton only in Google map", () => {
@@ -821,9 +1089,9 @@ test("Phase 5.7b-1 Google provider exposes route edit mode skeleton only in Goog
   expect(googleProviderSource).toContain("createPortal(");
   expect(googleProviderSource).toContain("document.body");
   expect(googleProviderSource).toContain("updateRouteEditOverlayRect");
-  expect(googleProviderSource).toContain('closest?.(".timeline-workbench")');
-  expect(googleProviderSource).toContain('querySelector?.(".itinerary-panel")');
-  expect(googleProviderSource).toContain("dayBoardRect?.width > 0 ? dayBoardRect.right : mapRect.left");
+  expect(googleProviderSource).toContain('closest(".timeline-workbench:not(.route-collapsed)")');
+  expect(googleProviderSource).toContain('querySelector(".itinerary-panel")');
+  expect(googleProviderSource).toContain("const left = visibleMapLeft(mapElement, mapRect)");
   expect(googleProviderSource).toContain("destinationMarkerIcon(mapsNamespace, marker, index, false, false)");
   expect(googleProviderSource).not.toContain("destinationMarkerIcon(mapsNamespace, marker, index, false, isRouteEditMode)");
   expect(googleProviderSource).toContain('isMapSearchReplaceActive ? "取消搜尋替換" : isPickingMapPoint ? "取消選點" : "離開路線編輯模式"');
@@ -832,7 +1100,7 @@ test("Phase 5.7b-1 Google provider exposes route edit mode skeleton only in Goog
   expect(googleProviderSource).toContain('event.key === "Escape"');
   expect(googleProviderSource).toContain('aria-label="清除搜尋" onClick={cancelPlacesSearchInput}');
   expect(googleProviderSource).toContain('aria-label="取消新增地點"');
-  expect(googleProviderSource).toContain("if (!isPickingMapPoint && !isRouteEditMode) onFocusItem?.(marker.itemId)");
+  expect(googleProviderSource).toContain('googleMarker.addListener("click", event => {\n          if (isPickingMapPoint || isRouteEditMode || isMapAddLocationActive || isMapSearchReplaceActive) return;');
   expect(googleProviderSource).toContain("if (isRouteEditMode) {");
   expect(googleProviderSource).toContain("event?.stop?.();");
   expect(googleProviderSource).toContain("clearPendingPoi();");

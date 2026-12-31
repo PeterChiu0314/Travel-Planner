@@ -192,6 +192,8 @@ export async function boot(page, db, actor = "A", { waitForBudget = true } = {})
         return {
           select(value = "*") { columns = value; return this; }, eq(key, value) { filters.push([key, value]); return this; }, in() { return this; }, order() { return this; },
           update(value) { patch = value; return this; }, delete() { deleting = true; return this; }, single() { single = true; return this; }, maybeSingle() { single = true; return this; },
+          // The mock can leave a request pending after abort to simulate a stall before fetch.
+          abortSignal() { return this; },
           then(resolve, reject) {
             mock.inFlight++;
             return window.budgetBackend({ op: "read", table, columns, filters, patch, single, actor, deleting }).finally(() => { mock.inFlight--; }).then(resolve, reject);

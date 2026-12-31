@@ -150,7 +150,10 @@ export function SavedBoard() {
   if (place) groups.sort((a, c) => Number(!a.entries.length) - Number(!c.entries.length));
   return <aside className="saved-board" data-open={open} inert={open ? undefined : ""} aria-hidden={!open} aria-label="景點收藏">
     <MapPanelHeader icon={Bookmark} title="景點收藏" count={b.places.length} filled onClose={() => b.setOpen(false)} />
-    {b.error && <p role="alert">{b.error}</p>}
+    {b.error && <div className="saved-board-error">
+      <p role="alert">{b.error}</p>
+      {b.retryRead && <button type="button" className="ghost-button compact" onClick={b.retryRead}>重新讀取</button>}
+    </div>}
     <DndContext sensors={sensors} onDragStart={e=>{
       dragRevision.current=b.revision;
       const row = e.activatorEvent.target.closest("[data-saved-id]");
@@ -172,7 +175,9 @@ export function SavedBoard() {
         }
       }}>
       <div className="saved-list" ref={listRef}>
-        {!b.places.length && !b.error && <p>{b.busy?"讀取中…":"尚無收藏。從地圖選取地點即可加入收藏。"}</p>}
+        {!b.places.length && !b.error && (b.loading
+          ? <p role="status">{b.retrying ? "讀取逾時，正在重新讀取…" : "讀取中…"}</p>
+          : <p>尚無收藏。從地圖選取地點即可加入收藏。</p>)}
         {groups.map(({type, entries})=>{
           if(!entries.length && !place) return null;
           return <Fragment key={type}>

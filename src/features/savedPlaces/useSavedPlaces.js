@@ -5,6 +5,7 @@ import { googleMapsPointUrl } from "../../lib/mapPoint.js";
 export const SavedContext = createContext(null);
 const empty = { revision: 0, categories: Object.keys(timelineTypeLabels), places: [] };
 const defaults = { open: false, selected: null, folded: {}, layers: { saved: true, stops: true, route: true } };
+const readTimeoutMs = 10_000;
 
 export function samePoint(a,b) {
   return Boolean(a.id && a.id === b.id) || (a.latitude === b.latitude && a.longitude === b.longitude);
@@ -34,36 +35,84 @@ export function useSavedPlaces({ trip, user, client, canEdit, collapsed, day, re
   const runtime = useRef(null);
   useEffect(() => {
     if (!enabled || !trip?.id) return;
-    const session = { busy:false };
-    runtime.current=session;
-    const install = (next,error="") => {
-      if (runtime.current!==session) return;
+    const session = { busy: false, request: null };
+    runtime.current = session;
+    const install = ({ board: next, ...patch } = {}) => {
+      if (runtime.current !== session) return;
       setState(old => {
-        const previous = old.scope===scope ? old.board : null;
-        return { scope, error, busy:session.busy,
-          board: next && (!previous || previous.revision<=next.revision) ? next : previous };
+        const previous = old.scope === scope ? old : {};
+        const board = previous.board;
+        return { ...previous, ...patch, scope, busy: session.busy,
+          board: next && (!board || board.revision <= next.revision) ? next : board };
       });
     };
-    session.install=install;
-    async function read() {
-      const {data,error} = await client.from("trip_saved_places").select("*").eq("trip_id",trip.id).maybeSingle();
-      install(error ? null : data || empty,error ? "無法讀取景點收藏" : "");
+    session.install = install;
+
+    async function read({ replace = false, retrying = false } = {}) {
+      if (runtime.current !== session || (session.request && !replace)) return;
+      session.request?.controller.abort();
+      const controller = new AbortController();
+      const request = { controller, refreshAfter: false };
+      session.request = request;
+      install({ readError: "", retrying });
+
+      let timedOut = false;
+      const timer = setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+      }, readTimeoutMs);
+      // Bound the whole operation, including auth before fetch can use the abort signal.
+      const cancelled = new Promise(resolve => {
+        controller.signal.addEventListener("abort", () => resolve({ error: true }), { once: true });
+      });
+      let result;
+      try {
+        result = await Promise.race([
+          cancelled,
+          client.from("trip_saved_places").select("*").eq("trip_id", trip.id)
+            .abortSignal(controller.signal).maybeSingle(),
+        ]);
+      } catch (error) {
+        result = { error };
+      } finally {
+        clearTimeout(timer);
+      }
+
+      if (runtime.current !== session || session.request !== request) return;
+      session.request = null;
+      if (timedOut && !retrying) return read({ retrying: true });
+      if (timedOut || result.error) {
+        install({ readError: timedOut ? "景點收藏讀取逾時" : "無法讀取景點收藏", retrying: false });
+        return;
+      }
+      install({ board: result.data || empty, error: "", retrying: false });
+      if (request.refreshAfter) void read();
     }
-    session.read=read;
+
+    // A change received during a read may be newer than its snapshot.
+    function refresh() {
+      if (runtime.current !== session) return;
+      if (session.request) session.request.refreshAfter = true;
+      else void read();
+    }
+    const retryRead = () => read();
+    session.retryRead = retryRead;
+    session.refreshAfterSaveFailure = () => read({ replace: true });
     let channel;
     if (!client) {
       if (!memory.current.has(scope)) memory.current.set(scope,demoBoard());
-      install(memory.current.get(scope));
+      install({ board: memory.current.get(scope) });
     } else {
-      read();
+      void read();
       channel=client.channel("saved-places:"+scope)
-        .on("postgres_changes",{event:"*",schema:"public",table:"trip_saved_places",filter:"trip_id=eq."+trip.id},read)
-        .subscribe(status=>{ if(status==="SUBSCRIBED") read(); });
-      window.addEventListener("focus",read);
+        .on("postgres_changes",{event:"*",schema:"public",table:"trip_saved_places",filter:"trip_id=eq."+trip.id},refresh)
+        .subscribe(status=>{ if(status==="SUBSCRIBED") refresh(); });
+      window.addEventListener("focus", retryRead);
     }
     return () => {
-      runtime.current=null;
-      window.removeEventListener("focus",read);
+      runtime.current = null;
+      session.request?.controller.abort();
+      window.removeEventListener("focus", retryRead);
       if(channel) client.removeChannel(channel);
     };
   },[scope,client,enabled]);
@@ -76,7 +125,7 @@ export function useSavedPlaces({ trip, user, client, canEdit, collapsed, day, re
     const session=runtime.current;
     if(!session || session.busy || !current || !canEdit) return false;
     session.busy=true;
-    session.install();
+    session.install({ error: "" });
     try {
       let next={places,categories,revision:board.revision+1};
       if(client) {
@@ -92,13 +141,13 @@ export function useSavedPlaces({ trip, user, client, canEdit, collapsed, day, re
       }
       if(runtime.current!==session) return false;
       session.busy=false;
-      session.install(next);
+      session.install({ board: next, readError: "", error: "" });
       if(move && client) void reload(trip.id);
       return true;
     } catch(error) {
+      if(client && runtime.current===session) await session.refreshAfterSaveFailure();
       session.busy=false;
-      if(client && runtime.current===session) await session.read();
-      session.install(null,error.code==="PT409" ? "收藏已更新，請確認後再試" : "無法儲存收藏，請稍後再試");
+      session.install({ error: error.code==="PT409" ? "收藏已更新，請確認後再試" : "無法儲存收藏，請稍後再試" });
       return false;
     }
   }
@@ -110,8 +159,13 @@ export function useSavedPlaces({ trip, user, client, canEdit, collapsed, day, re
     if (collapsed) onSidebarCollapsedChange?.(open);
   }
 
+  const readError = state.scope === scope ? state.readError : "";
   return { ...view,...board,selected,change,setOpen,focus,commit,collapsed,day,canEdit,scope,
-    busy:!current || state.busy,error:state.scope===scope && state.error,
+    busy: !current || state.busy,
+    loading: !current && !readError,
+    retrying: state.scope === scope && state.retrying,
+    error: readError || (state.scope === scope && state.error),
+    retryRead: readError ? () => runtime.current?.retryRead() : null,
     remove:(place,target=null)=>commit(board.places.filter(p=>p.key!==place.key),board.categories,target===null?null:place,target),
   };
 }

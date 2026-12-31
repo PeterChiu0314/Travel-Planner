@@ -399,6 +399,37 @@ test("focused itinerary card keeps the brand outline when switching to multi-day
   await expect(mapMarker).toHaveClass(/\bfocused\b/);
 });
 
+test("blank timeline, blank map and Escape clear both itinerary and marker focus", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/demo/timeline");
+  const marker = page.getByRole("button", { name: "八坂神社", exact: true });
+  const card = page.locator(".itinerary-panel .timeline-item").filter({ hasText: "八坂神社" });
+  const name = marker.locator(".map-marker-name");
+  const columnHeader = page.locator(".itinerary-panel .timeline-column-header");
+  const mapArea = page.locator(".kyoto-area");
+
+  for (const clear of [
+    () => columnHeader.click({ position: { x: 235, y: 16 } }),
+    () => mapArea.click({ position: { x: 650, y: 668 } }),
+    () => page.keyboard.press("Escape"),
+  ]) {
+    await marker.click();
+    await expect(marker).toHaveClass(/\bfocused\b/);
+    await expect(card).toHaveClass(/\bfocused\b/);
+    await expect(name).toBeVisible();
+    await clear();
+    await expect(marker).not.toHaveClass(/\bfocused\b/);
+    await expect(card).not.toHaveClass(/\bfocused\b/);
+    await expect(name).toHaveCount(0);
+  }
+
+  await page.mouse.move(2, 2);
+  await marker.hover();
+  await expect(name).toBeVisible();
+  await expect(marker).not.toHaveClass(/\bfocused\b/);
+});
+
 test("the map-side date tabs travel with the itinerary sidebar in both directions", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -438,6 +469,44 @@ test("the map-side date tabs travel with the itinerary sidebar in both direction
       expect(await page.evaluate(() => window.mapBlurBeforeCapture)).toContain("blur(");
     }
   }
+});
+
+test("closing the map with its itinerary pane fully hidden skips the glass slide", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.addInitScript(() => {
+    const startTransition = document.startViewTransition.bind(document);
+    document.startViewTransition = callback => {
+      window.testMapTransition = startTransition(callback);
+      return window.testMapTransition;
+    };
+  });
+  await page.goto("/demo/timeline");
+  const marker = page.getByRole("button", { name: "八坂神社", exact: true });
+  await marker.click();
+  await expect(marker).toHaveClass(/\bfocused\b/);
+  await page.getByRole("separator", { name: "調整地圖旁行程欄寬" }).press("Enter");
+  await expect(page.locator(".timeline-top-row")).toHaveAttribute("data-panel-hidden", "true");
+  await page.getByRole("button", { name: "隱藏地圖", exact: true }).click();
+
+  const motion = await page.evaluate(async () => {
+    await window.testMapTransition.ready;
+    const animations = document.getAnimations();
+    const mapSlide = animations.find(animation => animation.animationName === "route-map-slide");
+    mapSlide.pause();
+    mapSlide.currentTime = 190;
+    const style = getComputedStyle(document.documentElement, "::view-transition-old(route-map)");
+    const offset = new DOMMatrix(style.transform).m41;
+    const duration = mapSlide.effect.getTiming().duration;
+    mapSlide.play();
+    return { offset, duration, names: animations.map(animation => animation.animationName) };
+  });
+  expect(motion.offset).toBeGreaterThan(0);
+  expect(motion.duration).toBe(380);
+  expect(motion.names).not.toContain("route-pane-clip");
+  expect(motion.names).not.toContain("route-sidebar-slide");
+  await page.evaluate(() => window.testMapTransition.finished);
+  await expect(page.locator(".timeline-workbench")).toHaveClass(/\broute-collapsed\b/);
 });
 
 test("demo date tabs distinguish board dragging from day selection", async ({ page }) => {

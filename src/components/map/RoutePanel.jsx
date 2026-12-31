@@ -20,6 +20,7 @@ export default function RoutePanel({
   routeEditCollaboration = {},
   viewportKey,
   onFocusItem,
+  itineraryPanelHidden,
   fullMapAdd,
   onCancelMapPointPick,
   onCancelMapAddLocation,
@@ -79,6 +80,7 @@ export default function RoutePanel({
         mapPickingMode={mapPickingMode}
         mapPointPickFeedback={mapPointPickFeedback}
         onFocusItem={onFocusItem}
+        itineraryPanelHidden={itineraryPanelHidden}
         fullMapAdd={fullMapAdd}
         onCancelMapPointPick={onCancelMapPointPick}
         onCancelMapAddLocation={onCancelMapAddLocation}

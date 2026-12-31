@@ -15,7 +15,7 @@ import { SavedContext, useSavedPlaces } from "../features/savedPlaces/useSavedPl
 import { SavedBoard, SavedToggle } from "../features/savedPlaces/SavedBoard.jsx";
 import { supabase } from "../lib/supabase.js";
 import { sortScheduleItems } from "../lib/timelineUntimedOrdering.js";
-import { useDayBoardNavigation, useTimelineMapTransition } from "../components/timeline/timelineNavigation.js";
+import { useDayBoardNavigation, useTimelineItemFocus, useTimelineMapTransition } from "../components/timeline/timelineNavigation.js";
 import { TimelinePanelResizeHandle, useTimelinePanelResize } from "../components/timeline/TimelinePanelResize.jsx";
 import { ItineraryTimeline } from "../components/timeline/ItineraryTimeline.jsx";
 import { BudgetPanel } from "../components/budget/BudgetPanel.jsx";
@@ -94,7 +94,9 @@ export function TripWorkspace(props) {
       setJumpToCard({ id: item.id });
     }
   }
-  const [focusedItemId, setFocusedItemId] = useState(null);
+  const { focusedItemId, setFocusedItemId, focusItem, clearOnBlankBoardClick } = useTimelineItemFocus(
+    activeSection === "timeline", onClearCardSelection,
+  );
   const { sidePanelsRef, isMapOpening, isRouteCollapsed, isRouteLayoutCollapsed, openRouteMap, toggleRouteMap } = useTimelineMapTransition();
   const alternativesByItem = useMemo(() => {
     const next = {};
@@ -281,7 +283,8 @@ export function TripWorkspace(props) {
       >
         {!isRouteLayoutCollapsed && <TimelinePanelResizeHandle handle={panelResize.handle} map />}
 
-        <section id="formal-itinerary-board" className="panel itinerary-panel" ref={dayBoardNavigation.boardRef}>
+        <section id="formal-itinerary-board" className="panel itinerary-panel" ref={dayBoardNavigation.boardRef}
+          onClick={clearOnBlankBoardClick}>
           <ItineraryTimeline
                   useDesktopCardLayout={Boolean(panelResize.style)}
                   resizeHandle={isRouteLayoutCollapsed ? panelResize.handle : null}
@@ -345,6 +348,7 @@ export function TripWorkspace(props) {
                   dayItems={dayItems}
                   focusedItemId={focusedItemId}
                   {...mapPointPicker}
+                  itineraryPanelHidden={panelResize.panelHidden}
                   fullMapAdd={canEdit && !foreignSameDayDragActive && mapPointPicker.onStartMapAddLocation
                     ? { enabled: panelResize.panelHidden, onClick: mapPointPicker.onStartMapAddLocation }
                     : undefined}
@@ -353,7 +357,7 @@ export function TripWorkspace(props) {
                   routeOverrideSaveError={routeOverrideSaveError}
                   routeEditCollaboration={routeEditCollaboration}
                   viewportKey={`formal-day:${activeDay}`}
-                  onFocusItem={setFocusedItemId}
+                  onFocusItem={focusItem}
                   onRouteOverrideChange={onSaveRouteOverride}
                   onRouteEditCollaborationEvent={onRouteEditCollaborationEvent}
                   onRouteEditPresenceChange={onRouteEditPresenceChange}

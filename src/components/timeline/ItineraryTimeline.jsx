@@ -1004,9 +1004,6 @@ export function ItineraryTimeline({
         className="timeline"
         data-dnd-preview={draggedVisitId ? "active" : undefined}
         ref={activeTimelineListRef}
-        onClick={(event) => {
-          if (event.target === event.currentTarget && typeof onClearCardSelection === "function") onClearCardSelection();
-        }}
       >
         {visitItems.length ? (
           visitItems.map((item, index) => {

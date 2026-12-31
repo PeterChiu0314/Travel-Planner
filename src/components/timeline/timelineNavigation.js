@@ -1,6 +1,34 @@
 import { flushSync } from "react-dom";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
+const blankTimelineSurfaces = ".itinerary-panel, .timeline-day-column.active, .timeline-column-header, .timeline-card-scroll, .timeline, .timeline-empty";
+const escapeOwners = 'input, textarea, select, [contenteditable], [role="combobox"], [role="listbox"], [role="menu"], [role="dialog"]:not(.itinerary-marker-details)';
+
+export function useTimelineItemFocus(active, onClearCardSelection) {
+  const [focusedItemId, setFocusedItemId] = useState(null);
+  const focusItem = useCallback(itemId => {
+    setFocusedItemId(itemId);
+    if (itemId === null) onClearCardSelection?.();
+  }, [onClearCardSelection]);
+
+  useEffect(() => {
+    if (!active || !focusedItemId) return;
+    function onKeyDown(event) {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (event.target?.closest?.(escapeOwners)) return;
+      focusItem(null);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [active, focusedItemId, focusItem]);
+
+  function clearOnBlankBoardClick(event) {
+    if (!event.defaultPrevented && event.target.matches?.(blankTimelineSurfaces)) focusItem(null);
+  }
+
+  return { focusedItemId, setFocusedItemId, focusItem, clearOnBlankBoardClick };
+}
+
 function positionDay(board, dayIndex, behavior) {
   const column = board?.querySelector(`[data-day-index="${dayIndex}"]`);
   if (!board || !column) return;
@@ -148,8 +176,9 @@ export function useTimelineMapTransition(initiallyCollapsed = false) {
     root.dataset.mapSlide = collapsed ? "out" : "in";
 
     function measureSidebar() {
-      const width = workbench.querySelector(".itinerary-panel")?.offsetWidth;
-      if (width) root.style.setProperty("--map-sidebar-offset", -(width + 20) + "px");
+      const width = workbench.querySelector(".itinerary-panel")?.offsetWidth ?? 0;
+      // A hidden pane reveals the board from its left edge with no initial inset.
+      root.style.setProperty("--map-sidebar-offset", -(width + 20) + "px");
     }
 
     if (collapsed) measureSidebar();

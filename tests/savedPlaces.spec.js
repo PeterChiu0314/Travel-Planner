@@ -1,6 +1,62 @@
 import {test,expect} from "@playwright/test";
 import {backend,boot} from "./helpers/formalBudgetMock.js";
 
+for (const manualRetry of [false, true]) {
+  test(`Formal saved places recovers after ${manualRetry ? "manual" : "automatic"} retry and ignores stale reads`, async ({page}) => {
+    const db = backend();
+    const readBoard = (displayName, revision) => ({
+      data: {
+        trip_id: "trip", categories: ["attraction"], revision,
+        places: [{ key: "place", displayName, type: "attraction", latitude: 35, longitude: 135.75 }],
+      },
+      error: null,
+    });
+    let attempts = 0;
+    const successfulAttempt = manualRetry ? 3 : 2;
+    let releaseStalledRead;
+    const stalledRead = new Promise(resolve => { releaseStalledRead = resolve; });
+    const request = db.request.bind(db);
+    db.request = payload => {
+      if (payload.op !== "read" || payload.table !== "trip_saved_places") return request(payload);
+      attempts++;
+      return attempts >= successfulAttempt ? readBoard("重試載入的景點", 1) : stalledRead;
+    };
+
+    await page.clock.install();
+    await boot(page, db, "A", {waitForBudget: false});
+    const panel = page.getByRole("complementary", {name: "景點收藏"});
+    try {
+      await page.getByRole("button", {name: "行程路線", exact: true}).click();
+      await page.getByRole("button", {name: "景點收藏", exact: true}).click();
+      await expect(panel.getByText("讀取中…", {exact: true})).toBeVisible();
+      await expect.poll(() => attempts).toBe(1);
+      await page.clock.fastForward(11_000);
+      await expect.poll(() => attempts).toBe(2);
+
+      const retryButton = panel.getByRole("button", {name: "重新讀取"});
+      if (manualRetry) {
+        const retryStatus = panel.getByRole("status").filter({hasText: "讀取逾時，正在重新讀取…"});
+        await expect(retryStatus).toBeVisible();
+        await expect(retryButton).toHaveCount(0);
+        await page.clock.fastForward(11_000);
+        await expect(panel.getByRole("alert")).toHaveText("景點收藏讀取逾時");
+        await expect(retryStatus).toHaveCount(0);
+        expect(attempts).toBe(2);
+        await retryButton.click();
+      }
+      await expect(panel.getByText("重試載入的景點", {exact: true})).toBeVisible();
+      await expect(panel.getByRole("alert")).toHaveCount(0);
+      await expect(retryButton).toHaveCount(0);
+
+      releaseStalledRead(readBoard("過期回應的景點", 2));
+      await expect.poll(() => page.evaluate(() => window.budgetMock.inFlight)).toBe(0);
+      await expect(panel.getByText("重試載入的景點", {exact: true})).toBeVisible();
+    } finally {
+      releaseStalledRead(readBoard("過期回應的景點", 2));
+    }
+  });
+}
+
 test("Formal manual selection opens preview before saving, then day switch preserves edits",async({page})=>{
  const db=backend();
  const request=db.request.bind(db);
