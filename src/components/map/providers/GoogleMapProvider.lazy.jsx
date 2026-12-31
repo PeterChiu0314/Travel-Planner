@@ -106,6 +106,13 @@ function clamp(value, min, max) {
   return Math.min(Math.max(value, min), max);
 }
 
+function visibleMapLeft(mapElement, mapRect) {
+  const panel = mapElement.closest(".timeline-workbench:not(.route-collapsed)")
+    ?.querySelector(".itinerary-panel")?.getBoundingClientRect();
+  if (!panel?.width || panel.bottom <= mapRect.top || panel.top >= mapRect.bottom) return mapRect.left;
+  return clamp(panel.right, mapRect.left, mapRect.right);
+}
+
 function anchoredDialogPosition(pixel, container, dialogWidth = PLACES_PREVIEW_DIALOG_WIDTH, dialogHeight = PLACES_PREVIEW_DIALOG_HEIGHT) {
   const width = container?.clientWidth || 0;
   const height = container?.clientHeight || 0;
@@ -730,19 +737,13 @@ export default function GoogleMapProvider(props) {
   }
 
   function updateRouteEditOverlayRect() {
-    const mapRect = mapElementRef.current?.parentElement?.getBoundingClientRect?.();
-    if (!mapRect) {
+    const mapElement = mapElementRef.current;
+    if (!mapElement?.parentElement) {
       setRouteEditOverlayRect(null);
       return;
     }
-    const workbench = mapElementRef.current?.closest?.(".timeline-workbench");
-    const dayBoardRect = !workbench?.classList?.contains("route-collapsed")
-      ? workbench?.querySelector?.(".itinerary-panel")?.getBoundingClientRect?.()
-      : null;
-    const left = Math.min(
-      mapRect.right,
-      Math.max(mapRect.left, dayBoardRect?.width > 0 ? dayBoardRect.right : mapRect.left),
-    );
+    const mapRect = mapElement.parentElement.getBoundingClientRect();
+    const left = visibleMapLeft(mapElement, mapRect);
     const top = Math.min(
       mapRect.bottom,
       mapRect.top + ROUTE_EDIT_ACTIVE_TOP_INSET_PX,
@@ -1245,7 +1246,7 @@ export default function GoogleMapProvider(props) {
         };
       }
 
-      const bounds = new BoundsConstructor();
+      const bounds = coordinateMarkers.length > 1 ? new BoundsConstructor() : null;
       coordinateMarkers.forEach((marker, index) => {
         const position = { lat: marker.latitude, lng: marker.longitude };
         const name = marker.locationName || marker.title;
@@ -1286,22 +1287,29 @@ export default function GoogleMapProvider(props) {
           googleMarker.setIcon(destinationMarkerIcon(mapsNamespace, marker, index, hoverState.focused, false, false));
         });
         markerInstancesRef.current.set(marker.id, googleMarker);
-        bounds.extend(position);
+        bounds?.extend(position);
       });
 
-      if (coordinateMarkers.length === 1) {
-        if (!userChangedViewportRef.current) {
-          runProgrammaticViewportUpdate(() => {
+      if (!userChangedViewportRef.current) {
+        const mapElement = mapElementRef.current;
+        const mapRect = mapElement.getBoundingClientRect();
+        const leftInset = Math.ceil(visibleMapLeft(mapElement, mapRect) - mapRect.left);
+        const horizontalGutter = Math.min(DESTINATION_MARKER_WIDTH, Math.floor(Math.max(0, mapRect.width - leftInset) / 4));
+        const verticalGutter = Math.min(DESTINATION_MARKER_HEIGHT, Math.floor(mapRect.height / 4));
+        runProgrammaticViewportUpdate(() => {
+          if (bounds) {
+            mapRef.current.fitBounds(bounds, {
+              left: leftInset + horizontalGutter,
+              right: horizontalGutter,
+              top: verticalGutter,
+              bottom: verticalGutter,
+            });
+          } else {
             mapRef.current.setCenter(initialCenter);
             mapRef.current.setZoom(14);
-          });
-        }
-      } else {
-        if (!userChangedViewportRef.current) {
-          runProgrammaticViewportUpdate(() => {
-            mapRef.current.fitBounds(bounds);
-          });
-        }
+            if (leftInset) mapRef.current.panBy?.(-leftInset / 2, 0);
+          }
+        });
       }
 
       setFallbackReason(null);
