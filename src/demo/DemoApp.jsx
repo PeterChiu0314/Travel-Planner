@@ -36,7 +36,7 @@ import KyotoMap from "./KyotoMap.jsx";
 import { nextUntimedAppendOrder, sortScheduleItems } from "../lib/timelineUntimedOrdering.js";
 import { desktopNavItems, desktopNavIcons } from "../app/navigation.js";
 import { tripTodayIndex } from "../components/trip/tripDetails.js";
-import { useDayBoardNavigation, useTimelineMapTransition } from "../components/timeline/timelineNavigation.js";
+import { useDayBoardNavigation, useTimelineItemFocus, useTimelineMapTransition } from "../components/timeline/timelineNavigation.js";
 import { TimelinePanelResizeHandle, useTimelinePanelResize } from "../components/timeline/TimelinePanelResize.jsx";
 import { buildTripDateChangePreview, syncTimelineItemDatesForTripStart, timelineItemIdsRemovedByShortening } from "../components/trip/tripDateChange.js";
 import {
@@ -179,7 +179,7 @@ export function DemoApp({ initialSection }) {
       setJumpToCard({ id: item.id });
     }
   }
-  const [focusedItemId, setFocusedItemId] = useState(null);
+  const { focusedItemId, setFocusedItemId, focusItem, clearOnBlankBoardClick } = useTimelineItemFocus(activeSection === "timeline");
   const { sidePanelsRef, isMapOpening, isRouteCollapsed, isRouteLayoutCollapsed, openRouteMap, toggleRouteMap } = useTimelineMapTransition(showDayBoardExamples);
   const panelResize = useTimelinePanelResize(isRouteLayoutCollapsed, demoActiveTrip.id);
   const { mapPointPicker, toggleRouteMapWithAddLocationCleanup } = useTimelineMapPointPicker({
@@ -540,7 +540,8 @@ export function DemoApp({ initialSection }) {
             <div className={`content-grid timeline-workbench${isRouteLayoutCollapsed ? " route-collapsed" : ""}`} style={panelResize.style}>
               {!isRouteLayoutCollapsed && <TimelinePanelResizeHandle handle={panelResize.handle} map />}
 
-              <section id="demo-itinerary-board" className="panel itinerary-panel" ref={dayBoardNavigation.boardRef}>
+              <section id="demo-itinerary-board" className="panel itinerary-panel" ref={dayBoardNavigation.boardRef}
+                onClick={clearOnBlankBoardClick}>
                 <ItineraryTimeline
                   useDesktopCardLayout={Boolean(panelResize.style)}
                   resizeHandle={isRouteLayoutCollapsed ? panelResize.handle : null}
@@ -598,11 +599,12 @@ export function DemoApp({ initialSection }) {
                     dayItems={dayItems}
                     focusedItemId={focusedItemId}
                     {...mapPointPicker}
+                    itineraryPanelHidden={panelResize.panelHidden}
                     fullMapAdd={{ enabled: panelResize.panelHidden, onClick: mapPointPicker.onStartMapAddLocation }}
                     headingEyebrow="路線"
                     mode="demo"
                     viewportKey={`demo-day:${activeDay}`}
-                    onFocusItem={setFocusedItemId}
+                    onFocusItem={focusItem}
                   />
                 </aside>
               )}

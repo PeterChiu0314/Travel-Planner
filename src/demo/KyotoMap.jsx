@@ -1,6 +1,7 @@
 import { useContext, useEffect, useRef, useState } from "react";
 import { Car, Landmark, Route, Search, X } from "lucide-react";
 import FullMapAddButton from "../components/map/FullMapAddButton.jsx";
+import { ItineraryMarkerDetails, MapMarkerName, useItineraryMarkerDetails, useItineraryMarkerHint } from "../components/map/ItineraryMarkerDetails.jsx";
 import { buildDestinationMarkerSvg } from "../lib/mapMarkerVisuals.js";
 import { savedPinSvg } from "../features/savedPlaces/savedPinVisuals.js";
 import { SavedContext, samePoint } from "../features/savedPlaces/useSavedPlaces.js";
@@ -73,7 +74,7 @@ function CityPlan({ route }) {
 export default function KyotoMap({
   markers, focusedMapState, onFocusItem, missingMapPointCount, className,
   isMapAddLocationActive = false, mapAddLocationRequestId = 0, onCancelMapAddLocation, onSelectPlaceDetails,
-  fullMapAdd,
+  fullMapAdd, itineraryPanelHidden, isPickingMapPoint, isMapSearchReplaceActive,
 }) {
   const board = useContext(SavedContext);
   const { change } = board;
@@ -100,7 +101,14 @@ export default function KyotoMap({
     if (isMapAddLocationActive) searchInputRef.current?.focus({ preventScroll: true });
   }, [change, isMapAddLocationActive, mapAddLocationRequestId]);
   const point = board.selected || candidate;
+  const markerInteractions = !isPickingMapPoint && !isMapAddLocationActive && !isMapSearchReplaceActive;
+  const details = useItineraryMarkerDetails(
+    board.layers.stops && markerInteractions && !point, itineraryPanelHidden, focusedMapState.focusedMarkerId,
+  );
+  const { hintedMarkerId, hintEvents } = useItineraryMarkerHint(focusedMapState.focusedItemId);
   const stops = markers.filter(marker => marker.hasCoordinates);
+  const detailMarker = stops.find(marker => marker.id === details.detailId);
+  const showMarkerNames = !detailMarker && !point;
   const missing = markers.filter(marker => !marker.hasCoordinates);
   const route = stops.map(marker => {
     const { x, y } = project(marker);
@@ -145,6 +153,7 @@ export default function KyotoMap({
     if (!event.target.closest("button, .places-search-overlay, .saved-preview")) {
       setShowResults(false);
       close();
+      if (markerInteractions && event.target.closest(".kyoto-area")) onFocusItem?.(null);
     }
   }} onKeyDown={event => {
     if (event.key === "Escape") {
@@ -178,21 +187,30 @@ export default function KyotoMap({
       })}
       {board.layers.saved && board.places.map(place => {
         if (board.layers.stops && stops.some(marker => samePoint(place,marker))) return null;
+        const selected = board.selected?.key === place.key;
         return <button type="button" key={place.key} className="saved-pin" aria-label={"收藏點位 "+place.displayName}
-          aria-pressed={board.selected?.key===place.key} title={place.displayName} style={project(place).style} onClick={()=>choose(place)}>
-          <img alt="" width="36" height="36" src={`data:image/svg+xml;charset=UTF-8,${encodeURIComponent(savedPinSvg(place.type, board.selected?.key===place.key))}`}/>
+          aria-pressed={selected} style={project(place).style} onClick={()=>choose(place)}>
+          <img alt="" width="36" height="36" src={`data:image/svg+xml;charset=UTF-8,${encodeURIComponent(savedPinSvg(place.type, selected))}`}/>
+          {showMarkerNames && <MapMarkerName name={place.displayName}/>}
         </button>;
       })}
       {board.layers.stops && stops.map(marker => {
         const position = project(marker);
-        return <button key={marker.id} type="button" onClick={()=>{close();onFocusItem(marker.itemId);}}
-          className={"static-map-marker"+(focusedMapState.focusedMarkerId===marker.id?" focused":"")}
-          aria-label={marker.locationName} title={marker.locationName} style={position.style}>
+        const focused = focusedMapState.focusedMarkerId === marker.id;
+        return <button key={marker.id} type="button" onClick={() => {
+          if (!markerInteractions) return;
+          close();
+          details.resetDismissal();
+          onFocusItem?.(marker.itemId);
+        }} className={`static-map-marker${focused ? " focused" : ""}`} {...hintEvents(marker.id)}
+          aria-label={marker.locationName || marker.title} style={position.style}>
           <img alt="" width="32" height="40" src={`data:image/svg+xml;charset=UTF-8,${encodeURIComponent(buildDestinationMarkerSvg({
             order: marker.sequenceNumber || markers.indexOf(marker)+1, color: marker.markerColor,
             fillColor: marker.markerFillColor, textColor: marker.markerTextColor,
-            focused: focusedMapState.focusedMarkerId===marker.id,
+            focused,
           }))}`}/>
+          {markerInteractions && showMarkerNames && (focused || hintedMarkerId === marker.id) &&
+            <MapMarkerName name={marker.locationName || marker.title} focused={focused} motion={focused ? details.motion : undefined}/>}
         </button>;
       })}
     </div>
@@ -268,5 +286,7 @@ export default function KyotoMap({
         onSelectPlaceDetails?.({ ...value, googleMapsUri: value.mapUrl });
         close();
       }}/>}
+    {detailMarker && <ItineraryMarkerDetails key={detailMarker.id} marker={detailMarker}
+      close={details.close} anchor={project(detailMarker)} motion={details.motion}/>}
   </div>;
 }

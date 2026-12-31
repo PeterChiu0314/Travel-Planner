@@ -2844,7 +2844,7 @@ textarea {
   view-transition-name: day-board;
 }
 
-:root[data-map-slide] .timeline-workbench:not(.route-collapsed) {
+:root[data-map-slide] .timeline-workbench:not(.route-collapsed, :has(> .map-panel-resize[data-panel-hidden])) {
   view-transition-name: map-sidebar;
 }
 
@@ -2856,7 +2856,7 @@ textarea {
   view-transition-name: board-tabs;
 }
 
-:root[data-map-slide] .timeline-top-row:not(.route-collapsed) > .day-tabs-shell {
+:root[data-map-slide] .timeline-top-row:not(.route-collapsed, [data-panel-hidden]) > .day-tabs-shell {
   view-transition-name: map-sidebar-tabs;
 }
 
@@ -5019,10 +5019,8 @@ textarea {
 .static-map-marker {
   position: absolute;
   display: grid;
-  grid-template-columns: 34px minmax(72px, max-content);
-  gap: 8px;
-  align-items: center;
-  max-width: min(210px, 52%);
+  grid-template-columns: 34px;
+  place-items: center;
   border: 0;
   background: transparent;
   padding: 0;
@@ -5038,27 +5036,6 @@ textarea {
   background: var(--route-marker-fill-color, var(--color-type-attraction-fill));
   border-color: var(--route-marker-color, var(--color-type-attraction));
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 22%, transparent), 0 2px 8px rgba(29, 45, 57, 0.16);
-}
-
-.static-map-marker-label {
-  overflow: hidden;
-  max-width: 160px;
-  padding: 4px 7px;
-  border: 1px solid rgba(95, 143, 184, 0.22);
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.88);
-  color: var(--ink);
-  font-size: 12px;
-  font-weight: 800;
-  line-height: 1.25;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.static-map-marker.focused .static-map-marker-label,
-.static-map-marker.route-stop-transport-endpoint .static-map-marker-label {
-  border-color: rgba(245, 158, 92, 0.48);
-  color: var(--mint-dark);
 }
 
 .static-map-fallback-stops {

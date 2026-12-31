@@ -1,6 +1,7 @@
 import {useContext,useLayoutEffect,useRef,useState} from "react";
 import {Bookmark,Check,ChevronDown,ExternalLink,Layers,MapPin,Pencil,Plus,Route,X} from "lucide-react";
 import MenuSelect from "../../components/MenuSelect.jsx";
+import usePlacePreviewAnchor from "../../components/map/usePlacePreviewAnchor.js";
 import {timelineTypeLabels as labels} from "../../lib/timelineTypeStyles.js";
 import {categoryIcons} from "./categoryIcons.js";
 import {SavedContext,samePoint} from "./useSavedPlaces.js";
@@ -86,7 +87,7 @@ function categoryStyle(type) {
   };
 }
 
-function CategoryLabel({type}) {
+export function CategoryLabel({type}) {
   const Icon = categoryIcons[type];
   return <span className="saved-preview-category-label" style={categoryStyle(type)}>
     <Icon size={14} aria-hidden="true"/>{labels[type]}
@@ -95,51 +96,7 @@ function CategoryLabel({type}) {
 
 export function PlacePreview({point,close,add,anchor,mapPixel}){
   const dialog = useRef(null);
-  useLayoutEffect(() => {
-    if (!anchor && !mapPixel) return;
-    const element = dialog.current;
-    const surface = element.parentElement;
-    const map = anchor ? surface.querySelector(".kyoto-area") : surface;
-    const topInset = 74;
-    const bottomInset = 14;
-    const gapAbove = 26;
-    const gapBelow = 34;
-    let side;
-    function position() {
-      const x = anchor ? map.offsetLeft + map.clientWidth * anchor.x / 800 : mapPixel.x;
-      const y = anchor ? map.clientHeight * anchor.y / 800 : mapPixel.y;
-      const spaceAbove = y - gapAbove - topInset;
-      const spaceBelow = surface.clientHeight - bottomInset - y - gapBelow;
-      if (!side) {
-        element.style.removeProperty("--preview-max-height");
-        side = element.offsetHeight <= spaceAbove || spaceAbove > spaceBelow ? "above" : "below";
-      }
-      // Keep the initial side when the card grows on entering edit mode.
-      const available = side === "above" ? spaceAbove : spaceBelow;
-      const alternate = side === "above" ? spaceBelow : spaceAbove;
-      if (available < 72 && alternate > available) side = side === "above" ? "below" : "above";
-      const maxHeight = side === "above" ? spaceAbove : spaceBelow;
-      element.style.setProperty("--preview-max-height", Math.max(0, maxHeight) + "px");
-      element.toggleAttribute("data-compact-editor", maxHeight < 215);
-      const height = element.offsetHeight;
-      const top = side === "above" ? y - height - gapAbove : y + gapBelow;
-      element.style.setProperty("--anchor-x", (x - element.offsetWidth / 2) + "px");
-      element.style.setProperty("--anchor-y", top + "px");
-      element.style.setProperty("--preview-height", height + "px");
-      const tip = x - element.offsetLeft;
-      element.style.setProperty("--preview-tip", tip + "px");
-      if (tip >= 14 && tip <= element.offsetWidth - 14) {
-        element.dataset.tip = side === "above" ? "below" : "above";
-      } else {
-        delete element.dataset.tip;
-      }
-    }
-    position();
-    const observer = new ResizeObserver(position);
-    observer.observe(element);
-    observer.observe(map);
-    return () => observer.disconnect();
-  }, [anchor?.x, anchor?.y, mapPixel?.x, mapPixel?.y]);
+  usePlacePreviewAnchor(dialog, {anchor, mapPixel});
   const b=useContext(SavedContext);
   const [draft,setDraft]=useState(null);
   const saved=!!point.key;
@@ -184,7 +141,7 @@ export function PlacePreview({point,close,add,anchor,mapPixel}){
           {editing && mapLink}
           {b.canEdit && !editing && <button type="button" aria-label={saved?"編輯收藏":"編輯地點"} title={saved?"編輯收藏":"編輯地點"}
             onClick={()=>setDraft(saved ? {...initialValue, original:JSON.stringify(point)} : initialValue)}><Pencil size={15} aria-hidden="true"/></button>}
-          <button type="button" aria-label="關閉地點預覽" title="關閉" onClick={close}><X size={16} aria-hidden="true"/></button>
+          <button type="button" className="saved-preview-dismiss" aria-label="關閉地點預覽" title="關閉" onClick={close}><X size={16} aria-hidden="true"/></button>
         </div>
         {editing ? <input className="saved-preview-name" aria-label="地點名稱" placeholder="地點名稱"
           maxLength={200} {...field("displayName")}/> : <h3 title={value.displayName}>{value.displayName}</h3>}

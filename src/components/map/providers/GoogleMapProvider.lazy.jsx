@@ -3,6 +3,7 @@ import {useContext} from "react";
 import {SavedContext,samePoint} from "../../../features/savedPlaces/useSavedPlaces.js";
 import {savedPinSvg} from "../../../features/savedPlaces/savedPinVisuals.js";
 import {LayersMenu,PlacePreview} from "../../../features/savedPlaces/PlacePreview.jsx";
+import { ItineraryMarkerDetails, MapMarkerName, useItineraryMarkerDetails, useItineraryMarkerHint } from "../ItineraryMarkerDetails.jsx";
 import { createPortal } from "react-dom";
 import { Route, Search, X } from "lucide-react";
 import FullMapAddButton from "../FullMapAddButton.jsx";
@@ -247,6 +248,42 @@ export function getGoogleMapProviderStatus() {
   };
 }
 
+function useGoogleMarkerPixel(map, { latitude, longitude }) {
+  const [pixel, setPixel] = useState(null);
+
+  useEffect(() => {
+    const { OverlayView, LatLng } = window.google?.maps || {};
+    if (!map || typeof OverlayView !== "function") return;
+    const anchor = typeof LatLng === "function" ? new LatLng(latitude, longitude) : { lat: latitude, lng: longitude };
+    const overlay = new OverlayView();
+    overlay.onAdd = () => {};
+    overlay.onRemove = () => {};
+    overlay.draw = () => {
+      const projection = overlay.getProjection?.();
+      const next = projection?.fromLatLngToContainerPixel?.(anchor) || projection?.fromLatLngToDivPixel?.(anchor);
+      setPixel(previous => next && Number.isFinite(next.x) && Number.isFinite(next.y)
+        ? (previous?.x === next.x && previous?.y === next.y ? previous : { x: next.x, y: next.y })
+        : null);
+    };
+    overlay.setMap(map);
+    return () => overlay.setMap(null);
+  }, [map, latitude, longitude]);
+  return pixel;
+}
+
+function GoogleItineraryMarkerOverlay({ map, marker, focused, showDetails, close, motion }) {
+  const pixel = useGoogleMarkerPixel(map, marker);
+  if (!pixel) return null;
+  return showDetails
+    ? <ItineraryMarkerDetails marker={marker} close={close} mapPixel={pixel} motion={motion}/>
+    : <MapMarkerName name={marker.locationName || marker.title} focused={focused} pixel={pixel} motion={motion}/>;
+}
+
+function GoogleSavedPlaceName({ map, place }) {
+  const pixel = useGoogleMarkerPixel(map, place);
+  return pixel && <MapMarkerName name={place.displayName} pixel={pixel} topOffset={20}/>;
+}
+
 export default function GoogleMapProvider(props) {
   const {
     className = "route-map",
@@ -259,6 +296,7 @@ export default function GoogleMapProvider(props) {
     mapAddLocationRequestId = 0,
     mapPickingMode = null,
     mapPointPickFeedback = "",
+    itineraryPanelHidden = false,
     fullMapAdd,
     onCancelMapPointPick,
     onCancelMapAddLocation,
@@ -284,6 +322,7 @@ export default function GoogleMapProvider(props) {
   const placeDetailsCacheRef = useRef(new Map());
   const markerInstancesRef = useRef(new Map());
   const markerHoverStateRef = useRef(new Map());
+  const markerClickFocusRef = useRef(null);
   const placesPreviewMarkerRef = useRef(null);
   const placesPreviewOverlayRef = useRef(null);
   const pendingPoiMarkerRef = useRef(null);
@@ -344,6 +383,19 @@ export default function GoogleMapProvider(props) {
   const [placesUrlError, setPlacesUrlError] = useState("");
   const [placesUrlStatus, setPlacesUrlStatus] = useState("idle");
   const [isRouteEditMode, setIsRouteEditMode] = useState(false);
+  const { hintedMarkerId, setHintedMarkerId } = useItineraryMarkerHint(focusedMapState.focusedItemId);
+  const [hoveredSavedKey, setHoveredSavedKey] = useState(null);
+  const hoveredSavedPlace = saved?.layers.saved && !saved.blocked && hoveredSavedKey !== saved.selected?.key
+    ? saved.places.find(place => place.key === hoveredSavedKey) : null;
+  const showItineraryMarkers = status === "ready" && (saved?.layers.stops ?? true) &&
+    !isPickingMapPoint && !isRouteEditMode && !isMapAddLocationActive && !isMapSearchReplaceActive;
+  const { detailId: itineraryDetailId, resetDismissal, close: closeItineraryDetails, motion: itineraryMotion } = useItineraryMarkerDetails(
+    showItineraryMarkers && !placesPreview && !pendingPoi, itineraryPanelHidden, focusedMapState.focusedMarkerId,
+  );
+  const showMarkerNames = !itineraryDetailId && !placesPreview && !pendingPoi;
+  const itineraryOverlays = showItineraryMarkers ? coordinateMarkers.filter(marker =>
+    marker.id === itineraryDetailId || (showMarkerNames &&
+      (marker.id === hintedMarkerId || marker.id === focusedMapState.focusedMarkerId))) : [];
   const [routeEditOverlayRect, setRouteEditOverlayRect] = useState(null);
   const [customRoutePointsBySegment, setCustomRoutePointsBySegment] = useState({});
   const [fallbackReason, setFallbackReason] = useState(null);
@@ -1198,27 +1250,40 @@ export default function GoogleMapProvider(props) {
       const bounds = new BoundsConstructor();
       coordinateMarkers.forEach((marker, index) => {
         const position = { lat: marker.latitude, lng: marker.longitude };
+        const name = marker.locationName || marker.title;
         const googleMarker = new MarkerConstructor({
           icon: destinationMarkerIcon(mapsNamespace, marker, index, false, false),
           map: mapRef.current,
           position,
-          title: marker.title || marker.locationName || "",
+          title: name,
           zIndex: index + 1,
         });
 
-        googleMarker.addListener("click", () => {
-          if (!isPickingMapPoint && !isRouteEditMode) onFocusItem?.(marker.itemId);
-        });
         const hoverState = { focused: false, hovered: false };
         markerHoverStateRef.current.set(marker.id, hoverState);
+        googleMarker.addListener("click", event => {
+          if (isPickingMapPoint || isRouteEditMode || isMapAddLocationActive || isMapSearchReplaceActive) return;
+          event?.stop?.();
+          if (onFocusItem && !hoverState.focused) markerClickFocusRef.current = marker.id;
+          saved?.change({ selected: null });
+          setPlacesPreview(null);
+          setPendingPoi(null);
+          resetDismissal();
+          runProgrammaticViewportUpdate(() => mapRef.current?.panTo?.(position));
+          onFocusItem?.(marker.itemId);
+        });
         googleMarker.addListener("mouseover", () => {
           if (isPickingMapPoint || isRouteEditMode || hoverState.hovered) return;
           hoverState.hovered = true;
+          setHintedMarkerId(marker.id);
+          googleMarker.setTitle?.("");
           googleMarker.setIcon(destinationMarkerIcon(mapsNamespace, marker, index, hoverState.focused, false, true));
         });
         googleMarker.addListener("mouseout", () => {
           if (!hoverState.hovered) return;
           hoverState.hovered = false;
+          setHintedMarkerId(current => current === marker.id ? null : current);
+          googleMarker.setTitle?.(name);
           googleMarker.setIcon(destinationMarkerIcon(mapsNamespace, marker, index, hoverState.focused, false, false));
         });
         markerInstancesRef.current.set(marker.id, googleMarker);
@@ -1250,7 +1315,8 @@ export default function GoogleMapProvider(props) {
       markerInstancesRef.current = new Map();
       markerHoverStateRef.current.clear();
     };
-  }, [isPickingMapPoint, isRouteEditMode, markersKey, onFocusItem, status, viewportSignature]);
+  }, [isPickingMapPoint, isRouteEditMode, markersKey, onFocusItem, status, viewportSignature,
+    isMapAddLocationActive, isMapSearchReplaceActive, resetDismissal, saved?.change]);
 
   useEffect(() => {
     const nextPoints = mergeLocalRouteDragPreview(mergeRemoteRoutePreview(customRoutePointsBySegment));
@@ -1643,9 +1709,21 @@ export default function GoogleMapProvider(props) {
           anchor:new window.google.maps.Point(18,18),scaledSize:new window.google.maps.Size(36,36)}
       });
       pin.addListener("click",()=>{if(!saved.blocked) saved.focus(p);});
+      pin.addListener("mouseover", () => {
+        if (saved.blocked || saved.selected?.key === p.key) return;
+        pin.setTitle?.("");
+        setHoveredSavedKey(p.key);
+      });
+      pin.addListener("mouseout", () => {
+        pin.setTitle?.(p.displayName);
+        setHoveredSavedKey(current => current === p.key ? null : current);
+      });
       return pin;
     });
-    return ()=>pins.forEach(pin=>pin.setMap(null));
+    return () => {
+      pins.forEach(pin => pin.setMap(null));
+      setHoveredSavedKey(null);
+    };
   },[saved?.places,saved?.layers,saved?.selected,saved?.blocked,saved?.folded,markersKey,status]);
 
   useEffect(()=>{
@@ -1808,11 +1886,13 @@ export default function GoogleMapProvider(props) {
       );
     });
 
+    const clickedMarkerId = markerClickFocusRef.current;
+    markerClickFocusRef.current = null;
     const focusedMarker = focusedMapState.focusedMarkerId
       ? markerInstancesRef.current.get(focusedMapState.focusedMarkerId)
       : null;
 
-    if (focusedMarker?.getPosition) {
+    if (focusedMarker?.getPosition && clickedMarkerId !== focusedMapState.focusedMarkerId) {
       runProgrammaticViewportUpdate(() => {
         mapRef.current.setZoom(FOCUSED_MARKER_ZOOM);
         mapRef.current.panTo(focusedMarker.getPosition());
@@ -1859,6 +1939,8 @@ export default function GoogleMapProvider(props) {
         return;
       }
 
+      if (!isPickingMapPoint && !isMapAddLocationActive && !isMapSearchReplaceActive) onFocusItem?.(null);
+
       if (placesPreview) {
         cancelPlacesPreview();
         return;
@@ -1878,9 +1960,11 @@ export default function GoogleMapProvider(props) {
       mapPointClickListenerRef.current?.remove?.();
       mapPointClickListenerRef.current = null;
     };
-  }, [isMapAddLocationActive, isPickingMapPoint, isRouteEditMode, mapPickingMode, onCancelMapPointPick, onPickMapPoint, pendingPoi, placesPreview, status]);
+  }, [isMapAddLocationActive, isMapSearchReplaceActive, isPickingMapPoint, isRouteEditMode, mapPickingMode,
+    onCancelMapPointPick, onFocusItem, onPickMapPoint, pendingPoi, placesPreview, status]);
 
   useEffect(() => {
+    setHintedMarkerId(null);
     clearPendingPoi();
     if (!saved?.selected) clearPlacesPreview();
     setPlacesPredictions([]);
@@ -2061,6 +2145,11 @@ export default function GoogleMapProvider(props) {
     >
       {routeEditOverlay}
       <div className="google-map-canvas" ref={handleMapElementRef} />
+      {itineraryOverlays.map(marker => <GoogleItineraryMarkerOverlay key={marker.id} map={mapRef.current}
+        marker={marker} focused={marker.id === focusedMapState.focusedMarkerId}
+        showDetails={marker.id === itineraryDetailId} close={closeItineraryDetails}
+        motion={marker.id === focusedMapState.focusedMarkerId ? itineraryMotion : undefined}/>)}
+      {showMarkerNames && hoveredSavedPlace && <GoogleSavedPlaceName key={hoveredSavedPlace.key} map={mapRef.current} place={hoveredSavedPlace}/>}
       {missingMapPointCount > 0 ? (
         <div className="map-point-warning">尚有 {missingMapPointCount} 個目的地缺少可用座標</div>
       ) : null}
