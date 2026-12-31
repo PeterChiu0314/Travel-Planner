@@ -1,13 +1,26 @@
 # CURRENT_TASK.md
 
-Updated 2026-12-30. This handoff tracks current work, protected behavior, rollout evidence and the next step. See docs/archive/ for completed checkpoint logs.
+Updated 2026-12-31. This handoff tracks current work, protected behavior and rollout evidence. Earlier dated entries record the state at each checkpoint. See docs/archive/ for archived checkpoint logs.
+
+## 2026-12-31 — Timeline Day Board Redesign complete
+
+The user accepted the redesign Preview at `5676ddc`. PR #87 merged `codex/day-board-redesign` into `main` as `898b9b7`, on top of the earlier Day Board baseline `b0062f7`. The follow-up includes `3fc323e` (map interactions and saved-place recovery), `72dd58c` (zoom preservation when focusing a card), and `5676ddc` (day viewport fitting). The merge covers 23 frontend and regression test files and uses the existing Supabase schema and deployment configuration. [PR #87](https://github.com/PeterChiu0314/Travel-Planner/pull/87) · [Accepted Preview deployment](https://vercel.com/peter-chiu-s-projects/travel-planner/BXcu39A95rnzGwQE5F5d7UFq32we)
+
+- **Map camera.** Clicking an itinerary card or its map marker centers the point at the current zoom. Changing days fits that day's coordinate-bearing itinerary markers into the visible map using the measured overlap of the left itinerary pane. A single marker centers within that same visible area.
+- **Marker focus.** With the pane open, the focused marker keeps its name label above the point and the matching itinerary card stays focused. With the pane fully hidden, the focused marker shows a glass detail card with category, time, name, note and a Maps link. Changing pane state fades one overlay out before the other fades in. Click blank map or itinerary space, or press `Esc`, to clear both focus states and the label. Saved markers show their name labels on hover.
+- **Map transitions.** Hiding MAP with the itinerary pane fully collapsed skips the glass sidebar transition and keeps the 380 ms map slide. Itinerary detail cards, place previews and name labels share the map's glass styles.
+- **Saved-place reads.** A stalled read times out after 10 seconds and retries once automatically. If the retry also times out, the panel shows 「重新讀取」. Responses from expired attempts are discarded. A controlled stalled request reproduced the original spinner. The cause of the individual hosted stall remains unconfirmed.
+
+The local production build and focused Chromium regressions passed, including desktop Demo and the Formal map path with a Google Maps test double. Travel Studio QA passed on both the accepted branch head and the merge commit. Vercel promoted deployment `dpl_FcZ9Uwf2yC7eitVx2Vx4PnstLHim` to Production. Vercel resolved the production hostname to `main` at `898b9b7` with status `READY`, and the user confirmed the production site worked. [Branch QA](https://github.com/PeterChiu0314/Travel-Planner/actions/runs/52925550828) · [Main QA](https://github.com/PeterChiu0314/Travel-Planner/actions/runs/52929142586) · [Vercel deployment](https://vercel.com/peter-chiu-s-projects/travel-planner/FcZ9Uwf2yC7eitVx2Vx4PnstLHim) · [Production site](https://peter-travel-planner.vercel.app/)
+
+The next phase is the Overview redesign on a separate `codex/overview-redesign` branch when that work begins. The mobile redesign remains a future standalone project.
 
 ## 2026-12-30 — Frosted itinerary pane during map transitions
 
 - Both desktop map transitions keep the itinerary pane translucent and limit the backdrop blur to its sliding width. The Day Board and its date tabs are clipped at the moving edge of the pane to prevent overlapping text from showing through.
 - Follow-up to be703a9: the snapshot filter computed correctly but map streets remained sharp during motion. Apply the filter to the sidebar transition group, including the date row, and animate its clip with the panel.
 - Follow-up to 8c4435b: keep the live pane blurred before snapshot capture. Reproduced the flash by delaying capture, checked both sides of the handoff and added a pre-capture assertion to the map slide test.
-- Verified in desktop Chromium at 1, 65 and 190 ms on close and 190, 315 and 379 ms on open. Street lines stay blurred behind the panel and sharp outside. The date tab slide and multi-day column resize tests and production build passed. Pending branch preview review before merging.
+- Verified in desktop Chromium at 1, 65 and 190 ms on close and 190, 315 and 379 ms on open. Street lines stay blurred behind the panel and sharp outside. The date tab slide and multi-day column resize tests and production build passed. This checkpoint is included in the `b0062f7` baseline for PR #87.
 
 ## 2026-12-29 — Day Board transport editor acceptance
 
@@ -56,7 +69,7 @@ Local build and 15 targeted Chromium tests passed. Additional browser checks mea
 
 ## 2026-12-22 — Issue #77 released to Production
 
-[PR #80](https://github.com/PeterChiu0314/Travel-Planner/pull/80) merged into `main` as `ac487eca7394c37b6e07c60da5d5251a62823cd6`. Vercel reports this commit Ready and serving [the production site](https://peter-travel-planner.vercel.app/).
+[PR #80](https://github.com/PeterChiu0314/Travel-Planner/pull/80) merged into `main` as `ac487eca7394c37b6e07c60da5d5251a62823cd6`. Vercel verified this commit was Ready and serving the production site for the Issue #77 rollout.
 
 Production Supabase `lqvuqamzmchepgxkftcw` applied the following migrations in order. An independent readback matched all five recorded SQL sources to the repository. The cleanup found zero invalid transport cards, and all 36 existing transport rows were preserved with identical contents.
 
