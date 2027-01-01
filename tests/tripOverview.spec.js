@@ -218,6 +218,23 @@ test("formal overview keeps the trip date editor and normal workspace navigation
   expect(page.qaErrors).toEqual([]);
 });
 
+test("formal overview displays a destination cover and its Unsplash credits", async ({ page }) => {
+  const image = "https://images.unsplash.com/test-cover?ixid=fixture";
+  await page.route(image, route => route.fulfill({
+    contentType: "image/svg+xml",
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="9"><rect width="16" height="9" fill="green"/></svg>',
+  }));
+  await page.route("**/api/overview-cover?q=japan", route => route.fulfill({
+    json: { image, author: "Cover Photographer", authorUrl: "https://unsplash.com/@example?utm_source=travel_studio&utm_medium=referral" },
+  }));
+  await boot(page, backend(), "A", { waitForBudget: false });
+  await page.getByRole("button", { name: "旅程總覽" }).click();
+  const hero = page.locator(".overview-hero");
+  await expect(hero).toHaveAttribute("data-unsplash-cover", "");
+  await expect(hero.getByRole("link", { name: "Cover Photographer" })).toHaveAttribute("href", /unsplash\.com\/@example/);
+  await expect(hero.getByRole("link", { name: "Unsplash", exact: true })).toBeVisible();
+});
+
 test("overview quick checks update progress and undo both completion scenes", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto("/demo/overview");

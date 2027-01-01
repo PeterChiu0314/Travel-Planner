@@ -850,6 +850,7 @@ export function FormalWorkspace() {
           activeSection={activeSection}
           overview={showOverview}
           overviewCover={showOverview && hasKyotoDestination(activeTrip)}
+          overviewUnsplash
           trip={activeTrip}
           members={members}
           currentUserId={session.user.id}

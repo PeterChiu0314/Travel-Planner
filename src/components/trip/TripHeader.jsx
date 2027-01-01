@@ -20,6 +20,7 @@ import TripDateRangeSelector from "./TripDateRangeSelector.jsx";
 import { HeaderMemberPresencePreview, TripDateChangePreview, TripHeaderIcon } from "./TripHeaderParts.jsx";
 import useTripHeaderDestinationEditor from "./useTripHeaderDestinationEditor.js";
 import useTripHeaderTitleEditor from "./useTripHeaderTitleEditor.js";
+import useOverviewUnsplashCover from "./useOverviewUnsplashCover.js";
 import {
   tripStageLabel,
   tripDestinationParts,
@@ -72,6 +73,7 @@ export function TripHeader({
   demoStage,
   overview = false,
   overviewCover = false,
+  overviewUnsplash = false,
   canEditTrip = false,
   canChangeTripDates = canEditTrip,
   canOpenMembers = canEditTrip,
@@ -91,6 +93,11 @@ export function TripHeader({
   remotePresenceByUser = new Map(),
   showDeveloperTools = false,
 }) {
+  const { country, city } = overviewDestinationParts(trip);
+  const unsplashDestination = overview && overviewUnsplash
+    ? [city, country].filter(Boolean).join(" ").trim().toLowerCase()
+    : "";
+  const unsplashCover = useOverviewUnsplashCover(unsplashDestination);
   const [isMoreOpen, setIsMoreOpen] = useState(false);
   const [isDeveloperToolsOpen, setIsDeveloperToolsOpen] = useState(false);
   const [developerStartDateDraft, setDeveloperStartDateDraft] = useState("");
@@ -894,7 +901,9 @@ export function TripHeader({
     : metaItems;
 
   return (
-    <header className={`trip-header${overview ? " overview-hero" : ""}`} data-kyoto-cover={overviewCover || undefined}>
+    <header className={`trip-header${overview ? " overview-hero" : ""}`} data-kyoto-cover={overviewCover || undefined}
+      data-unsplash-cover={unsplashCover ? "" : undefined}
+      style={unsplashCover ? { "--overview-cover-image": `url(${JSON.stringify(unsplashCover.image)})` } : undefined}>
       <div className="trip-header-main">
         {overviewDestination ? renderMetaItem(overviewDestination) : null}
         <div className="trip-header-title-row">
@@ -1011,7 +1020,12 @@ export function TripHeader({
         </div>
       </div>
 
-      {overviewCover && <a className="overview-cover-credit" href="https://unsplash.com/photos/yuno4WWSJ58">Cristina Aragon / Unsplash</a>}
+      {unsplashCover ? <span className="overview-cover-credit">
+        <a href={unsplashCover.authorUrl}>{unsplashCover.author}</a>
+        {" / "}
+        <a href="https://unsplash.com/?utm_source=travel_studio&utm_medium=referral">Unsplash</a>
+      </span> : overviewCover &&
+        <a className="overview-cover-credit" href="https://unsplash.com/photos/yuno4WWSJ58">Cristina Aragon / Unsplash</a>}
 
       {isDeveloperToolsOpen && hasTrip && canOpenDeveloperTools ? (
         <div className="trip-header-developer-tools">

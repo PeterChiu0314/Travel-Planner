@@ -39,8 +39,11 @@
 }
 
 .app-shell-workspace .overview-hero[data-kyoto-cover] {
+  --overview-cover-image: url("../../../docs/design-previews/2026-12-31-overview/overview-cover.jpg");
+}
+.app-shell-workspace .overview-hero:is([data-kyoto-cover], [data-unsplash-cover]) {
   background-image: linear-gradient(90deg, #000b, #0008 28%, #00000029 52%, transparent 69%),
-    url("../../../docs/design-previews/2026-12-31-overview/overview-cover.jpg");
+    var(--overview-cover-image);
   background-position: center 52%;
   background-size: cover;
 }
@@ -188,7 +191,8 @@
   text-decoration: none;
   text-shadow: 0 1px 3px #000, 0 0 6px #000;
 }
-.overview-cover-credit:is(:hover, :focus-visible) {text-decoration: underline}
+.overview-cover-credit a {color: inherit; text-decoration: none}
+:is(a.overview-cover-credit, .overview-cover-credit a):is(:hover, :focus-visible) {text-decoration: underline}
 
 .trip-overview {
   --overview-panel-inset: 16px;
