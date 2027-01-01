@@ -15,6 +15,7 @@ export function shareTokenFromUrl() {
 export function demoSectionFromPath() {
   const path = window.location.pathname.replace(/\/+$/, "");
   if (path === "/demo" || path === "/demo/") return "timeline";
+  if (path === "/demo/overview") return "today";
   if (path === "/demo/timeline") return "timeline";
   if (path === "/demo/budget") return "budget";
   if (path === "/demo/accommodation") return "accommodation";

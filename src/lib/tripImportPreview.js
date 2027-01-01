@@ -48,10 +48,13 @@ function dayHasFlight(day) {
   });
 }
 
-export function buildTripPreviewRoute(days, { longSegmentKm = tripPreviewLongSegmentKm } = {}) {
+export function buildTripPreviewRoute(days, {
+  longSegmentKm = tripPreviewLongSegmentKm,
+  selectVisit = selectTripPreviewRepresentativeVisit,
+} = {}) {
   const sourceDays = Array.isArray(days) ? days : [];
   const points = sourceDays.flatMap((day, sourceIndex) => {
-    const visit = selectTripPreviewRepresentativeVisit(day);
+    const visit = selectVisit(day);
     if (!visit) return [];
     return [{
       dayIndex: Number.isInteger(day?.day_index) ? day.day_index : sourceIndex,

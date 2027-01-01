@@ -2,6 +2,7 @@ import AccommodationPanel from "../components/AccommodationPanel.jsx";
 import TodoGuidePanel from "../components/TodoGuidePanel.jsx";
 import SettlementPanel from "../components/SettlementPanel.jsx";
 import TodayMode from "../components/TodayMode.jsx";
+import TripOverview from "../components/overview/TripOverview.jsx";
 import { dateToInputValue, formatDate } from "../lib/displayFormat.js";
 import { getMapProviderConfig } from "../lib/mapProviderConfig.js";
 import { useMemo, useState } from "react";
@@ -23,6 +24,7 @@ import { BudgetPanel } from "../components/budget/BudgetPanel.jsx";
 export function TripWorkspace(props) {
   const {
     activeTrip,
+    showOverview,
     activeDay,
     activeSection,
     actualExpenses,
@@ -146,7 +148,29 @@ export function TripWorkspace(props) {
   return (
     <section className="trip-editor">
 
-      {isTodayMode ? (
+      {showOverview ? (
+        <TripOverview
+          trip={activeTrip}
+          days={days}
+          itemsByDay={itemsByDay}
+          expenseGraph={budgetSnapshot?.expenseGraph}
+          accommodations={accommodations}
+          todoItems={todoItems}
+          luggageItems={luggageItems}
+          sharedLuggageItems={sharedLuggageItems}
+          currentUserId={currentUserId}
+          onSectionChange={onSectionChange}
+          canEditTodos={canEdit}
+          canEditLuggage={members.some(member => member.user_id === currentUserId && member.status === "approved")}
+          onToggleTodo={todoGuideActions.toggleTodo}
+          onTogglePersonal={luggageCommands.toggleLuggageItem}
+          onUpdateShared={luggageCommands.updateSharedLuggageItem}
+          onStay={viewStay}
+          onDay={async day => {
+            if (await onSectionChange("timeline")) selectTimelineDay(day);
+          }}
+        />
+      ) : isTodayMode ? (
         <TodayMode
           canEdit={canEdit}
           dayIndex={todayDayIndex}

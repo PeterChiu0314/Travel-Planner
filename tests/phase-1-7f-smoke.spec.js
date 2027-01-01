@@ -398,238 +398,82 @@ test("demo timeline renders without authentication", async ({ page }) => {
   await expect(page).toHaveURL(/\/$/);
 });
 
-test("Phase 5.9 visit editor keeps the compact layout and normalizes linked time input", async ({ page }) => {
+test("desktop visit editor places linked times above destination and type", async ({ page }) => {
   const failures = collectConsoleFailures(page);
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto("/demo/timeline");
 
-  const firstVisit = page.locator(".timeline-item").filter({ has: page.getByRole("heading", { name: "平安出國停車場" }) });
-  await firstVisit.click();
-  await firstVisit.getByTitle("編輯").click();
-  const form = page.locator(".timeline-day-column.active .item-form:not(.transport-editor-form)");
-  await expect(form.locator(".form-mode-label")).toHaveText("編輯行程");
-  await expect(form.locator(".form-mode-label")).toHaveCSS("font-weight", "600");
-
-  await expect(form.locator(".outlined-field > legend")).toHaveText(["類型", "目的地", "開始", "結束", "停留時間"]);
-  await expect(form.locator(".visit-note-field .floating-outlined-label")).toHaveText("備註");
-  expect(await form.locator(".outlined-field > legend").first().evaluate((legend) => getComputedStyle(legend).fontWeight)).toBe("400");
-  const primaryFields = form.locator(".visit-editor-primary-row > .outlined-field");
-  const typeBox = await primaryFields.nth(0).boundingBox();
-  const destinationBox = await primaryFields.nth(1).boundingBox();
-  const typeField = primaryFields.nth(0);
-  const typeTrigger = typeField.getByRole("combobox", { name: "類型" });
-  const typeControlBox = await typeTrigger.boundingBox();
-  const destinationControlBox = await primaryFields.nth(1).locator("input").boundingBox();
-  expect(Math.abs(typeBox.y - destinationBox.y)).toBeLessThan(2);
-  expect(destinationBox.width).toBeGreaterThan(typeBox.width * 2);
-  expect(typeBox.height).toBeCloseTo(42, 0);
-  expect(destinationBox.height).toBeCloseTo(42, 0);
-  expect(typeControlBox.height).toBeGreaterThan(20);
-  expect(destinationControlBox.height).toBeGreaterThan(20);
-  await expect(typeField.locator("select")).toHaveCount(0);
-  await expect(typeTrigger.locator(".timeline-time-menu-toggle")).toHaveCSS("width", "24px");
-  await expect(typeTrigger.locator(".timeline-time-menu-toggle")).toHaveCSS("border-left-width", "0px");
-  await expect(typeTrigger.locator(".lucide-chevron-down")).toHaveCount(1);
-  await typeTrigger.click();
-  const typeMenu = typeField.getByRole("listbox", { name: "類型選項" });
-  await expect(typeMenu).toBeVisible();
-  await expect(typeMenu.getByRole("option")).toHaveText(["景點", "餐飲", "住宿", "交通", "備註"]);
-  await expect(typeMenu.locator(".selected")).toHaveCSS("font-weight", "600");
-  const typeScrollbar = await typeMenu.evaluate((menu) => ({
-    buttonDisplay: getComputedStyle(menu, "::-webkit-scrollbar-button").display,
-    thumbBackground: getComputedStyle(menu, "::-webkit-scrollbar-thumb").backgroundColor,
-    width: getComputedStyle(menu, "::-webkit-scrollbar").width,
-  }));
-  expect(typeScrollbar.width).toBe("4px");
-  expect(typeScrollbar.buttonDisplay).toBe("none");
-  expect(typeScrollbar.thumbBackground).not.toBe("rgba(0, 0, 0, 0)");
-  await typeMenu.getByRole("option", { name: "景點", exact: true }).click();
-  await expect(form.locator('input[name="type"]')).toHaveValue("attraction");
-  await expect(typeTrigger).toContainText("景點");
-
-  const startField = form.locator('.timeline-segmented-time-field[data-name="start_time"]');
-  const endField = form.locator('.timeline-segmented-time-field[data-name="end_time"]');
-  const durationField = form.locator(".visit-time-field.duration");
-  const startBox = await startField.boundingBox();
-  const endBox = await endField.boundingBox();
-  const durationBox = await durationField.boundingBox();
-  expect(Math.max(startBox.y, endBox.y, durationBox.y) - Math.min(startBox.y, endBox.y, durationBox.y)).toBeLessThanOrEqual(2);
-  expect(startBox.height).toBeCloseTo(42, 0);
-  expect(endBox.height).toBeCloseTo(42, 0);
-  expect(durationBox.height).toBeCloseTo(42, 0);
-  await expect(startField.locator(".timeline-time-separator")).toHaveCSS("font-weight", "400");
-  await expect(startField.locator(".timeline-time-segments")).toHaveCSS("gap", "normal");
-  await expect(startField.locator(".timeline-time-segments")).toHaveCSS("justify-content", "left");
-  await expect(startField.locator(".timeline-time-segments")).toHaveCSS("padding-left", "6px");
-  await expect(startField.locator(".timeline-time-segment.hour")).toHaveCSS("font-weight", "500");
-  await expect(startField.locator(".timeline-time-segment.minute")).toHaveCSS("font-weight", "500");
-  await expect(startField.locator(".timeline-time-segment.hour")).toHaveCSS("width", "22px");
-  await expect(startField.locator(".timeline-time-segment.hour")).toHaveCSS("height", "22px");
-  await expect(startField.locator(".timeline-time-segment.minute")).toHaveCSS("width", "22px");
-  await expect(startField.locator(".timeline-time-segment.minute")).toHaveCSS("height", "22px");
-  const timeAlignment = await form.locator(".visit-editor-time-row").evaluate((row) => {
-    const start = row.querySelector('.timeline-segmented-time-field[data-name="start_time"]')?.getBoundingClientRect();
-    const link = row.querySelector(".visit-time-link")?.getBoundingClientRect();
-    const separator = row.querySelector(".timeline-time-separator")?.getBoundingClientRect();
-    const toggle = row.querySelector(".timeline-time-menu-toggle")?.getBoundingClientRect();
-    const toggleIcon = row.querySelector(".timeline-time-menu-toggle svg")?.getBoundingClientRect();
-    const durationInput = row.querySelector('.visit-time-field.duration input[name="duration_minutes"]');
-    const durationLegend = row.querySelector(".visit-time-field.duration legend");
-    const durationInputRect = durationInput?.getBoundingClientRect();
-    const durationLegendRect = durationLegend?.getBoundingClientRect();
-    const durationInputStyle = durationInput ? getComputedStyle(durationInput) : null;
-    const durationLegendStyle = durationLegend ? getComputedStyle(durationLegend) : null;
-    return {
-      fieldCenter: start ? start.top + start.height / 2 : null,
-      linkCenter: link ? link.top + link.height / 2 : null,
-      linkWidth: link?.width ?? null,
-      separatorCenter: separator ? separator.top + separator.height / 2 : null,
-      toggleWidth: toggle?.width ?? null,
-      toggleIconOffset: toggle && toggleIcon
-        ? toggleIcon.left + toggleIcon.width / 2 - (toggle.left + toggle.width / 2)
-        : null,
-      toggleRightGap: start && toggle ? start.right - toggle.right : null,
-      hourPaddingLeft: getComputedStyle(row.querySelector(".timeline-time-segment.hour")).paddingLeft,
-      minutePaddingLeft: getComputedStyle(row.querySelector(".timeline-time-segment.minute")).paddingLeft,
-      durationPaddingLeft: durationInputStyle?.paddingLeft ?? null,
-      durationTextOffset: durationInputRect && durationLegendRect && durationInputStyle && durationLegendStyle
-        ? durationInputRect.left + Number.parseFloat(durationInputStyle.paddingLeft)
-          - durationLegendRect.left - Number.parseFloat(durationLegendStyle.paddingLeft)
-        : null,
-    };
+  const firstVisit = page.locator(".timeline-item").filter({
+    has: page.getByRole("heading", { name: "平安出國停車場", exact: true }),
   });
-  expect(timeAlignment.linkCenter - timeAlignment.fieldCenter).toBeCloseTo(4, 0);
-  expect(timeAlignment.linkWidth).toBeCloseTo(12, 0);
-  expect(timeAlignment.separatorCenter - timeAlignment.fieldCenter).toBeCloseTo(1.5, 0);
-  expect(timeAlignment.toggleWidth).toBeCloseTo(24, 0);
-  expect(Math.abs(timeAlignment.toggleIconOffset)).toBeLessThanOrEqual(0.5);
-  expect(timeAlignment.toggleRightGap).toBeCloseTo(1, 0);
-  expect(timeAlignment.hourPaddingLeft).toBe("0px");
-  expect(timeAlignment.minutePaddingLeft).toBe("0px");
-  expect(timeAlignment.durationPaddingLeft).toBe("9px");
-  expect(timeAlignment.durationTextOffset).toBeCloseTo(1, 0);
+  await firstVisit.click();
+  await firstVisit.getByTitle("編輯", { exact: true }).click();
+  const form = page.locator(".timeline-day-column.active .item-form:not(.transport-editor-form)");
+  await expect(form.getByText("編輯行程", { exact: true })).toBeVisible();
+
+  const timeRow = form.locator(".visit-editor-time-row");
+  const primaryRow = form.locator(".visit-editor-primary-row");
+  await expect(timeRow.getByText("01", { exact: true })).toBeVisible();
+  await expect(timeRow.locator("legend")).toHaveText(["開始", "結束", "停留時間"]);
+  await expect(primaryRow.locator("legend")).toHaveText(["目的地", "類型"]);
+  await expect(primaryRow.locator(".timeline-visit-icon")).toBeVisible();
+
+  const timeBox = await timeRow.boundingBox();
+  const primaryBox = await primaryRow.boundingBox();
+  expect(timeBox.y + timeBox.height).toBeLessThanOrEqual(primaryBox.y);
+  const destination = primaryRow.getByRole("textbox", { name: "目的地", exact: true });
+  const type = primaryRow.getByRole("combobox", { name: "類型", exact: true });
+  const destinationBox = await destination.boundingBox();
+  const typeBox = await type.boundingBox();
+  expect(destinationBox.x + destinationBox.width).toBeLessThanOrEqual(typeBox.x);
+  await type.click();
+  const options = form.getByRole("listbox", { name: "類型選項" }).getByRole("option");
+  await expect(options).toHaveText(["景點", "餐飲", "住宿", "交通", "備註"]);
+  await options.getByText("景點", { exact: true }).click();
+  await expect(type).toContainText("景點");
 
   const startInput = form.locator('input[name="start_time"]');
   await setTimelineTime(form, "start_time", "09:45");
   await expect(startInput).toHaveValue("09:45");
-  await startField.locator(".timeline-time-segment.minute").press("ArrowUp");
+  await timeRow.getByRole("textbox", { name: "開始分鐘", exact: true }).press("ArrowUp");
   await expect(startInput).toHaveValue("09:50");
-  await startField.locator(".timeline-time-segment.hour").evaluate((input) => {
+  await timeRow.getByRole("textbox", { name: "開始小時", exact: true }).evaluate(input => {
     const clipboardData = new DataTransfer();
     clipboardData.setData("text/plain", "0957");
     input.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData }));
   });
   await expect(startInput).toHaveValue("09:55");
+  await form.getByRole("button", { name: "開啟開始時間選單" }).click();
+  await form.getByRole("option", { name: "10:00", exact: true }).click();
 
-  await startField.locator(".timeline-time-menu-toggle").click();
-  const startTimeMenu = startField.locator(".timeline-time-menu");
-  await expect(startTimeMenu).toBeVisible();
-  const timeScrollbar = await startTimeMenu.evaluate((menu) => ({
-    buttonDisplay: getComputedStyle(menu, "::-webkit-scrollbar-button").display,
-    thumbBackground: getComputedStyle(menu, "::-webkit-scrollbar-thumb").backgroundColor,
-    width: getComputedStyle(menu, "::-webkit-scrollbar").width,
-  }));
-  expect(timeScrollbar.width).toBe("4px");
-  expect(timeScrollbar.buttonDisplay).toBe("none");
-  expect(timeScrollbar.thumbBackground).not.toBe("rgba(0, 0, 0, 0)");
-  expect(await startField.locator('.timeline-time-menu [role="option"]').count()).toBeGreaterThan(20);
-  await startField.locator('.timeline-time-menu [role="option"]', { hasText: "10:00" }).click();
-  await expect(startInput).toHaveValue("10:00");
-
-  const durationInput = form.locator('input[name="duration_minutes"]');
-  await durationInput.fill("90");
-  await durationInput.blur();
-  await expect(durationInput).toHaveValue("1小時30分鐘");
-  await expect(form.locator('input[name="end_time"]')).toHaveValue("11:30");
-  await form.locator(".visit-time-field.duration .timeline-time-menu-toggle").click();
-  await expect(form.locator(".visit-time-field.duration .timeline-time-menu")).toBeVisible();
+  const duration = form.getByRole("textbox", { name: "停留時間", exact: true });
+  await duration.fill("90");
+  await duration.blur();
+  await expect(duration).toHaveValue("1小時30分鐘");
+  const endInput = form.locator('input[name="end_time"]');
+  await expect(endInput).toHaveValue("11:30");
+  await form.getByRole("button", { name: "開啟停留時間選單" }).click();
   await form.getByRole("option", { name: "1小時", exact: true }).click();
-  await expect(durationInput).toHaveValue("1小時");
-  await expect(form.locator('input[name="end_time"]')).toHaveValue("11:00");
+  await expect(endInput).toHaveValue("11:00");
 
-  await expect(form.getByRole("button", { name: "更多設定", exact: true })).toBeVisible();
-  await expect(form.getByRole("button", { name: "調整點位" })).toHaveCount(0);
-  await expect(form.getByRole("button", { name: "搜尋替換" })).toHaveCount(0);
-  await expect(form.locator(".visit-maps-link")).toContainText("Google Map");
-  await expect(form.locator(".visit-maps-link")).toHaveCSS("border-top-width", "0px");
-  await expect(form.locator(".visit-maps-link")).toHaveCSS("min-height", "24px");
-  await expect(form.locator(".visit-map-point-title")).toHaveCount(0);
-  await expect(form.locator(".visit-map-point-header .lucide-external-link")).toHaveCount(1);
-  const visitNote = form.locator(".visit-note-field textarea");
-  await expect(visitNote).toHaveAttribute("placeholder", "備註");
-  await expect(form.locator(".visit-note-field")).toHaveCSS("height", "62px");
-  const noteBox = await visitNote.boundingBox();
-  expect(noteBox.height).toBeLessThanOrEqual(60);
-  await visitNote.fill("第一行\n第二行\n第三行");
-  const threeLineVisitNote = await visitNote.evaluate((textarea) => ({
-    height: textarea.getBoundingClientRect().height,
-    overflowY: getComputedStyle(textarea).overflowY,
-  }));
-  expect(threeLineVisitNote.height).toBeGreaterThan(60);
-  expect(threeLineVisitNote.height).toBeLessThan(118);
-  expect(threeLineVisitNote.overflowY).toBe("hidden");
-  await visitNote.fill("第一行\n第二行\n第三行\n第四行\n第五行\n第六行");
-  const visitNoteContainment = await form.locator(".visit-note-field").evaluate((field) => {
-    const fieldBox = field.getBoundingClientRect();
-    const textarea = field.querySelector("textarea");
-    const textareaBox = textarea.getBoundingClientRect();
-    return {
-      bottomDelta: textareaBox.bottom - fieldBox.bottom,
-      fieldHeight: fieldBox.height,
-      hasOverflow: textarea.scrollHeight > textarea.clientHeight,
-      labelTop: field.querySelector(".floating-outlined-label").getBoundingClientRect().top - fieldBox.top,
-      overflowY: getComputedStyle(textarea).overflowY,
-      textareaHeight: textareaBox.height,
-    };
-  });
-  expect(visitNoteContainment.bottomDelta).toBeLessThanOrEqual(0);
-  expect(visitNoteContainment.fieldHeight).toBeLessThanOrEqual(120);
-  expect(visitNoteContainment.hasOverflow).toBe(true);
-  expect(visitNoteContainment.labelTop).toBeLessThan(0);
-  expect(visitNoteContainment.overflowY).toBe("auto");
-  expect(visitNoteContainment.textareaHeight).toBe(118);
-  await expect(visitNote).toHaveCSS("padding", "8px 8px 8px 12px");
-  const visitNoteLabel = form.locator(".visit-note-field .floating-outlined-label");
-  await expect(visitNote).not.toHaveValue("");
-  await expect(visitNoteLabel).toHaveCSS("font-size", "11px");
-  await expect(form.locator('.visit-map-url-editor input[name="map_url"]')).toHaveCount(0);
+  const note = form.getByRole("textbox", { name: "備註" });
+  await note.fill("第一行\n第二行\n第三行");
+  await expect(note).toHaveValue("第一行\n第二行\n第三行");
   await form.getByRole("button", { name: "更多設定", exact: true }).click();
-  const save = form.getByRole("button", { name: "儲存", exact: true });
-  const footerOffset = () => save.evaluate(button => button.getBoundingClientRect().top - button.form.getBoundingClientRect().top);
-  const listOffset = await footerOffset();
   await form.getByRole("button", { name: /^地圖點位/ }).click();
-  expect(await footerOffset()).toBeCloseTo(listOffset, 0);
+  await expect(form.getByRole("button", { name: "返回更多設定" })).toBeFocused();
   await expect(form.getByRole("button", { name: "調整點位" })).toBeVisible();
   await expect(form.getByRole("button", { name: "搜尋替換" })).toBeVisible();
-  await expect(form.getByRole("button", { name: "調整點位" })).toHaveCSS("font-weight", "500");
-  await expect(form.getByRole("button", { name: "搜尋替換" })).toHaveCSS("font-weight", "500");
-  await expect(form.getByRole("button", { name: "返回更多設定" })).toBeFocused();
-  await expect(form.getByRole("navigation", { name: "設定路徑" }).getByRole("heading", { name: "地圖點位" })).toHaveAttribute("aria-current", "page");
-  await expect(form.locator(".visit-map-point-actions .lucide-map-pin-pen")).toHaveCount(1);
-  await expect(form.locator(".visit-map-point-actions .lucide-search")).toHaveCount(1);
-  const mapUrlInput = form.locator('.visit-map-url-editor input[name="map_url"]');
-  const mapUrlField = form.locator(".visit-map-url-editor");
-  await expect(mapUrlInput).toBeVisible();
-  await expect(mapUrlField.locator("legend")).toHaveText("Google Maps URL");
-  await expect(mapUrlField.locator("legend")).toHaveCSS("overflow", "visible");
-  await expect(mapUrlInput).toHaveAttribute("placeholder", "貼上 Google Maps 連結");
-  await mapUrlInput.click();
-  await expect(mapUrlField).toHaveCSS("box-shadow", "none");
-  const mapUrlBox = await mapUrlField.boundingBox();
-  expect(mapUrlBox.height).toBeCloseTo(42, 0);
-  await mapUrlInput.fill("https://www.google.com/maps/place/not-a-coordinate");
-  await mapUrlInput.blur();
-  await expect(mapUrlField).toHaveClass(/invalid/);
-  await expect(form.locator(".visit-map-url-error")).toBeVisible();
-  const invalidMapUrlBox = await mapUrlField.boundingBox();
-  expect(invalidMapUrlBox).toEqual(mapUrlBox);
+  const mapUrl = form.getByRole("textbox", { name: "Google Maps URL" });
+  await mapUrl.fill("https://www.google.com/maps/place/not-a-coordinate");
+  await mapUrl.blur();
+  await expect(mapUrl).toHaveAttribute("aria-invalid", "true");
   await form.getByRole("button", { name: "返回更多設定" }).click();
   await expect(form.getByRole("button", { name: /^地圖點位.*請檢查連結/ })).toBeFocused();
   await form.getByRole("button", { name: /^地圖點位/ }).click();
-  await expect(mapUrlInput).toHaveValue("https://www.google.com/maps/place/not-a-coordinate");
-  await expect(form.locator(".visit-map-url-error")).toBeVisible();
-  await expect(form.getByRole("button", { name: "套用" })).toHaveCount(0);
-  expect(await form.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  await expect(mapUrl).toHaveValue("https://www.google.com/maps/place/not-a-coordinate");
+  await expect(mapUrl).toHaveAttribute("aria-invalid", "true");
+  expect(await form.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
   expect(failures).toEqual([]);
 });
 

@@ -186,6 +186,8 @@ export function createDemoTimelineItems() {
       type: "attraction",
       title: "未排時間・哲學之道散步",
       location_name: "哲學之道",
+      latitude: 35.019147,
+      longitude: 135.794411,
       start_time: null,
       end_time: null,
       description: "可拖曳安排到沒有交通卡連接的時段",

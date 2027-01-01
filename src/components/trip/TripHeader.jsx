@@ -26,6 +26,9 @@ import {
   combineTripDestination,
   destinationPatchFromParts,
   buildTripHeaderMeta,
+  overviewDestinationLabel,
+  overviewDestinationParts,
+  overviewTripDateLabel,
 } from "./tripDetails.js";
 import { buildTripDateChangePreview } from "./tripDateChange.js";
 
@@ -67,6 +70,8 @@ export function TripHeader({
   dateChangePreviewData = {},
   demoNotice = "",
   demoStage,
+  overview = false,
+  overviewCover = false,
   canEditTrip = false,
   canChangeTripDates = canEditTrip,
   canOpenMembers = canEditTrip,
@@ -128,6 +133,7 @@ export function TripHeader({
   const isDateRangeEmpty = !startDateDraft && !endDateDraft;
   const dateDraftDayCount = dateRangeDayCount(startDateDraft, endDateDraft);
   const todayDateKey = todayInput();
+  const daysToDeparture = overview ? (Date.parse(trip?.start_date) - Date.parse(todayDateKey)) / 86400000 : null;
   const previewEndDate =
     dateSelectionStep === "end" &&
     startDateDraft &&
@@ -156,7 +162,7 @@ export function TripHeader({
       ? {
           action: canOpenDestinationPopover,
           key: "destination",
-          label: meta.destinationLabel,
+          label: overview ? overviewDestinationLabel(trip) : meta.destinationLabel,
           onClick: () => toggleDestinationPopover(),
           title: canOpenDestinationPopover ? "編輯目的地" : undefined,
         }
@@ -165,20 +171,24 @@ export function TripHeader({
       ? {
           action: canOpenDatePopover,
           key: "dates",
-          label: meta.dateRangeLabel,
+          label: overview ? overviewTripDateLabel(trip) : meta.dateRangeLabel,
           onClick: () => toggleDatePopover(),
           title: canOpenDatePopover ? "編輯旅程日期" : undefined,
         }
       : null,
-    meta.dayCountLabel ? { key: "days", label: meta.dayCountLabel } : null,
+    meta.dayCountLabel ? {
+      key: "days",
+      label: overview ? `${days.length} 天 ${days.length - 1} 夜` : meta.dayCountLabel,
+    } : null,
     meta.statusLabel
       ? {
-          className: `trip-header-stage is-${meta.stage}`,
+          className: overview ? undefined : `trip-header-stage is-${meta.stage}`,
           key: "status",
-          label: meta.statusLabel,
+          label: overview ? "旅程規劃中" : meta.statusLabel,
           title: "系統會依旅程日期自動判斷目前階段",
         }
       : null,
+    daysToDeparture > 0 ? { key: "countdown", label: `距離出發 ${daysToDeparture} 天` } : null,
     meta.membersLabel
       ? {
           action: canOpenMembers && typeof onOpenMembers === "function",
@@ -241,7 +251,7 @@ export function TripHeader({
     activeSection,
     canOpenDestinationPopover,
     onUpdateTrip,
-    tripDestinationParts,
+    tripDestinationParts: overview ? overviewDestinationParts : tripDestinationParts,
     destinationPatchFromParts,
     combineTripDestination,
   });
@@ -666,9 +676,227 @@ export function TripHeader({
     beginTitleEdit();
   }
 
+  function renderMetaItem(item, index = 0) {
+    return <Fragment key={item.key}>
+      {!overview && index > 0 ? (
+        <span className="trip-header-meta-separator" aria-hidden="true">
+          ·
+        </span>
+      ) : null}
+      {item.action ? (
+        item.key === "destination" ? (
+          <span className="trip-header-meta-popover-anchor" data-overview-meta={overview ? item.key : undefined} ref={destinationPopoverRef}>
+            <button
+              ref={destinationButtonRef}
+              className="trip-header-meta-action"
+              type="button"
+              title={item.title}
+              aria-haspopup="dialog"
+              aria-expanded={isDestinationPopoverOpen}
+              onClick={item.onClick}
+            >
+              {item.label}
+            </button>
+            {isDestinationPopoverOpen ? (
+              <div
+                className="trip-header-destination-popover"
+                role="dialog"
+                aria-label="編輯旅程目的地"
+              >
+                <div className="trip-header-destination-fields">
+                  <label className="trip-header-destination-field" htmlFor="trip-destination-country">
+                    <span>國家</span>
+                    <input
+                      id="trip-destination-country"
+                      ref={countryInputRef}
+                      type="text"
+                      aria-label="國家"
+                      aria-describedby={destinationError ? "trip-header-destination-error" : undefined}
+                      disabled={isSavingDestination}
+                      value={countryDraft}
+                      onChange={handleCountryChange}
+                      onKeyDown={(event) => handleDestinationKeyDown(event, "country")}
+                    />
+                  </label>
+                  <label className="trip-header-destination-field" htmlFor="trip-destination-city">
+                    <span>城市</span>
+                    <input
+                      id="trip-destination-city"
+                      ref={cityInputRef}
+                      type="text"
+                      aria-label="城市"
+                      aria-describedby={destinationError ? "trip-header-destination-error" : undefined}
+                      disabled={isSavingDestination}
+                      value={cityDraft}
+                      onChange={handleCityChange}
+                      onKeyDown={(event) => handleDestinationKeyDown(event, "city")}
+                    />
+                  </label>
+                </div>
+                {destinationError ? (
+                  <div
+                    className="trip-header-destination-error"
+                    id="trip-header-destination-error"
+                    role="alert"
+                  >
+                    {destinationError}
+                  </div>
+                ) : null}
+                <div className="trip-header-destination-actions">
+                  <button
+                    type="button"
+                    className="ghost-button compact"
+                    disabled={isSavingDestination}
+                    onClick={() => closeDestinationPopover()}
+                  >
+                    取消
+                  </button>
+                  <button
+                    type="button"
+                    className="primary-button compact"
+                    disabled={isSavingDestination}
+                    onClick={saveDestinationDrafts}
+                  >
+                    {isSavingDestination ? "儲存中..." : "儲存"}
+                  </button>
+                </div>
+              </div>
+            ) : null}
+          </span>
+        ) : item.key === "dates" ? (
+          <span className="trip-header-meta-popover-anchor" data-overview-meta={overview ? item.key : undefined} ref={datePopoverRef}>
+            <button
+              ref={dateButtonRef}
+              className="trip-header-meta-action"
+              type="button"
+              title={item.title}
+              aria-haspopup="dialog"
+              aria-expanded={isDatePopoverOpen}
+              onClick={item.onClick}
+            >
+              {item.label}
+            </button>
+            {isDatePopoverOpen ? (
+              <div
+                ref={dateDialogRef}
+                className="trip-header-date-popover"
+                role="dialog"
+                aria-label="編輯旅程日期"
+                tabIndex={-1}
+                onKeyDown={handleDatePopoverKeyDown}
+              >
+                <TripDateRangeSelector
+                  activeStep={dateSelectionStep}
+                  disabled={isSavingDates || !canUpdateTripDateRange}
+                  endDate={endDateDraft}
+                  endInput={endDateInput}
+                  errorId={dateError ? "trip-header-date-error" : undefined}
+                  minDateKey={todayDateKey}
+                  onCommitInput={commitDateTextInput}
+                  onEndInputChange={(value) => {
+                    setEndDateInput(value);
+                    if (dateError) setDateError("");
+                  }}
+                  onHoverDate={setHoveredDate}
+                  onInputKeyDown={handleDateInputKeyDown}
+                  onSelectDate={selectDateFromCalendar}
+                  onStartInputChange={(value) => {
+                    setStartDateInput(value);
+                    if (dateError) setDateError("");
+                  }}
+                  onVisibleMonthChange={setVisibleMonth}
+                  previewEndDate={previewEndDate}
+                  startDate={startDateDraft}
+                  startInput={startDateInput}
+                  startInputRef={startDateTextInputRef}
+                  visibleMonth={visibleMonth}
+                />
+                {canUpdateTripDateRange ? (
+                  <TripDateChangePreview
+                    isRemovalConfirmed={isDateRemovalConfirmed}
+                    onConfirmRemoval={() => {
+                      setIsDateRemovalConfirmed(true);
+                      setDateError("");
+                    }}
+                    preview={dateChangePreview}
+                  />
+                ) : null}
+                {dateError ? (
+                  <div
+                    className="trip-header-date-error"
+                    id="trip-header-date-error"
+                    role="alert"
+                  >
+                    {dateError}
+                  </div>
+                ) : null}
+                <div className="trip-date-range-footer">
+                  <div className="trip-header-date-summary" aria-live="polite">
+                    旅程天數：
+                    {dateDraftDayCount
+                      ? `${dateDraftDayCount} 天`
+                      : previewDayCount
+                        ? `${previewDayCount} 天（預覽）`
+                        : "—"}
+                  </div>
+                  <div className="trip-header-date-actions">
+                    <button
+                      type="button"
+                      className="ghost-button compact"
+                      disabled={isSavingDates || !canUpdateTripDateRange || isDateRangeEmpty}
+                      onClick={clearDateDrafts}
+                    >
+                      清除
+                    </button>
+                    <button
+                      type="button"
+                      className="primary-button compact"
+                      disabled={
+                        isSavingDates ||
+                        !canUpdateTripDateRange ||
+                        (!isDateRangeEmpty && (!startDateDraft || !endDateDraft || isDateBefore(endDateDraft, startDateDraft)))
+                      }
+                      onClick={isDateRangeEmpty ? restoreOriginalDateDrafts : saveDateDrafts}
+                    >
+                      {isSavingDates ? "儲存中..." : isDateRangeEmpty ? "取消" : "儲存"}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ) : null}
+          </span>
+        ) : (
+          <button
+            className="trip-header-meta-action"
+            data-overview-meta={overview ? item.key : undefined}
+            type="button"
+            title={item.title}
+            onClick={item.onClick}
+          >
+            {item.label}
+          </button>
+        )
+      ) : (
+        <span
+          className={item.className ? `trip-header-meta-item ${item.className}` : "trip-header-meta-item"}
+          data-overview-meta={overview ? item.key : undefined}
+          title={item.title}
+        >
+          {item.label}
+        </span>
+      )}
+    </Fragment>;
+  }
+
+  const overviewDestination = overview ? metaItems.find(item => item.key === "destination") : null;
+  const visibleMetaItems = overview
+    ? metaItems.filter(item => !["destination", "members", "demo-notice"].includes(item.key))
+    : metaItems;
+
   return (
-    <header className="trip-header">
+    <header className={`trip-header${overview ? " overview-hero" : ""}`} data-kyoto-cover={overviewCover || undefined}>
       <div className="trip-header-main">
+        {overviewDestination ? renderMetaItem(overviewDestination) : null}
         <div className="trip-header-title-row">
           <div className="trip-header-title-wrap">
             {isEditingTitle ? (
@@ -707,217 +935,9 @@ export function TripHeader({
             )}
           </div>
         </div>
-        {metaItems.length ? (
+        {visibleMetaItems.length ? (
           <div className="trip-header-meta" aria-label="旅程摘要">
-            {metaItems.map((item, index) => (
-              <Fragment key={item.key}>
-                {index > 0 ? (
-                  <span className="trip-header-meta-separator" aria-hidden="true">
-                    ·
-                  </span>
-                ) : null}
-                {item.action ? (
-                  item.key === "destination" ? (
-                    <span className="trip-header-meta-popover-anchor" ref={destinationPopoverRef}>
-                      <button
-                        ref={destinationButtonRef}
-                        className="trip-header-meta-action"
-                        type="button"
-                        title={item.title}
-                        aria-haspopup="dialog"
-                        aria-expanded={isDestinationPopoverOpen}
-                        onClick={item.onClick}
-                      >
-                        {item.label}
-                      </button>
-                      {isDestinationPopoverOpen ? (
-                        <div
-                          className="trip-header-destination-popover"
-                          role="dialog"
-                          aria-label="編輯旅程目的地"
-                        >
-                          <div className="trip-header-destination-fields">
-                            <label className="trip-header-destination-field" htmlFor="trip-destination-country">
-                              <span>國家</span>
-                              <input
-                                id="trip-destination-country"
-                                ref={countryInputRef}
-                                type="text"
-                                aria-label="國家"
-                                aria-describedby={destinationError ? "trip-header-destination-error" : undefined}
-                                disabled={isSavingDestination}
-                                value={countryDraft}
-                                onChange={handleCountryChange}
-                                onKeyDown={(event) => handleDestinationKeyDown(event, "country")}
-                              />
-                            </label>
-                            <label className="trip-header-destination-field" htmlFor="trip-destination-city">
-                              <span>城市</span>
-                              <input
-                                id="trip-destination-city"
-                                ref={cityInputRef}
-                                type="text"
-                                aria-label="城市"
-                                aria-describedby={destinationError ? "trip-header-destination-error" : undefined}
-                                disabled={isSavingDestination}
-                                value={cityDraft}
-                                onChange={handleCityChange}
-                                onKeyDown={(event) => handleDestinationKeyDown(event, "city")}
-                              />
-                            </label>
-                          </div>
-                          {destinationError ? (
-                            <div
-                              className="trip-header-destination-error"
-                              id="trip-header-destination-error"
-                              role="alert"
-                            >
-                              {destinationError}
-                            </div>
-                          ) : null}
-                          <div className="trip-header-destination-actions">
-                            <button
-                              type="button"
-                              className="ghost-button compact"
-                              disabled={isSavingDestination}
-                              onClick={() => closeDestinationPopover()}
-                            >
-                              取消
-                            </button>
-                            <button
-                              type="button"
-                              className="primary-button compact"
-                              disabled={isSavingDestination}
-                              onClick={saveDestinationDrafts}
-                            >
-                              {isSavingDestination ? "儲存中..." : "儲存"}
-                            </button>
-                          </div>
-                        </div>
-                      ) : null}
-                    </span>
-                  ) : item.key === "dates" ? (
-                    <span className="trip-header-meta-popover-anchor" ref={datePopoverRef}>
-                      <button
-                        ref={dateButtonRef}
-                        className="trip-header-meta-action"
-                        type="button"
-                        title={item.title}
-                        aria-haspopup="dialog"
-                        aria-expanded={isDatePopoverOpen}
-                        onClick={item.onClick}
-                      >
-                        {item.label}
-                      </button>
-                      {isDatePopoverOpen ? (
-                        <div
-                          ref={dateDialogRef}
-                          className="trip-header-date-popover"
-                          role="dialog"
-                          aria-label="編輯旅程日期"
-                          tabIndex={-1}
-                          onKeyDown={handleDatePopoverKeyDown}
-                        >
-                          <TripDateRangeSelector
-                            activeStep={dateSelectionStep}
-                            disabled={isSavingDates || !canUpdateTripDateRange}
-                            endDate={endDateDraft}
-                            endInput={endDateInput}
-                            errorId={dateError ? "trip-header-date-error" : undefined}
-                            minDateKey={todayDateKey}
-                            onCommitInput={commitDateTextInput}
-                            onEndInputChange={(value) => {
-                              setEndDateInput(value);
-                              if (dateError) setDateError("");
-                            }}
-                            onHoverDate={setHoveredDate}
-                            onInputKeyDown={handleDateInputKeyDown}
-                            onSelectDate={selectDateFromCalendar}
-                            onStartInputChange={(value) => {
-                              setStartDateInput(value);
-                              if (dateError) setDateError("");
-                            }}
-                            onVisibleMonthChange={setVisibleMonth}
-                            previewEndDate={previewEndDate}
-                            startDate={startDateDraft}
-                            startInput={startDateInput}
-                            startInputRef={startDateTextInputRef}
-                            visibleMonth={visibleMonth}
-                          />
-                          {canUpdateTripDateRange ? (
-                            <TripDateChangePreview
-                              isRemovalConfirmed={isDateRemovalConfirmed}
-                              onConfirmRemoval={() => {
-                                setIsDateRemovalConfirmed(true);
-                                setDateError("");
-                              }}
-                              preview={dateChangePreview}
-                            />
-                          ) : null}
-                          {dateError ? (
-                            <div
-                              className="trip-header-date-error"
-                              id="trip-header-date-error"
-                              role="alert"
-                            >
-                              {dateError}
-                            </div>
-                          ) : null}
-                          <div className="trip-date-range-footer">
-                            <div className="trip-header-date-summary" aria-live="polite">
-                              旅程天數：
-                              {dateDraftDayCount
-                                ? `${dateDraftDayCount} 天`
-                                : previewDayCount
-                                  ? `${previewDayCount} 天（預覽）`
-                                  : "—"}
-                            </div>
-                            <div className="trip-header-date-actions">
-                              <button
-                                type="button"
-                                className="ghost-button compact"
-                                disabled={isSavingDates || !canUpdateTripDateRange || isDateRangeEmpty}
-                                onClick={clearDateDrafts}
-                              >
-                                清除
-                              </button>
-                              <button
-                                type="button"
-                                className="primary-button compact"
-                                disabled={
-                                  isSavingDates ||
-                                  !canUpdateTripDateRange ||
-                                  (!isDateRangeEmpty && (!startDateDraft || !endDateDraft || isDateBefore(endDateDraft, startDateDraft)))
-                                }
-                                onClick={isDateRangeEmpty ? restoreOriginalDateDrafts : saveDateDrafts}
-                              >
-                                {isSavingDates ? "儲存中..." : isDateRangeEmpty ? "取消" : "儲存"}
-                              </button>
-                            </div>
-                          </div>
-                        </div>
-                      ) : null}
-                    </span>
-                  ) : (
-                    <button
-                      className="trip-header-meta-action"
-                      type="button"
-                      title={item.title}
-                      onClick={item.onClick}
-                    >
-                      {item.label}
-                    </button>
-                  )
-                ) : (
-                  <span
-                    className={item.className ? `trip-header-meta-item ${item.className}` : "trip-header-meta-item"}
-                    title={item.title}
-                  >
-                    {item.label}
-                  </span>
-                )}
-              </Fragment>
-            ))}
+            {visibleMetaItems.map(renderMetaItem)}
           </div>
         ) : null}
       </div>
@@ -990,6 +1010,8 @@ export function TripHeader({
           ) : null}
         </div>
       </div>
+
+      {overviewCover && <a className="overview-cover-credit" href="https://unsplash.com/photos/yuno4WWSJ58">Cristina Aragon / Unsplash</a>}
 
       {isDeveloperToolsOpen && hasTrip && canOpenDeveloperTools ? (
         <div className="trip-header-developer-tools">

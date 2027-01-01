@@ -101,7 +101,7 @@ for (const failure of ["authorization", "setPath"]) {
     await day(0).click();
     await expect(page.getByLabel("Static map markers")).toBeVisible();
     await nav("旅程總覽").click();
-    await expect(page.getByRole("region", { name: "今日模式" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "行前總覽" })).toBeVisible();
     await nav("住宿資訊").click();
     await expect(nav("行程路線")).toBeVisible();
     expect(page.qaErrors).toEqual([]);
@@ -121,7 +121,7 @@ async function bootFormalWithCameraMock(page, db) {
     await route.fulfill({ response, body });
   });
   await page.addInitScript(() => {
-    const camera = window.cameraTest = { fits: [], moves: [], pans: [], zoom: 12 };
+    const camera = window.cameraTest = { fits: [], moves: [], pans: [], lines: [], zoom: 12 };
     class Map {
       constructor(canvas) { this.canvas = camera.canvas = canvas; }
       addListener(type, callback) {
@@ -155,11 +155,19 @@ async function bootFormalWithCameraMock(page, db) {
       points = [];
       extend(point) { this.points.push(point); }
     }
+    class Polyline {
+      constructor({ map, path, clickable }) {
+        Object.assign(this, { map, path, clickable });
+        camera.lines.push(this);
+      }
+      setMap(map) { this.map = map; }
+      setPath(path) { this.path = path; }
+    }
     class OverlayView {
       setMap(map) { if (map) this.draw(); }
       getProjection() { return { fromLatLngToContainerPixel: () => ({ x: 650, y: 350 }) }; }
     }
-    window.google = { maps: { Map, Marker, LatLngBounds, OverlayView, Point: class {}, Size: class {},
+    window.google = { maps: { Map, Marker, LatLngBounds, OverlayView, Polyline, Point: class {}, Size: class {},
       importLibrary: async () => ({ Map, LatLngBounds }) } };
   });
 
@@ -887,19 +895,35 @@ test("Phase 5.2 focused marker can scroll the active Timeline card without drag 
   expect(appSource).not.toContain("onDragStart={(event) => onFocusItem");
 });
 
-test("Phase 5.3 destination add editor renders after the timeline flow", () => {
-  const appSource = readOwnerSource(
-    "src/components/timeline/ItineraryTimeline.jsx",
-    "src/components/timeline/timelineEditorFields.jsx",
-  );
-  const addEditorRender = 'data-timeline-add-editor="true"';
-
-  expect(appSource.indexOf(addEditorRender)).toBeGreaterThan(appSource.indexOf("</SortableContext>"));
-  expect(appSource.indexOf(addEditorRender)).toBeGreaterThan(appSource.indexOf("tailTransportItem ? ("));
-  expect(appSource.indexOf(addEditorRender)).toBeGreaterThan(appSource.indexOf("renderTailTransportInsert(item)"));
-  expect(appSource.indexOf("renderVisitEditorForm()", appSource.indexOf(addEditorRender))).toBeGreaterThan(
-    appSource.indexOf(addEditorRender),
-  );
+test("Day Board adds the new visit editor below the current itinerary", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/demo/timeline");
+  const column = page.locator(".itinerary-panel .timeline-day-column.active");
+  const cards = column.locator(".timeline-item");
+  const existing = await cards.count();
+  expect(existing).toBeGreaterThan(0);
+  await page.getByRole("button", { name: "新增行程", exact: true }).click();
+  const search = page.getByRole("textbox", { name: "搜尋地點或貼上 Google Maps 連結" });
+  await search.fill("京都御苑");
+  await page.locator(".places-prediction-list").getByRole("button", { name: "京都御苑", exact: true }).click();
+  const form = column.locator(".timeline-add-editor-anchor .item-form");
+  await expect(form).toBeHidden();
+  await page.getByRole("button", { name: "加入行程", exact: true }).click();
+  await expect(form.getByText("新增行程", { exact: true })).toBeVisible();
+  await expect(form.locator('input[name="location_name"]')).toHaveValue("京都御苑");
+  await expect(form.locator('input[name="location_name"]')).toBeInViewport();
+  const formFollowsCards = await column.evaluate(day => {
+    const editor = day.querySelector(".timeline-add-editor-anchor");
+    return [...day.querySelectorAll(".timeline-item")].every(card =>
+      Boolean(card.compareDocumentPosition(editor) & Node.DOCUMENT_POSITION_FOLLOWING),
+    );
+  });
+  expect(formFollowsCards).toBe(true);
+  await expect(cards).toHaveCount(existing);
+  await form.getByRole("button", { name: "儲存", exact: true }).click();
+  await expect(form).toBeHidden();
+  await expect(cards).toHaveCount(existing + 1);
+  await expect(cards.getByRole("heading", { name: "京都御苑", exact: true })).toBeVisible();
 });
 
 test("Phase 5.3 hotfix scrolls and spaces the bottom add editor", () => {
@@ -941,70 +965,70 @@ test("Phase 5.9 destination editor reuses the existing map point picker through 
   expect(stylesSource).toContain(".visit-map-point-actions");
 });
 
-test("Phase 5.9 visit editor uses compact linked time controls and a draft-only point workflow", () => {
-  const appSource = readOwnerSource(
-    "src/components/timeline/ItineraryTimeline.jsx",
-    "src/components/timeline/timelineEditorFields.jsx",
-    "src/components/timeline/useTimelineEditor.jsx",
+test("Day Board links visit times and only keeps map coordinates after Save", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/demo/timeline");
+  const column = page.locator(".timeline-day-column.active");
+  const card = column.locator(".timeline-item").filter({
+    has: page.getByRole("heading", { name: "平安出國停車場", exact: true }),
+  });
+  const form = column.locator(".item-form:not(.transport-editor-form)");
+  const marker = page.locator(".static-map-marker").and(
+    page.getByRole("button", { name: "平安出國停車場", exact: true }),
   );
-  const pickerSource = readRepoFile("src/components/timeline/useTimelineMapPointPicker.js");
-  const formFieldsSource = readRepoFile("src/components/timeline/TimelineFormFields.jsx");
-  const timelineTimeSource = readRepoFile("src/lib/timelineTime.js");
-  const googleProviderSource = readRepoFile("src/components/map/providers/GoogleMapProvider.lazy.jsx");
-  const stylesSource = readRepoFile("src/styles.css");
+  async function openEditor() {
+    await card.click();
+    await card.getByTitle("編輯", { exact: true }).click();
+    await expect(form.getByText("編輯行程", { exact: true })).toBeVisible();
+  }
+  async function openMapSettings() {
+    await form.getByRole("button", { name: "更多設定", exact: true }).click();
+    await form.getByRole("button", { name: /^地圖點位/ }).click();
+  }
 
-  expect(appSource).toContain("visit-editor-primary-row");
-  expect(appSource).toContain("visit-editor-time-row");
-  expect(formFieldsSource).toContain("function OutlinedField");
-  expect(formFieldsSource).toContain("function TimelineTypeField");
-  expect(formFieldsSource).toContain('<OutlinedMenuField\n      className="visit-type-field"');
-  expect(appSource).toContain('<TimelineTypeField value={form.type}');
-  expect(appSource).toContain('<OutlinedField className="destination-field" label="目的地">');
-  expect(formFieldsSource).toContain('className={`visit-time-field timeline-segmented-time-field${isMenuOpen ? " menu-open" : ""}`}');
-  expect(appSource).toContain("<TimelineDurationField");
-  expect(appSource).toContain('<FloatingOutlinedField className="full-label visit-note-field" label="備註">');
-  expect(appSource).toContain('<OutlinedField className="visit-map-url-editor" invalid={Boolean(mapUrlError)} label="Google Maps URL">');
-  expect(appSource).toContain('<div className="form-mode-label">{editingId ? "編輯行程" : "新增行程"}</div>');
-  expect(timelineTimeSource).toContain("function normalizeTimelineTimeInput");
-  expect(appSource).toContain("normalizeTimelineTimeInput(submittedForm.start_time)");
-  expect(appSource).toContain("<TimelineSegmentedTimeField");
-  expect(formFieldsSource).toContain("timeline-time-menu");
-  expect(appSource).toContain("visit-map-point-toggle");
-  expect(appSource).toContain('{includeAlternative ? "更多設定" : "更改地點"}');
-  expect(appSource).toContain("visit-settings-heading");
-  expect(appSource).toContain("<MapPinPen aria-hidden=\"true\" />");
-  expect(appSource).toContain("<Search aria-hidden=\"true\" />");
-  expect(appSource).toContain("<span>地圖點位</span>");
-  expect(appSource).toContain("<Files aria-hidden=\"true\" />");
-  expect(appSource).toContain("<strong>備案</strong>");
-  expect(appSource).toContain('"建立備案"');
-  expect(appSource).toContain("返回主行程");
-  expect(appSource).not.toContain("儲存備案");
-  expect(appSource).not.toContain("點擊右下角翻卡建立備案");
-  expect(appSource).toContain("<span>Google Map</span>");
-  expect(appSource).toContain("<ExternalLink aria-hidden=\"true\" />");
-  expect(appSource).not.toContain("visit-map-point-title");
-  expect(appSource).toContain("handleDurationWheel");
-  expect(appSource).toContain('rows="2"');
-  expect(appSource).toContain('onStartMapSearchReplace?.()');
-  expect(pickerSource).toContain('source: isMapUrlPoint || !isMapSearchReplaceActive ? "places-details" : "places-replace"');
-  expect(googleProviderSource).toContain(': "更改地點"');
-  expect(googleProviderSource).toContain("map-search-replace-overlay");
-  expect(stylesSource).toContain(".visit-editor-primary-row");
-  expect(stylesSource).toContain(".visit-editor-time-row");
-  expect(stylesSource).toContain(".outlined-field legend");
-  expect(stylesSource).toContain(".outlined-field:focus-within");
-  expect(stylesSource).toContain(".outlined-field.invalid");
-  expect(stylesSource).not.toMatch(/\.outlined-field legend \{[^}]*background:\s*(?:#fff|white)/s);
-  expect(stylesSource).not.toMatch(/\.outlined-field legend \{[^}]*transform:/s);
-  expect(stylesSource).toMatch(/\.timeline \.item-form,\s*\.timeline-add-editor-anchor \.item-form \{\s*margin-bottom: 0;/);
-  expect(stylesSource).toContain('.timeline-add-editor-anchor .item-form input:not([type="hidden"])');
-  expect(stylesSource).toContain(".timeline-add-editor-anchor .item-form .item-form-cancel-button");
-  expect(stylesSource).toContain(".timeline-add-editor-anchor .item-form .map-point-picker-button");
-  expect(stylesSource).toContain(".visit-map-search-replace-button");
-  expect(stylesSource).toMatch(/\.visit-map-search-replace-button,\s*\.visit-maps-link \{\s*background: transparent;/);
-  expect(stylesSource).toContain("height: 36px");
-  expect(stylesSource).toContain(".visit-note-field textarea");
+  await openEditor();
+  const rows = await form.evaluate(editor => ({
+    timeBottom: editor.querySelector(".visit-editor-time-row").getBoundingClientRect().bottom,
+    destinationTop: editor.querySelector(".visit-editor-primary-row").getBoundingClientRect().top,
+  }));
+  expect(rows.timeBottom).toBeLessThanOrEqual(rows.destinationTop);
+  await form.getByRole("button", { name: "開啟開始時間選單" }).click();
+  await form.getByRole("option", { name: "10:00", exact: true }).click();
+  const duration = form.getByRole("textbox", { name: "停留時間" });
+  await duration.fill("90");
+  await duration.blur();
+  await expect(duration).toHaveValue("1小時30分鐘");
+  await expect(form.getByRole("textbox", { name: "結束小時", exact: true })).toHaveValue("11");
+  await expect(form.getByRole("textbox", { name: "結束分鐘", exact: true })).toHaveValue("30");
+
+  await openMapSettings();
+  const url = form.getByRole("textbox", { name: "Google Maps URL" });
+  const originalUrl = await url.inputValue();
+  await url.fill("https://www.google.com/maps/place/not-a-coordinate");
+  await url.blur();
+  await expect(url).toHaveAttribute("aria-invalid", "true");
+  const newUrl = "https://www.google.com/maps?q=35.024,135.762";
+  await url.fill(newUrl);
+  await url.press("Enter");
+  await expect(url).toHaveAttribute("aria-invalid", "false");
+  await expect(form).toBeVisible();
+  await expect(marker).toBeVisible();
+  await form.getByRole("button", { name: "取消", exact: true }).click();
+  await expect(form).toBeHidden();
+  await expect(marker).toHaveCount(0);
+
+  await openEditor();
+  await openMapSettings();
+  await expect(url).toHaveValue(originalUrl);
+  await url.fill(newUrl);
+  await url.press("Enter");
+  await form.getByRole("button", { name: "儲存", exact: true }).click();
+  await expect(form).toBeHidden();
+  await expect(marker).toBeVisible();
+
+  await openEditor();
+  await openMapSettings();
+  await expect(url).toHaveValue(newUrl);
 });
 
 test("Phase 5.3 Formal Google map point picker stays lazy-provider scoped", () => {
@@ -1153,37 +1177,35 @@ test("Phase 5.5 Google map area custom point add flow stays provider scoped", ()
   expect(stylesSource).toContain("left: 20px");
 });
 
-test("Phase 5.4 renders simple Google route lines and Timeline sequence badges", () => {
-  const appSource = readOwnerSource("src/components/timeline/ItineraryTimeline.jsx");
-  const markerSource = readRepoFile("src/lib/timelineMapMarkers.js");
-  const googleProviderSource = readRepoFile("src/components/map/providers/GoogleMapProvider.lazy.jsx");
-  const staticProviderSource = readRepoFile("src/components/map/providers/StaticMapProvider.jsx");
-  const stylesSource = readRepoFile("src/styles.css");
-
-  expect(markerSource).toContain("destinationSequence += 1");
-  expect(markerSource).toContain("sequenceNumber: destinationSequence");
-  expect(markerSource).toContain("isTransportationCard(item)");
-  expect(markerSource).not.toContain('type === "transport"');
-  expect(appSource).toContain("destination-sequence-badge");
-  expect(appSource).toContain("{index + 1}");
-  expect(stylesSource).toContain(".destination-sequence-badge");
-  expect(stylesSource).toContain("position: absolute");
-  expect(stylesSource).toContain("top: 5px");
-  expect(stylesSource).toContain("left: 7px");
-  expect(stylesSource).toContain("color: rgb(83 83 83 / 55%)");
-  expect(stylesSource).toContain("font-size: 12px");
-  expect(stylesSource).toContain("font-weight: 500");
-  expect(stylesSource).toContain("pointer-events: none");
-  expect(appSource).not.toContain("timeline-destination-sequence");
-  expect(googleProviderSource).toContain("routeLineRef");
-  expect(googleProviderSource).toContain("new mapsNamespace.Polyline");
-  expect(googleProviderSource).toContain("path: fullRoutePath(routeSegments, customRoutePointsRef.current)");
-  expect(googleProviderSource).toContain("strokeColor: designColors.accent");
-  expect(googleProviderSource).toContain("clickable: false");
-  expect(googleProviderSource).toContain("markerSequenceNumber(marker");
-  expect(staticProviderSource).not.toContain("Polyline");
-  expect(googleProviderSource).not.toContain("Directions");
-  expect(googleProviderSource).not.toContain("Routes");
+test("Formal route lines use mapped visits and card numbers skip transportation cards", async ({ page }) => {
+  const db = backend();
+  const visit = (id, title, order, start, end, location = {}) => ({
+    id, title, location_name: title, trip_id: "trip", day_index: 0, sort_order: order,
+    item_type: "visit", type: "attraction", start_time: start, end_time: end, ...location,
+  });
+  db.rows.itinerary_items = [
+    visit("visit-a", "第一站", 100, "09:00", "09:30", { type: "transport", latitude: 35, longitude: 135 }),
+    { id: "transfer", title: "步行", trip_id: "trip", day_index: 0, sort_order: 150,
+      item_type: "transport", type: "transport", transport_role: "normal_pair", transport_category: "walk",
+      from_item_id: "visit-a", to_item_id: "visit-b", transport_duration_minutes: 15,
+      from_snapshot_start_time: "09:00", from_snapshot_end_time: "09:30", from_snapshot_destination: "第一站",
+      to_snapshot_start_time: "09:45", to_snapshot_end_time: "10:00", to_snapshot_destination: "第二站" },
+    visit("visit-b", "第二站", 200, "09:45", "10:00"),
+    visit("visit-c", "第三站", 300, "10:00", "10:30", { latitude: 35.02, longitude: 135.02 }),
+  ];
+  await bootFormalWithCameraMock(page, db);
+  const column = page.locator(".itinerary-panel .timeline-day-column.active");
+  await expect(column.getByText("步行・15 分鐘", { exact: true })).toBeVisible();
+  const cards = column.locator(".timeline-item");
+  await expect(cards.getByRole("heading")).toHaveText(["第一站", "第二站", "第三站"]);
+  await expect(cards.locator(".destination-sequence-desktop")).toHaveText(["01", "02", "03"]);
+  const markers = page.getByLabel("Google map destination markers").locator(".google-map-canvas");
+  await expect(markers.getByRole("button")).toHaveText(["第一站", "第三站"]);
+  await expect.poll(() => page.evaluate(() => window.cameraTest.lines.find(line => line.map)?.path)).toEqual([
+    { lat: 35, lng: 135 }, { lat: 35.02, lng: 135.02 },
+  ]);
+  expect(await page.evaluate(() => window.cameraTest.lines.find(line => line.map)?.clickable)).toBe(false);
+  expect(page.qaErrors).toEqual([]);
 });
 
 test("Phase 5.8a uses a compact custom numbered destination marker", () => {

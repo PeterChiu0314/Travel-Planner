@@ -98,8 +98,10 @@ jobs:
             core_pattern+='|Mini Dayboard idle activity|Mini Dayboard keeps an unknown receipt|touch swipes pan the Dayboard|an itinerary version change rejects the draft'
             core_pattern+='|mobileAccessGate\.spec\.js'
             core_pattern+='|cancelling transport creation|desktop transport editor uses outline fields|Formal transport creates without optional fields'
+            core_pattern+='|Day Board adds the new visit editor below the current itinerary|Day Board links visit times and only keeps map coordinates after Save|Formal route lines use mapped visits and card numbers skip transportation cards'
             npx playwright test \
               tests/day-board-resize.spec.js \
+              tests/mapProviderPrep.spec.js \
               tests/travelWorkspace.spec.js \
               tests/guideTodoIsolation.spec.js \
               tests/offlineCache.spec.js \

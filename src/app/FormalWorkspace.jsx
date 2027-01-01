@@ -33,6 +33,7 @@ import { inviteTokenFromUrl, clearInviteTokenFromUrl } from "./entryRoutes.js";
 import { activeEditDraftEntityTypes, readSessionContext, writeSessionContext, normalizeSessionContext } from "./sessionContext.js";
 import { Shell, LoginView, EmptyState } from "./WorkspaceShell.jsx";
 import { TripHeader } from "../components/trip/TripHeader.jsx";
+import { hasKyotoDestination } from "../components/overview/TripOverview.jsx";
 import { TripWorkspace } from "./TripWorkspace.jsx";
 import { VersionInfoDialog } from "../components/VersionInfoDialog.jsx";
 import { useExpenseSnapshot } from "../features/expense/useExpenseSnapshot.js";
@@ -193,6 +194,7 @@ export function FormalWorkspace() {
     activeMembership?.status === "approved" &&
     (activeMembership?.role === "owner" || activeMembership?.role === "editor");
   const activeTripStage = deriveTripStage(activeTrip?.start_date, activeTrip?.end_date);
+  const showOverview = activeSection === "today" && activeTripStage === "planning";
   const isTripFinalizedStatus = activeTrip?.status === "settled";
   const isTripInSettlementPhase = activeTripStage === "settled";
   const isTripDateLocked = isTripFinalizedStatus || isTripInSettlementPhase;
@@ -843,9 +845,11 @@ export function FormalWorkspace() {
         />
       </aside>
 
-      <main className="workspace">
+      <main className={`workspace${showOverview ? " overview-workspace" : ""}`}>
         <TripHeader
           activeSection={activeSection}
+          overview={showOverview}
+          overviewCover={showOverview && hasKyotoDestination(activeTrip)}
           trip={activeTrip}
           members={members}
           currentUserId={session.user.id}
@@ -877,7 +881,7 @@ export function FormalWorkspace() {
           showDeveloperTools={isOwner}
         />
 
-        {loading ? <div className="center-state">同步資料中...</div> : null}
+        {loading ? <div className={showOverview ? "overview-loading" : "center-state"} role="status">同步資料中...</div> : null}
 
         {!activeTrip && !loading ? (
           <EmptyState onCreate={() => setIsTripDialogOpen(true)} />
@@ -885,6 +889,7 @@ export function FormalWorkspace() {
 
         {activeTrip ? (
           <TripWorkspace
+            showOverview={showOverview}
             onSidebarCollapsedChange={setIsSidebarCollapsed}
             reloadTimeline={loadTripData}
             activeTrip={activeTrip}

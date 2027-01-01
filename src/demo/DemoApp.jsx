@@ -35,7 +35,7 @@ import { SavedBoard, SavedToggle } from "../features/savedPlaces/SavedBoard.jsx"
 import KyotoMap from "./KyotoMap.jsx";
 import { nextUntimedAppendOrder, sortScheduleItems } from "../lib/timelineUntimedOrdering.js";
 import { desktopNavItems, desktopNavIcons } from "../app/navigation.js";
-import { tripTodayIndex } from "../components/trip/tripDetails.js";
+import { deriveTripStage, tripTodayIndex } from "../components/trip/tripDetails.js";
 import { useDayBoardNavigation, useTimelineItemFocus, useTimelineMapTransition } from "../components/timeline/timelineNavigation.js";
 import { TimelinePanelResizeHandle, useTimelinePanelResize } from "../components/timeline/TimelinePanelResize.jsx";
 import { buildTripDateChangePreview, syncTimelineItemDatesForTripStart, timelineItemIdsRemovedByShortening } from "../components/trip/tripDateChange.js";
@@ -48,6 +48,8 @@ import {
 } from "./timelineFixtures.js";
 import { Shell } from "../app/WorkspaceShell.jsx";
 import { TripHeader } from "../components/trip/TripHeader.jsx";
+import TodayMode from "../components/TodayMode.jsx";
+import TripOverview, { hasKyotoDestination } from "../components/overview/TripOverview.jsx";
 import { ItineraryTimeline } from "../components/timeline/ItineraryTimeline.jsx";
 import { budgetEditorServices } from "../components/budget/BudgetPanel.jsx";
 import { createDemoTimelineCommands } from "./timelineCommands.js";
@@ -197,6 +199,7 @@ export function DemoApp({ initialSection }) {
     toggleRouteMap,
   });
   const days = useMemo(() => tripDays(demoActiveTrip), [demoActiveTrip]);
+  const showOverview = activeSection === "today" && deriveTripStage(demoActiveTrip.start_date, demoActiveTrip.end_date) === "planning";
   useEffect(() => {
     setIsDemoSidebarTripMenuOpen(false);
   }, [activeSection, demoActiveTrip.id, isDemoSidebarCollapsed]);
@@ -205,8 +208,8 @@ export function DemoApp({ initialSection }) {
     [activeDay, timelineItems],
   );
   const itemsByDay = useMemo(
-    () => days.map((_, index) => sortScheduleItems(timelineItems.filter((item) => item.day_index === index))),
-    [days, timelineItems],
+    () => days.map((_, index) => sortScheduleItems(timelineItems.filter((item) => item.trip_id === demoActiveTrip.id && item.day_index === index))),
+    [days, demoActiveTrip.id, timelineItems],
   );
   function moveBetweenDays(intent, confirmed) {
     const move = planCrossDayMove({...intent, itemsByDay, userId:"demo-peter"});
@@ -268,7 +271,7 @@ export function DemoApp({ initialSection }) {
     if (!(await requestActiveEditorHandoff({ tripId: demoActiveTrip.id }))) return;
     if (activeSection === "accommodation") setStayTarget(null);
     setActiveSection(section);
-    window.history.pushState({}, "", `/demo/${section}`);
+    window.history.pushState({}, "", `/demo/${section === "today" ? "overview" : section}`);
     return true;
   }
 
@@ -349,6 +352,9 @@ export function DemoApp({ initialSection }) {
     privatizeDemoLuggage,
     reorderDemoLuggage,
   } = useDemoLuggage({ demoActiveTrip, setDemoSupportByTrip, support, setSupportField });
+  const toggleDemoTodo = (item) => setTodoItems((current) => current.map((entry) => entry.id === item.id ? { ...entry, completed: !entry.completed } : entry));
+  const toggleDemoPersonal = (item) => mutateDemoLuggage("personal", "patch", { packed: !item.packed }, item.id, { tripId: item.trip_id, baseUpdatedAt: item.updated_at });
+  const updateDemoShared = (id, patch, item) => mutateDemoLuggage("shared", "patch", patch, id, { tripId: item.trip_id, baseUpdatedAt: item.updated_at });
 
   const {
     saveTimelineItem,
@@ -422,16 +428,14 @@ export function DemoApp({ initialSection }) {
         <nav className="section-nav" aria-label="Demo 導覽">
           {desktopNavItems.map((navItem) => {
             const section = navItem.id;
-            const available = ["timeline", "budget", "accommodation", "todo", "luggage", "settlement"].includes(section);
             const Icon = navItem ? desktopNavIcons[navItem.id] : null;
             return (
               <button
                 className={`section-nav-button${activeSection === section ? " active" : ""}`}
                 key={section}
                 type="button"
-                title={available ? navItem.label : `${navItem.label}（此 Demo 尚未提供）`}
+                title={navItem.label}
                 aria-label={navItem.label}
-                disabled={!available}
                 aria-current={activeSection === section ? "page" : undefined}
                 onClick={() => changeSection(section)}
               >
@@ -473,14 +477,16 @@ export function DemoApp({ initialSection }) {
             </span>
             <span className="user-account">
               <strong className="nav-label">回到登入</strong>
-              <span className="user-email nav-label">Click to return to login</span>
+              <span className="user-email nav-label">{showOverview ? "Demo 資料不會永久保存" : "Click to return to login"}</span>
             </span>
           </button>
         </div>
       </aside>
-      <main className="workspace demo-workspace">
+      <main className={`workspace demo-workspace${showOverview ? " overview-workspace" : ""}`}>
         <TripHeader
           activeSection={activeSection}
+          overview={showOverview}
+          overviewCover={showOverview && hasKyotoDestination(demoActiveTrip)}
           trip={demoActiveTrip}
           members={demoMembers}
           days={days}
@@ -501,6 +507,20 @@ export function DemoApp({ initialSection }) {
           }}
           onUpdateTripDateRange={updateDemoTripDateRange}
         />
+        {activeSection === "today" && (showOverview ? (
+          <TripOverview trip={demoActiveTrip} days={days} itemsByDay={itemsByDay} expenseGraph={finance.expenseGraph}
+            accommodations={accommodations} todoItems={todoItems} luggageItems={luggageItems}
+            sharedLuggageItems={sharedLuggageItems} currentUserId="demo-peter" onSectionChange={changeSection}
+            canEditTodos canEditLuggage onToggleTodo={toggleDemoTodo}
+            onTogglePersonal={toggleDemoPersonal} onUpdateShared={updateDemoShared}
+            onStay={viewStay} onDay={async day => {
+              if (await changeSection("timeline")) selectTimelineDay(day);
+            }} demo />
+        ) : (
+          <TodayMode canEdit dayIndex={tripTodayIndex(demoActiveTrip)} days={days} trip={demoActiveTrip}
+            items={itemsByDay[tripTodayIndex(demoActiveTrip)] || []} packItems={[]}
+            onGoBudget={() => changeSection("budget")} onGoTimeline={() => changeSection("timeline")} />
+        ))}
         {new URLSearchParams(window.location.search).get("budgetTools") === "1" && (activeSection === "budget" || activeSection === "settlement") ? <div className="demo-budget-controls">
           <div className="demo-budget-scenario"><span>Demo 情境</span><MenuSelect label="Demo 情境" value={demoScenario} onValueChange={(value)=>void changeDemoScenario(value)} options={[{value:"live",label:"依目前日期"},{value:"planning",label:"行前規劃"},{value:"traveling",label:"行程中"},{value:"settled",label:"旅程結算"}]} /></div>
           <span>{demoMembers.length} 位成員 · {budgetItems.length} 筆預算</span>
@@ -636,7 +656,7 @@ export function DemoApp({ initialSection }) {
           onSaveGuide={(form, id, meta) => saveDemoRecord("guideItems", form, id, meta)}
           onDeleteTodo={(id) => setTodoItems((current) => current.filter((item) => item.id !== id))}
           onDeleteGuide={(id) => { setGuideItems((current) => current.filter((item) => item.id !== id)); setTodoItems((current) => current.map((item) => item.guide_id === id ? { ...item, guide_id: "" } : item)); }}
-          onToggleTodo={(item) => setTodoItems((current) => current.map((entry) => entry.id === item.id ? { ...entry, completed: !entry.completed } : entry))}
+          onToggleTodo={toggleDemoTodo}
         /> : null}
         {activeSection === "settlement" ? <SettlementPanel expenseGraph={finance.expenseGraph}
           actualExpenses={actualExpenses} actualParticipants={actualParticipants} budgetItems={budgetItems} members={demoMembers} /> : null}
@@ -655,8 +675,8 @@ export function DemoApp({ initialSection }) {
             onAssign={assignDemoLuggage}
             onPrivatize={privatizeDemoLuggage}
             onReorder={reorderDemoLuggage}
-            onTogglePersonal={(item) => mutateDemoLuggage("personal", "patch", { packed: !item.packed }, item.id, { tripId: item.trip_id, baseUpdatedAt: item.updated_at })}
-            onUpdateShared={(id, patch, item) => mutateDemoLuggage("shared", "patch", patch, id, { tripId: item.trip_id, baseUpdatedAt: item.updated_at })}
+            onTogglePersonal={toggleDemoPersonal}
+            onUpdateShared={updateDemoShared}
           />
         ) : null}
       </main>

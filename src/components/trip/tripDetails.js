@@ -73,6 +73,23 @@ export function combineTripDestination(country, city) {
   return [country, city].map((part) => String(part || "").trim()).filter(Boolean).join(" · ");
 }
 
+export function overviewDestinationParts(trip) {
+  const parts = tripDestinationParts(trip);
+  return parts.country ? parts : splitTripDestinationFallback(parts.city);
+}
+
+export function overviewDestinationLabel(trip) {
+  const { country, city } = overviewDestinationParts(trip);
+  return [country, city].filter(Boolean).join("．") || "目的地未設定";
+}
+
+export function overviewTripDateLabel(trip) {
+  const start = formatHeaderDate(trip?.start_date).replaceAll("/", ".");
+  const end = formatHeaderDate(trip?.end_date).replaceAll("/", ".");
+  if (!start || !end) return "";
+  return `${start} — ${start.slice(0, 4) === end.slice(0, 4) ? end.slice(5) : end}`;
+}
+
 function tripDestinationLabel(trip) {
   const { country, city } = tripDestinationParts(trip);
   return combineTripDestination(country, city) || "目的地未設定";

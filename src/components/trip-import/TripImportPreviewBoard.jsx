@@ -1,15 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { MapPin } from "lucide-react";
-import { loadGoogleMapsApi } from "../../lib/googleMapsLoader.js";
+import { loadGoogleMapsApi, subscribeGoogleMapsAuthFailure } from "../../lib/googleMapsLoader.js";
 import { buildTripPreviewRoute } from "../../lib/tripImportPreview.js";
 import { fetchWikimediaTripImage } from "../../lib/wikimediaTripImages.js";
 import "./trip-import-preview-board.css";
 
-function createPointOverlay(mapsNamespace, map, point) {
+function createPointOverlay(mapsNamespace, map, point, onDay) {
   class PointOverlay extends mapsNamespace.OverlayView {
     onAdd() {
-      this.element = document.createElement("div");
-      this.element.className = "trip-import-google-point";
+      this.element = document.createElement(onDay ? "button" : "div");
+      this.element.className = onDay ? "overview-map-pin" : "trip-import-google-point";
+      if (onDay) {
+        this.element.type = "button";
+        this.element.title = point.name;
+        this.element.onclick = () => onDay(point.dayIndex);
+        mapsNamespace.OverlayView.preventMapHitsFrom?.(this.element);
+      }
       const badge = document.createElement("span");
       badge.textContent = point.dayLabel;
       const label = document.createElement("strong");
@@ -38,10 +44,9 @@ function createPointOverlay(mapsNamespace, map, point) {
   return overlay;
 }
 
-function GoogleTripPreviewMap({ route }) {
+export function GoogleTripPreviewMap({ route, onDay, fallback, apiKey = import.meta.env?.VITE_GOOGLE_MAPS_API_KEY || "" }) {
   const mapElementRef = useRef(null);
   const [status, setStatus] = useState("loading");
-  const apiKey = import.meta.env?.VITE_GOOGLE_MAPS_API_KEY || "";
 
   useEffect(() => {
     let disposed = false;
@@ -58,9 +63,24 @@ function GoogleTripPreviewMap({ route }) {
     }
 
     setStatus("loading");
+    let authFailed = false;
+    const clearMap = () => {
+      resizeObserver?.disconnect();
+      if (resizeFrame !== null) window.cancelAnimationFrame(resizeFrame);
+      overlays.forEach(overlay => overlay.setMap(null));
+      polylines.forEach(polyline => polyline.setMap(null));
+      overlays = [];
+      polylines = [];
+      map = null;
+    };
+    const unsubscribeAuth = subscribeGoogleMapsAuthFailure(() => {
+      authFailed = true;
+      clearMap();
+      if (!disposed) setStatus("failed");
+    });
     loadGoogleMapsApi({ apiKey })
       .then((mapsLibrary) => {
-        if (disposed || !mapElementRef.current) return;
+        if (disposed || authFailed || !mapElementRef.current) return;
         const mapsNamespace = window.google?.maps;
         const MapConstructor = mapsLibrary?.Map || mapsNamespace?.Map;
         const BoundsConstructor = mapsLibrary?.LatLngBounds || mapsNamespace?.LatLngBounds;
@@ -85,11 +105,11 @@ function GoogleTripPreviewMap({ route }) {
         const bounds = new BoundsConstructor();
         route.points.forEach((point) => {
           bounds.extend({ lat: point.latitude, lng: point.longitude });
-          overlays.push(createPointOverlay(mapsNamespace, map, point));
+          overlays.push(createPointOverlay(mapsNamespace, map, point, onDay));
         });
 
         route.segments.filter((segment) => segment.type !== "broken").forEach((segment) => {
-          const flight = segment.type === "flight";
+          const flight = segment.type === "flight" && !onDay;
           const lineSymbol = flight ? {
             path: "M 0,-1 0,1",
             scale: 3,
@@ -120,7 +140,7 @@ function GoogleTripPreviewMap({ route }) {
             map.setZoom(13);
             return;
           }
-          map.fitBounds(bounds, { bottom: 44, left: 42, right: 42, top: 56 });
+          map.fitBounds(bounds, { bottom: 44, left: onDay ? 90 : 42, right: onDay ? 90 : 42, top: 56 });
           mapsNamespace.event.addListenerOnce(map, "idle", () => {
             if (map?.getZoom() > 12) map.setZoom(12);
           });
@@ -137,30 +157,31 @@ function GoogleTripPreviewMap({ route }) {
           });
           resizeObserver.observe(mapElementRef.current);
         }
-        setStatus("ready");
+        if (!authFailed) setStatus("ready");
       })
       .catch(() => {
-        if (!disposed) setStatus("failed");
+        if (!disposed) {
+          clearMap();
+          setStatus("failed");
+        }
       });
 
     return () => {
       disposed = true;
-      resizeObserver?.disconnect();
-      if (resizeFrame !== null) window.cancelAnimationFrame(resizeFrame);
-      overlays.forEach((overlay) => overlay.setMap(null));
-      polylines.forEach((polyline) => polyline.setMap(null));
-      overlays = [];
-      polylines = [];
-      map = null;
+      unsubscribeAuth();
+      clearMap();
     };
-  }, [apiKey, route]);
+  }, [apiKey, onDay, route]);
+
+  if (status === "failed" && fallback) return fallback;
 
   return (
     <div aria-label="每天一個代表景點的 Google 地圖路線預覽" className="trip-import-google-map-wrap">
       <div className="trip-import-google-map" ref={mapElementRef} />
       {!route.points.length || status !== "ready" ? (
         <div className="trip-import-google-map-status">
-          {!route.points.length ? "尚無可顯示的地圖位置" : status === "failed" ? "Google 地圖無法載入" : "Google 地圖載入中…"}
+          {!route.points.length ? "尚無可顯示的地圖位置"
+            : status === "failed" ? "Google 地圖無法載入" : "Google 地圖載入中…"}
         </div>
       ) : null}
     </div>
